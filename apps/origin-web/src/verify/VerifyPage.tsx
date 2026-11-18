@@ -18,13 +18,15 @@ import type { ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
 import { KIND_LABELS, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
-import type { ArtifactKind, ReportLine, ReportResult, ReportTone, VerifyReport } from './detect.mjs'
+import type { ArtifactKind, ReportLine, ReportResult, VerifyReport } from './detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 import type { PolicyEvaluation, PolicyEvaluationReplay, PolicyEvaluationSummary } from '@origin/verifier-core/policyEvaluation'
 import { makeExample } from './examples.mjs'
 import type { ExampleKind } from './examples.mjs'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { loadPublishedTrace } from '../shared/publishedTrace'
+import { Pill } from './ReportPill'
+import { TamperInspector } from './TamperInspector'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
   { kind: 'reference', label: 'Synthetic sandbox reference check' },
@@ -63,11 +65,6 @@ function codeWords(kind: ArtifactKind, code: number) {
 // Joins short phrases so a line breaks only between them, never inside an id or a code.
 const unbroken = (parts: string[], separator = ', ') =>
   parts.map((part, i) => <Fragment key={i}>{i ? separator : ''}<span className="vfy-nowrap">{part}</span></Fragment>)
-
-function Pill({ tone }: { tone: ReportTone }) {
-  const txt = tone === 'ok' ? 'pass' : tone === 'bad' ? 'void' : 'note'
-  return <span className={`vfy-pill vfy-pill--${tone}`}>{txt}</span>
-}
 
 function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
   if (lines.length === 0) return null
@@ -456,6 +453,7 @@ export function VerifyPage() {
   return (
     <div className="vfy-grid product-workspace">
       <p className="vfy-purpose">Paste or open a record. This page checks whether its bytes and any signature are intact, replays its stated policy decisions when it carries them, and states what that result does not establish.</p>
+      <TamperInspector />
       <ol className="workspace-steps" aria-label="Verification workflow">
         <li><span>01</span><div><b>Bring an artifact</b>Paste or open JSON, or load an example</div></li>
         <li><span>02</span><div><b>Check its integrity</b>Inspect the verdict and its scope</div></li>

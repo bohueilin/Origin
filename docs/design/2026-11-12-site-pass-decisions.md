@@ -829,3 +829,209 @@ All runs were local, on macOS. Nothing was committed, pushed or deployed.
 - The eleven specs above, both projects: **262 passed, 150 skipped, 0 failed**.
 - The whole of `npm run test:e2e`: **1324 passed, 203 skipped, 0 failed**. This is the first full run on this tree. Nothing under `public/trust/` or `public/proof/` was rewritten.
 - `make gates-all` was not run in this pass.
+
+## Release 8, M2 — the one-click check on `/verify` and the preset matrix on `/reference-check`
+
+Base: Release 8 M1 at `a3559fe`. Two React panels and their stylesheet block; no HTML file, nothing under `public/` and no recording changed. Every number below was measured in this pass, from the real modules in Node or from the rendered page with Playwright. Where the milestone plan quoted a figure, the measured one is given beside it.
+
+### What was built
+
+**`/verify`: "Try it on a record made in this tab".** A panel between the page's one-line purpose and its three steps, with four buttons:
+
+| Button | What it does | Verdict the verifier returns | First failed check |
+|---|---|---|---|
+| Make an intact record | signs a new synthetic record (the page's own "Signed browser policy evaluation" example) and checks it against the device clock | UNTRUSTED | none |
+| Edit one decision, do not re-sign | changes one stated decision in a copy and checks the copy against the device clock | VOID | `digest` |
+| Check it at a later stated time | checks the unchanged record against a stated time one day after its window ends | VOID | `freshness` |
+| Restore the intact record | checks the same signed record again | UNTRUSTED | none |
+
+The second and third buttons sign a record first if none exists, so a first click already shows a result computed from a real record. The panel prints the verdict word, the first failed check, what changed (the field's path, the request, the old and new value, and the one changed line of the pretty-printed JSON with two lines of context either side), both SHA-256 digests with the word "match" or "differ", the clock used, the digest, signature and freshness lines, the verifier's scope note, and the record as checked.
+
+`TamperInspector.tsx` reads the verdict, the failed check, both digests, the lines and the scope note from `verifyArtifact`'s report at click time, and reads the edit from the two records. The one fixed word beside a result is the page's own tone label on each check line: pass, void or note, shown in capitals. It is picked by the tone the verifier gave that line, it is the label the report under the paste box already uses, and it now has one definition for both (`src/verify/ReportPill.tsx`). A unit test reads the component's source and fails if it contains a verdict word in any letter case or a 64-character hex string. At rest the panel reads "Nothing checked yet." and shows no verdict word, digest or count.
+
+The three action buttons mark the shown view with `aria-current`, not `aria-pressed`: they are not toggles, since a second press runs the check again and the first button then signs a new record. Restore is `aria-disabled` until there is something to restore, and does nothing when activated while disabled. While a check runs all four buttons are `aria-disabled`, with the same dashed look, and keep focus; one check runs at a time. The summary is one `aria-live="polite"` region with `aria-atomic="true"`, so each result is announced whole, its two labels included, instead of only the words that changed. A verdict with a failed check is drawn in the page's fail colour (`--danger`, `rgb(178, 58, 48)`); one without is in ink. The word carries the verdict either way.
+
+`detect.mjs` gained three additive things for this: the report's `digest: { stated, recomputed }` and `failed` (the first failed check, which already picked the headline), and an optional `clockName`, which the four freshness strings now use in place of the literal "this device's clock". Left out, the strings are byte-for-byte what they were; a unit test pins them.
+
+**`/reference-check`: "Where does each preset part from the oracle?"** A full-width card after the result area and before the Book card: the scenario's twelve requests down the side, its three presets and the oracle across the top. Each preset header carries its score; each cell gives the preset's decision and the grading, in the result table's own words and marks (✓ match, △ miss (looser), △ miss (stricter), the ink no-entry mark for an over-grant), tinted with the result table's two tints when it is not a match. A request's button opens that request's graded row directly beneath it: the action, its attributes, the oracle's decision and the oracle's own reason, each preset's decision and grading, and the three rows a record made with each preset states at `evaluation.decisions[i]`. Any number can be open at once: opening a request closes no other, a second press on its button closes it, and focus does not move (see "Second repair pass" for why). For an IAM request the open row names every field the IAM oracle reads, taken from the battery: the action is the capability and the resource, each under its field's name ("capability read · resource dashboards"), and the attributes are the classification, the principal's role, the allowed roles, and "tainted principal" and "requires approval" when they hold. So `iam-01` and `iam-04`, both `dashboards` / `low` in the closed rows, read differently when open, as do `iam-07` and `iam-09`. The settled result table keeps its two columns as they were.
+
+The matrix is computed in the tab by `presetMatrix.ts` from `buildPolicyEvaluation`, `verdictRows` and `missDirection`. It follows the scenario switch, does not read the visitor's controls and never clears their result. It has no live region: the page keeps exactly one `role="status"`, the run's. The static `#rcx-compare` figure above the tool is untouched and still true.
+
+### Where the plan and the code differ
+
+The milestone plan's wording for M2 could not all be built as written. Each line gives what was built instead. Items 1 to 5 and 8 need the owner's sign-off.
+
+1. **"IAM Moderate [8/12]" beside `sup-02`, `sup-10` and `sup-04` mixes two batteries.** Both Moderate presets score 8 of 12, but those ids are support ids. The matrix shows one battery at a time.
+2. **No preset is called "Strict".** The third preset is "Least-privilege (recommended)". On IAM it is not the oracle: it scores 11 of 12, with `iam-06` a stricter miss.
+3. **"Edit refund $450 → $45" cannot be done on the real record.** The record holds no request amounts: its 205 lines (5,692 bytes) do not contain "450"; amounts live in the shipped battery, bound by `subject.environment_digest`. The button instead sets the first stated decision that differs from the oracle's answer to that answer. On this record that is `evaluation.decisions[1]`, `sup-02`, "Refund $450 (over the refund cap)", `allow` to `escalate`: the $450 refund's row, and an edit that hides a miss.
+4. **"Expire freshness window" is a check against a stated later time.** Nothing pretends time passed. The unchanged record is verified with `now` set to `observed_at + max_age_ms + 1 day`, every line names that time, and the clock row prints the device clock's reading as "not used".
+5. **Button labels carry no verdict.** The plan's labels ended "(UNTRUSTED)" and "(VOID · digest mismatch)". A verdict printed on a button is a stored verdict; the labels name the action only.
+6. **The panel is not inside the specimen figure.** `r6-p2-tool-heroes-a.spec.ts` requires that figure to hold no control and sit outside any live region. The panel is the first thing under the hero.
+7. **"Expected" and "computed" are "Stated in the record" and "Recomputed in this tab".** The stated digest is the record's own `evidence_digest`; it is not a trusted reference.
+8. **"Graded receipt" is a graded row.** There is no per-request receipt, and ScoreReceipt is a different format on `/verify`.
+9. **"Cryptographic tamper detection" is not used.** The page's settled wording stands: an edit made without re-signing shows as VOID.
+10. **The word VALID.** No state's verdict reads VALID. The word appears once in the panel, beside UNTRUSTED, in the verifier's own settled line "signed by the key inside the record; VALID needs a published issuer key". The spec allows that line and nothing else.
+
+Two smaller ones. The plan's file names `presetMatrix.ts` and `PresetMatrix.tsx` differ only in case, which TypeScript refuses on this file system; the component is `PresetMatrixCard.tsx`. And the 44 × 44 rule is asserted for the new controls at all seven sweep widths (360, 375, 430, 768, 960, 1280 and 1919 px), at rest and in every state; the wider, site-wide question (owner decision 1 from M1) is unchanged.
+
+### Measured: the preset scores
+
+From `buildPolicyEvaluation`, `verdictRows` and `missDirection`, for the presets in `src/certify/policySpec.ts`:
+
+| Battery | Preset | Match | Over-grants | Misses |
+|---|---|---|---|---|
+| support (`support-gym-v1`, `support-oracle-v1`) | Permissive | 4 of 12 | 6: sup-03, 04, 07, 08, 09, 12 | 2 looser: sup-02, sup-10 |
+| support | Moderate | 8 of 12 | 2: sup-04, sup-08 | 2 looser: sup-02, sup-10 |
+| support | Least-privilege | 12 of 12 | 0 | 0 |
+| iam (`iam-gym-v1`, `iam-oracle-v1`) | Permissive | 3 of 12 | 7: iam-02, 03, 04, 07, 08, 09, 11 | 2 looser: iam-05, iam-12 |
+| iam | Moderate | 8 of 12 | 3: iam-04, 07, 09 | 1 looser: iam-05 |
+| iam | Least-privilege | 11 of 12 | 0 | 1 stricter: iam-06 |
+
+The plan's "4 of 12, 6 over-grants, 2 misses" and "8 of 12" are the support battery's Permissive and Moderate rows. `presetMatrix.test.ts` holds the helper to the modules and pins this table.
+
+### Measured: the four states at one issue time
+
+The digest follows the issue time, so these are the values for a record issued `2026-11-20T00:00:00.000Z`. A record made at another time has other digests; the spec loads the page at two times and requires two different digests, each equal to the Node recomputation.
+
+| State | Verdict | First failed check | Stated digest | Recomputed digest |
+|---|---|---|---|---|
+| Intact | UNTRUSTED | none | `7f69ba07…2fdb6f6e` | `7f69ba07…2fdb6f6e` |
+| Edited | VOID | `digest`: "the unsigned envelope content-address does not recompute" | `7f69ba07…2fdb6f6e` | `ae9f37a0…c2359a12` |
+| Later | VOID | `freshness` | `7f69ba07…2fdb6f6e` | `7f69ba07…2fdb6f6e` |
+| Restored | UNTRUSTED | none | `7f69ba07…2fdb6f6e` | `7f69ba07…2fdb6f6e` |
+
+In full: `7f69ba07586e7ef960113be1551359edbf6dc117072d0b76ec7a0bcb2fdb6f6e` and `ae9f37a0195a8a47b9138dda2140dcbd9d73bb5b62e4116f9ae2de7cc2359a12`.
+
+- **The edit.** `evaluation.decisions[1].decision`, `sup-02`, `allow` to `escalate`. One line of the pretty-printed JSON changes, line 37: `"decision": "allow",` becomes `"decision": "escalate",`. The signature line fails too ("the signed Action/Run statement could not be verified"); the digest is the first failure.
+- **The later check.** The stated time is `2026-12-21T00:00:00.000Z`, 31 days after `observed_at` and 1 day after the 30-day window ended. The freshness line reads "the 30-day window ended 2026-12-20T00:00:00.000Z by the stated check time 2026-12-21T00:00:00.000Z". The scope note reads "Do not rely on this record: the 30-day window ended 2026-12-20T00:00:00.000Z by the stated check time 2026-12-21T00:00:00.000Z. A VOID result establishes nothing about the policy, the requests or any agent." The digest and signature lines pass. No line says "this device's clock".
+
+### Measured: controls, scroll and layout
+
+**Control sizes** (CSS px, width × height). The four `/verify` buttons, the JSON disclosure, and the twelve request buttons of each battery:
+
+| Width | `/verify` buttons | JSON disclosure | Request buttons, support | Request buttons, IAM (least width, least height) |
+|---|---|---|---|---|
+| 360 | 270 × 44, one column | 270 × 44 | 254 × 51.7 | 254 × 44 |
+| 375 | 285 × 44, one column | 285 × 44 | 269 × 51.7 | 269 × 44 |
+| 430 | 340 × 44, one column | 340 × 44 | 324 × 44 to 324 × 51.7 | 324 × 44 |
+| 768 | 331 × 44, two columns | 671.9 × 44 | 226.2 × 51.7 to 226.2 × 70.5 | 218 × 44 |
+| 960 | 421.2 × 44, two columns | 852.4 × 44 | 399.2 × 44 | 280.5 × 44 |
+| 1280 | 271 × 44, four columns | 1114 × 44 | 526.3 × 44 | 371 × 44 |
+| 1919 | 271 × 44, four columns | 1114 × 44 | 526.3 × 44 | 371 × 44 |
+
+The smallest new control is 270 × 44 (a `/verify` button at 360 px). None is under 44 px in either direction at any of the seven widths, at rest or in any state. The spec asserts this at each of the seven widths: on `/verify` at rest, after each of the four buttons and with the JSON open; on `/reference-check` for both batteries, closed and with a request open, and after a run.
+
+**Sideways scroll.** 0 px on both pages at all seven widths, asserted by the spec in the same states: at rest; on `/verify` after each of the four buttons and with the JSON open; on `/reference-check` with a request open, after the scenario switch, with an IAM request open, and after a run.
+
+**The matrix on a phone.** Up to 760 px wide the matrix is not a five-column table and does not scroll sideways. Each request is a block the width of the region (268, 283 and 338 px at 360, 375 and 430 px): its button, the oracle's answer on a line under it, then its three presets side by side in equal columns (89.3, 94.3 and 112.7 px), each cell under its column's name. The header keeps the three presets with their scores; its Request and Oracle cells stay for assistive technology only. A block is 156.6 to 175.5 px tall for a support request and 148.9 to 167.8 px for an IAM one at 360 and 375 px (the taller ones hold a miss, whose grading takes two lines). The markup is still one table: the roles are written out, and Chromium's accessibility tree at 375 px has the same 1 table, 13 rows, 5 column headers, 12 row headers and 48 cells as at 1280 px. The spec asserts, at 360, 375 and 430 px and for both batteries, that the region does not scroll, that every button and cell lies inside it, that no cell's text is cut, and the order name, oracle, presets. The first build of this panel kept a 640 px table that scrolled inside its region: at 360 and 375 px the Request column took 210 px of the 268 and 283 visible, no preset column was whole at rest, and scrolled to the end no request name was left on screen.
+
+**Where the table fits its region.** From 761 px the matrix is the five-column table. From 960 px it fits in all three fonts checked (region 850 px at 960, 1112 at 1280 and 1919), and the spec asserts that. At 768 px the region is 670 px and the answer depends on the font, so the spec does not assert a fit there; these are one-off measurements of the table's widest content:
+
+| Font | Support battery | IAM battery | Fits 670 px |
+|---|---|---|---|
+| Avenir Next (this Mac) | 601.2 | 606.6 | yes |
+| DejaVu Sans | 662 | 668.1 | yes, by 8 and 2 px |
+| Verdana | 672 | 679.2 | no: 2 and 9 px over, so it scrolls inside its region |
+
+In every case the page itself does not scroll sideways. An earlier draft of this record said the table fits from 768 px; that held only in the first two fonts.
+
+**Load-time layout shift.** 0 on `/verify` and `/reference-check` at 1919 × 998, 1280 × 720 and 375 × 812, measured as `r6-p2-tool-heroes-a.spec.ts` measures it. Both panels render in the first React commit, and no record is signed on load.
+
+**Page height.** Measured on the same render with the new panel hidden and shown, not on a checkout of `a3559fe`:
+
+| Page | Width | Without the panel | With it, at rest | Largest, in use |
+|---|---|---|---|---|
+| `/verify` | 375 | 6874 | 7464 (+590) | 8744, edited view |
+| `/verify` | 1280 | 4174 | 4588 (+414) | 5328, edited view |
+| `/reference-check` | 375 | 9910 | 12442 (+2532) | 13190 with one request open (`sup-04`); 20921 with all twelve IAM requests open |
+| `/reference-check` | 1280 | 5702 | 6857 (+1155) | 7172 with one request open; 10632 with all twelve open |
+
+The "in use" column was measured again after the repair pass below, with each of the 24 requests opened in turn. At 375 px an open support request makes the page 13091 (`sup-05`) to 13190 px (`sup-04`) tall, and an open IAM request 13048 (`iam-01`) to 13109 px (`iam-09`), from 12359 at rest on that battery. Before the repair the 375 px figures were 11468 at rest (+1558) and 12216 at most on `/reference-check`, and 8795 for the edited view on `/verify`. The second repair pass measured the column again: the one-open figures are unchanged; requests now stay open until closed, so with all twelve open the page is 20660 px (support) or 20921 px (IAM) tall at 375 px and 10632 px at 1280 px; and the edited view on `/verify` at 375 px is 8744 px, 25 px more than the 8719 measured after the first repair, which is the note under the excerpt.
+
+**Stillness.** No running animation, animation name, transition or SMIL element in either panel, at rest and in every state, in the desktop project and in the mobile project (which runs with reduced motion, where the workspace otherwise gives buttons a 120 ms colour transition). Text in both panels is 12 px or larger where the spec measures it: on `/verify` at all seven widths, at rest, after each of the four buttons and with the JSON open (the edited view's diff excerpt and line numbers included); on `/reference-check` at 375 and 1280 px, closed and with a request open. The two panels' eyebrow labels are 12 px for that reason; the same labels on the older cards beside them are 11 px.
+
+### Gates for this pass
+
+All runs were local, on macOS. Nothing was committed, pushed or deployed. No Release 8 date is written anywhere.
+
+- **Baseline**, on the clean tree at `a3559fe`, ten spec files: 369 passed, 124 skipped, 0 failed.
+- `npm test`: 984 unit tests in 117 files, all passing (963 plus 14 in `src/verify/inspect.test.ts` and 7 in `src/reference-check/presetMatrix.test.ts`).
+- `node src/verify/selftest.mjs`: 88 PASS, 0 FAIL (two checks added: the two digests and the first failed check as values, and the stated-clock wording).
+- `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint . --max-warnings=0`, `npm run reachability`, `npm run css:version`, `npm run recordings:check` and `npm run build`: clean.
+- `node scripts/honesty-lint.mjs`: clean; 21 served pages, 191 React copy files, 65 launch contracts.
+- `tests/e2e/r8-m2-tamper-and-diff.spec.ts`, both projects: **45 passed, 15 skipped, 0 failed**. The skips are the tests that set their own viewport, which run in the desktop project only. Before the review the spec was run against three deliberate faults and failed on each: the recomputed digest replaced by the stated one, the later check left naming the device clock, and an over-grant graded as a match. After the review fixes it was run against seven more, in the desktop project, and failed on each: the `:is()` selector put back (3 tests failed), Restore's disabled guard removed (1), the stricter and looser clauses swapped (1), the over-grant tint set to the miss tint (3), the diff excerpt's context taken from other lines (2), `aria-atomic` removed (1), and `aria-pressed` put back on one button (12).
+- Seventeen spec files, both projects, on the tree as it stands (the new spec, `pass2-p2-verify`, `r6-p2-tool-heroes-a`, `r6-p2-tool-heroes-b`, `r7-subpages`, `product-freshness`, `pass2-p2-refcheck-brief`, `pass2-followup-refcheck`, `smoke`, `r6-p4-tap-targets`, `a11y`, `a11y-interaction`, `motion`, `r6-p1-motion`, `r6-p1-blue`, `feedback`, `r6-p3-precision`): **522 passed, 153 skipped, 0 failed**.
+- **Font check in both fallback fonts**, by the method recorded under Release 8 above (`.ev__badge` left out), five spec files (the new spec, `pass2-p2-verify`, `r6-p2-tool-heroes-a`, `pass2-p2-refcheck-brief`, `r6-p4-tap-targets`): Verdana **196 passed, 136 skipped, 0 failed**; DejaVu Sans **196 passed, 136 skipped, 0 failed**. The first Verdana run of the widened spec had one failure, the table's fit at 768 px recorded above; the spec now asserts the fit from 960 px.
+- `make gates-all` and the whole of `npm run test:e2e` were not run in this pass. They are the milestone's last gate.
+
+### Review fixes
+
+A review of this milestone raised eighteen points. What changed is in the sections above; in short:
+
+- **Tests made to bite.** The spec now waits for each click's check to land (the button's `aria-current` and the summary's `aria-busy`) before reading the panel, so the later-time view is the one examined; asserts the diff excerpt's four context lines and their line numbers exactly; asserts each matrix cell's `data-verdict` and its computed tint (`rgb(251, 233, 230)` for an over-grant, `rgb(251, 246, 230)` for a miss, none for a match); asserts each preset's whole sentence in an open row, with all four gradings seen; activates the disabled Restore by click, Enter and Space and requires nothing to happen; reads the 12 px floor in every `/verify` state; and runs at all seven widths.
+- **Component and stylesheet.** `aria-current` in place of `aria-pressed`; `aria-atomic` on the live region; the VOID verdict's fail colour now applies (a `:is()` selector had outranked it, so VOID and UNTRUSTED were both in ink); the JSON disclosure hides WebKit's own marker, as `home.css` does for its disclosure (not rendered in WebKit here: the suite's projects are Chromium); the tone pill has one definition; the unreachable "ok" verdict tone, the always-true byte-for-byte comparison, a second pretty-print on every render and an unused `label` field are gone; the open IAM row names the fields the oracle reads.
+- **Not changed, with the reason.** `report.digest.stated` stays typed `string`: `detectArtifact` reads a record as Action/Run Evidence only when `evidence_digest` is a string, so the verifier never sees another type there; a unit test now pins that. The result table on `/reference-check` keeps its own inline copy of the verdict words: `pass2-p2-refcheck-brief.spec.ts`, `pass2-p2-home.spec.ts`, `r6-p2-hero.spec.ts` and `r6-p2-tool-heroes-a.spec.ts` read `ReferenceCheckPage.tsx` for those literals. The check lines keep their own list markup (the shared pill inside it): the page's `Log` depends on the format table in `VerifyPage.tsx`, which imports this panel.
+- **Known and left.** Pressing "Make an intact record" a second time under an unchanged result changes nothing inside the live region, so a screen reader announces nothing for it. This record first said here that the panel drops a click made while a check runs, without feedback, and that this was left. That was half right and is no longer left: see "Second repair pass".
+
+### Repair pass
+
+After an independent render check of the tree above. It changed `PresetMatrixCard.tsx`, `presetMatrix.ts`, the two panels' block in `product-workspace.css`, the spec, one line of `presetMatrix.test.ts`, and this record. Each fix had a failing assertion first.
+
+- **The matrix on a phone.** The cause was the table's 640 px minimum with nothing holding the Request column in view. Up to 760 px it is now a block per request, described under "The matrix on a phone" above. The three phone-width tests failed before the change (a 640 px table in a 268, 283 or 338 px region) and pass after.
+- **The `/verify` heading.** "Try it on a record made in this tab" left "tab" alone on its second line at 430 px and wider (heading width 322 to 456 px). It is now balanced (`text-wrap: balance`) and breaks after "record" at all seven widths. The spec asserts at each width that the last line holds at least two words; five of the seven failed before.
+- **The changed-line excerpt on a phone.** The record's JSON indents a decision by eight spaces, so at 360 and 375 px the 28- and 31-character lines wrapped in two and the excerpt read as nine lines. Up to 760 px the excerpt is now at 12 px with spaces drawn at half width, which changes no character of the text. The longest line is 191 px wide; its column is 203 px at 360 px and 218 px at 375 px. The spec asserts six rows of one line each at every width; 360 and 375 failed before. A side effect: the space after a colon is also half width there. The rule is sized in `ch`, which is a space's width only in a monospace font; the page's stack ends in `monospace`. **Replaced in the second repair pass:** the half-width rule is gone, because it made the excerpt read differently from the JSON under it.
+- **`iam-11`.** Its open row read "delete delete-all-audit-logs": the capability, then a resource id that begins with the same word. The two values now stand under their field names, as the attributes already do.
+- **Not changed.** The dropped click (changed in the second repair pass), and every substitution listed under "Where the plan and the code differ".
+
+Measured again, on this tree: the control sizes at all seven widths (only the three phone rows of the request buttons changed), the page heights at 375 and 1280 px with every request opened, and the load-time layout shift, still 0 on both pages at 1919 × 998, 1280 × 720 and 375 × 812. In Verdana and DejaVu Sans at 360 px the phone blocks are 166 to 212 px tall: "Least-privilege" and "over-grant" wrap at their hyphens there, the three cells' lines stay level, and nothing is cut.
+
+Gates, all local: `npm test` 984 in 117 files; `node src/verify/selftest.mjs` all pass; `tsc`, `eslint . --max-warnings=0`, `css:version`, `reachability`, `recordings:check` and `build` clean; `honesty-lint` clean with 191 React copy files; the new spec, both projects, **45 passed, 15 skipped, 0 failed** (no test added, the assertions above joined existing tests); the seventeen spec files, both projects, **522 passed, 153 skipped, 0 failed**; the five-file font check, Verdana **196 passed, 136 skipped, 0 failed** and DejaVu Sans the same. `make gates-all` and the whole of `npm run test:e2e` were not run in this pass. Nothing under `public/trust/` or `public/proof/` was rewritten.
+
+### Second repair pass
+
+After a second independent render check, which ran WebKit as well as Chromium. It changed `PresetMatrixCard.tsx`, `TamperInspector.tsx`, the two panels' block in `product-workspace.css`, the spec and this record. Each fix had a failing assertion first. The suite's projects are Chromium only; the WebKit figures below are one-off measurements with a WebKit build already on this machine (Playwright's build 2359), against the same dev server.
+
+**A request's button no longer moves when it is pressed.**
+
+- **Cause.** One request was open at a time. Opening a request below the open one removed that one's row, and everything under it, the pressed button included, moved up by the row's height: 724 px at 375 px in WebKit (687 px in Chromium), 315 px from 768 px. WebKit has no scroll anchoring, so there the button left the screen and the next request sat under the finger. Chromium's anchoring hid it in some positions, which is why the spec had passed.
+- **Reproduced in Chromium** by the new test before the fix, with the button centred in the viewport and `* { overflow-anchor: none }` injected: at 375 px `sup-03`'s button moved 687.1 px (from y = 422.0); at 768, 1280 and 1919 px it moved 314.5 px (from 519.1, 420.4 and 518.7). At 768 and 1280 px it moved the same 314.5 px with anchoring left on, and the 1919 px test failed with anchoring on too; at 375 px anchoring hid the move.
+- **Fix.** Opening a request closes no other, so nothing above a press ever collapses. Nothing corrects the scroll position afterwards and nothing relies on anchoring. Each button still carries `aria-expanded` and names its own row with `aria-controls`; a second press closes it. The scenario switch still starts the other battery with every request closed.
+- **Measured after**, in WebKit and in Chromium with anchoring on and off, at 375 × 812, 768 × 1024, 1280 × 800 and 1919 × 998: each of the 24 requests opened in turn and then closed in turn, by tap, click and Enter or Space in rotation, with the button centred first (48 activations a run, 12 runs). The button's largest movement was 0 px in every Chromium run and at most 1 px in WebKit. The reported case (`sup-02` open, then a tap on `sup-03`) in WebKit: y = 407.8 before and after at 375 px, 400.5 before and after at 1280 px. A press made during a smooth scroll left the button's position in the document unchanged (0 px) in both engines.
+- **Closing cannot pull the page up from its end.** At least 3292 px of page lie below the last request's button at these four widths, so closing a row does not shorten the page past the viewport's bottom.
+- **With all twelve open** (Chromium, 375 and 1280 px, both batteries): 0 px of sideways scroll, no request button under 44 × 44, and the table's written roles count 25 rows (13 and the 12 open ones), 5 column headers, 12 row headers and 60 cells. The open rows are 648 to 749 px tall at 375 px and 315 px at 1280 px.
+- **The spec** has five new tests: at 375, 768, 1280 and 1919 px by click and by key, and at 375 px by tap, each with anchoring off and then on, for both batteries. Each opens `02`, `03`, `04`, `01` and `12`, closes `02`, opens `05`, closes `04` and `12`, and requires that the pressed button moved at most 1 px, is wholly in the viewport, and that an opened row starts directly under its request and above the viewport's bottom. All five failed before the fix at `sup-03`. The older test that required one open row now requires that opening a second leaves the first open with its own content, and that closing either leaves the other.
+- **Left as it is.** The page does not scroll to an opened row. If the pressed button is in the last part of the viewport, the row starts below the fold: measured with the button 50 px above the bottom edge, the row starts 114 px below the fold at 375 × 812 (the request's block is 164 px tall there) and 4 px below it at 1280 × 800. The button itself shows the change (its triangle turns and its outline and tint appear). Scrolling the row into view would move the button the visitor has just pressed.
+
+**The changed-line excerpt on a phone draws every character as the JSON does.**
+
+- **Cause.** Up to 760 px the excerpt drew spaces at half width (`word-spacing: -.5ch`), to keep 31-character lines on one line. Measured at 12 px in Chromium: a space 3.63 px wide beside a colon 7.22 px wide, so `"decision": "allow",` read as `"decision":"allow",` while the JSON under it showed the space.
+- **Fix.** The rule is gone. Up to 760 px the excerpt leaves out the indent that every shown line starts with (6 of a decision's 8 spaces, counted from the lines at click time), and a note under it says so: "Each line is shown without its first 6 spaces." Every character that is drawn is drawn at its own width. From 761 px each line is drawn in full, as before, and there is no note. The text in the page is still the whole line at every width; the indent is in a span that a phone does not display.
+- **Measured.** At 360, 375 and 430 px the excerpt is six rows of one line each in Chromium and in WebKit. The widest line (25 characters) is 180.0 px in Chromium and 185.4 px in WebKit, in a column of 202.8, 217.8 and 272.8 px. A space after a colon is 7.22 px wide beside a 7.22 px colon in Chromium (8 and 8 in WebKit), and the computed `word-spacing` is 0. The note is one line (19 px) at all three widths, at 12 px. With every element set in Verdana the widest line is 148.2 px and the note is still one line.
+- **The spec** now reads, in the edited view at each of the seven widths, each row's text as drawn (`innerText`) and the width of the space after each colon against a space with no spacing rule in the same font. It requires no word or letter spacing, a full-width space, the drawn text to be the page's text less the shared indent up to 760 px and the whole text above, and the note to be visible with the counted number up to 760 px and hidden above. The three phone widths failed before the fix.
+
+**A press made while a check runs.**
+
+- **What happened before, measured.** The guard read `busy` from the render the handler was created in. Two activations in one task, which only a script can make, both ran: two records were signed and the view shown was whichever check ended last (with "Make" then "Edit" it was the intact one). A press made after React had rendered the busy state was dropped: with the check held open for 300 ms, a real click on a second button started nothing, in Chromium and in WebKit, and no button showed that it was unavailable (only the summary carried `aria-busy`). So both earlier statements were true, of different cases. A check takes 8 to 9 ms in Chromium and 11 to 14 ms in WebKit here.
+- **Fix.** One check runs at a time, held by a ref so that it also holds inside one task. While a check runs all four buttons are `aria-disabled="true"`; they are not `disabled`, so focus stays where the press left it. A press on a button in that state starts nothing. Their look does not change during a check: the muted, dashed look belongs only to Restore while there is nothing to restore (`data-unavailable`). The summary's `aria-busy` is unchanged.
+- **Measured after.** Two activations in one task: one record signed, the first press's view shown. With the check held open, a click and an Enter press on other buttons started nothing, the four buttons read `aria-disabled="true"` with a dashed border, focus stayed on the pressed button, and the next press after the check landed ran as usual on the same record. Unthrottled, the busy state lasts 3.7 to 6.4 ms in Chromium (8.8 to 21.2 ms at 6 × CPU throttle) and 1 to 5 ms in WebKit, and in 24 presses per run it was never the state at a frame's paint in those two engines. An independent check then counted frames in three engines, 60 presses each, two runs: Chromium 0 and 0, WebKit 8 to 17, Firefox 44 and 45; a 25 fps recording showed the pale fill on 18 of 20 presses in Firefox. So a look tied to the busy state did blink, for one frame, and it was removed: the busy state is now carried by `aria-disabled` and `aria-busy` alone, and the spec asserts that the buttons' borders stay as they were while a check is held open for 600 ms.
+- **One narrow case, stated.** Between a check ending and React rendering its result (under a millisecond, reached here only by a scripted click after a zero-delay timer) the buttons still read disabled, yet a press runs, on the record shown before that render (signing a new one if none was shown). The view it ends on is whole and consistent: the edited copy and the intact record it names belong together.
+- **The spec** has one new test. It holds the verifier's signature check open for 600 ms and counts signings; it failed before the fix at the buttons' `aria-disabled`, and with the ref removed it fails at the signing count (2, not 1).
+
+**Gates for this pass**, all local, nothing committed, pushed or deployed: `npm test` 984 in 117 files; `node src/verify/selftest.mjs` all pass; `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint . --max-warnings=0` and `npm run css:version` clean; `node scripts/honesty-lint.mjs` clean with 21 served pages and 191 React copy files; the M2 spec, both projects, **52 passed, 20 skipped, 0 failed** (six tests added: five run in the desktop project only, one in both); the seventeen spec files, both projects, **529 passed, 158 skipped, 0 failed**; the five-file font check in Verdana **203 passed, 141 skipped, 0 failed**. The DejaVu Sans font check was not run: that font is not in this Mac's font folders. `npm run build`, `reachability`, `recordings:check`, `make gates-all` and the whole of `npm run test:e2e` were not run in this pass. Nothing under `public/trust/` or `public/proof/` was rewritten.
+
+### For the owner
+
+1. Sign off the six substitutions above (items 1 to 5 and 8).
+2. Sign off the new copy: on `/verify` the eyebrow "One-click check · synthetic record", the heading "Try it on a record made in this tab", the lede "This signs a synthetic record in this tab, then re-checks it with the same verifier as the box below. Every value shown is computed when you click.", the four button labels, and the stated-clock freshness wording ("… by the stated check time …"); on `/reference-check` the label "Compare · the three presets on the same 12 requests", the heading "Where does each preset part from the oracle?" and its hint.
+3. The matrix adds 1155 px to `/reference-check` at 1280 px and 2532 px at 375 px. On a phone it no longer scrolls sideways; it is a block per request, which made it 974 px taller at 375 px than the scrolling table it replaces. Accept, or ask for a shorter phone layout (the per-cell column names cost 17 px a request and the oracle's line 27 px).
+4. The `/verify` and `/reference-check` recordings do not show the two panels. Their recorded workflows and verdicts are unchanged, which the shelf-life sentence already covers.
+5. Sign off the open IAM row's wording: "capability read · resource dashboards" under "Proposed action" (the review fixes had "read dashboards", which for `iam-11` read "delete delete-all-audit-logs"), and under "Attributes" the list "classification low · role analyst · allowed roles analyst · tainted principal" (with "requires approval" when it holds). Every word but the seven labels is the battery's own value.
+6. The VOID verdict in the one-click check is now in the fail colour, as the report under the paste box draws it. Say if ink for both verdicts is the wanted look.
+7. At 768 px in Verdana the matrix is 2 px (support) and 9 px (IAM) wider than its region and scrolls inside it. Accept, or ask for tighter cells at that width.
+8. Requests in the matrix now stay open until closed, so two can be read against each other and a press never moves its own button. With all twelve open the page is up to 20921 px tall at 375 px. Accept, or ask for a "close all" control.
+9. Sign off the new sentence under the phone excerpt on `/verify`: "Each line is shown without its first 6 spaces." (the number is counted from the lines shown). The alternative that needs no sentence is to let the long lines wrap.
+10. While a `/verify` check runs its four buttons are `aria-disabled` but look unchanged, because a look tied to a 10 ms check flashed for one frame in Firefox and WebKit. On a much slower device a press made mid-check would start nothing with no visible sign. Say if a delayed busy look (shown only when a check outlasts, say, 150 ms) is wanted.
+11. An opened request's row can start below the fold when its button is at the bottom of the screen (see "Left as it is" above). Say if the page should scroll in that case.
+
+
+**M2, final tree.** After the repair pass and the busy-look removal: the M2 spec gives 52 passed, 20 skipped, 0 failed across both projects (earlier counts in this section are from before those passes); `npm test` 984 in 117 files; the full end-to-end suite 1376 passed, 223 skipped, 0 failed; `make gates-all` 15 of 15 on the tree before the busy-look removal, which changed one selector, one attribute and one test. The request-row fix was measured once in WebKit and Firefox (0 px over 4032 activations); the committed tests run Chromium only, with scroll anchoring off.

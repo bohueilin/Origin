@@ -23,7 +23,7 @@
 // =============================================================================
 
 import { canonical, sha256, verifyChain } from '@origin/evidence/env-evidence'
-import { ACTION_RUN_SCHEMA_VERSIONS } from '@origin/evidence/action-run-evidence'
+import { ACTION_RUN_SCHEMA_VERSIONS, actionRunEvidenceDigest } from '@origin/evidence/action-run-evidence'
 import { verifySigil } from '@origin/verifier-core/sigil'
 import { verifyCredential } from '@origin/verifier-core/crucible'
 import { verifyReceiptInBatch } from '@origin/verifier-core/merkleBatch'
@@ -110,9 +110,13 @@ function windowWords(ms) {
 // Date cannot represent every window a record may declare; say so instead of throwing.
 const isoTime = (ms) => (Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : `${ms} ms after 1970-01-01`)
 
+// The clock a freshness line names unless the caller names another (opts.clockName).
+const DEVICE_CLOCK = "this device's clock"
+
 // The freshness lines, and the void headline used when freshness is the first failure. Picked by
-// the verifier's `clock` value and freshness dimension, never by parsing failure text.
-function checkFreshness(evidence, v, now) {
+// the verifier's `clock` value and freshness dimension, never by parsing failure text. `clock`
+// names the time `now` came from, so a check against a stated time never reads as the device's.
+function checkFreshness(evidence, v, now, clock) {
   const { status, observed_at: observed, max_age_ms: declared } = isObj(evidence.completeness?.freshness) ? evidence.completeness.freshness : {}
   const observedMs = Date.parse(observed)
   const invalid = bad('freshness', 'the stated freshness window is stale or invalid')
@@ -126,17 +130,17 @@ function checkFreshness(evidence, v, now) {
   const lines = []
   let headline = null
   if (v.clock === 'future') {
-    lines.push(bad('freshness', `dated ${observed}, later than this device's clock; a record dated in the future is not fresh`))
-    headline = `Action/Run Evidence is void: it is dated ${observed}, later than this device's clock. The digest and signature still check.`
+    lines.push(bad('freshness', `dated ${observed}, later than ${clock}; a record dated in the future is not fresh`))
+    headline = `Action/Run Evidence is void: it is dated ${observed}, later than ${clock}. The digest and signature still check.`
   } else if (v.clock) {
-    lines.push(bad('freshness', `the ${window} window ended ${end} by this device's clock`))
+    lines.push(bad('freshness', `the ${window} window ended ${end} by ${clock}`))
     headline = `Action/Run Evidence is void: its ${window} freshness window ended ${end}. The digest and signature still check.`
   } else if (!v.dimensions.fresh) {
     lines.push(invalid)
     headline = notFresh
   } else if (now === undefined) lines.push(info('freshness', 'not checked against a clock: no time was given to this verifier'))
   // The window runs from observed_at, so that is the date printed and checked.
-  else lines.push(ok('freshness', `made ${observed}; the ${window} window ends ${end}; checked against this device's clock`))
+  else lines.push(ok('freshness', `made ${observed}; the ${window} window ends ${end}; checked against ${clock}`))
   if (capped) lines.push(info('freshness', `the record declares a ${windowWords(declared)} window; this verifier caps a simulated record at 30 days`))
   return { lines, headline }
 }
@@ -199,6 +203,11 @@ function replayReport(replay, evidence) {
   }
 }
 
+// canonical() throws on a value that is not plain JSON (a Map or a Set); such a record has no digest to show.
+function recomputedDigest(evidence) {
+  try { return actionRunEvidenceDigest(evidence) } catch { return null }
+}
+
 const ACTION_RUN_LIMITS = 'A browser Reference Check is a local synthetic policy evaluation: it does not contact or execute the named agent, confirm a provider effect, or grant deployment authority.'
 
 async function verifyActionRunEvidenceArtifact(evidence, opts) {
@@ -231,7 +240,7 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
       ? ok('execution_verified', 'true — provider-confirmed or independently verified execution is represented')
       : info('execution_verified', 'false — this envelope does not represent execution-verified evidence'))
   lines.push(coverageLine)
-  const freshness = checkFreshness(evidence, v, opts?.now)
+  const freshness = checkFreshness(evidence, v, opts?.now, opts?.clockName ?? DEVICE_CLOCK)
   lines.push(...freshness.lines)
 
   // The first of structure, coverage, digest, signature and outcome to fail; the replay runs only when none does.
@@ -272,6 +281,10 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
             : 'Action/Run Evidence is void — the envelope, signature, coverage, or freshness checks failed.',
     lines,
     result,
+    // The first failed check, and both digests as values: the one the record states and the one
+    // recomputed here from its other fields. Equal on an intact record; neither is a trusted reference.
+    failed: firstFailed,
+    digest: { stated: evidence.evidence_digest, recomputed: recomputedDigest(evidence) },
     scope: verdict === 'VOID'
       ? voidScope(firstFailed.text)
       : verdict === 'VALID'
@@ -495,7 +508,8 @@ function unknownReport() {
  * The one entry point: detect the artifact kind from its shape and run the
  * matching @origin/verifier-core / @origin/evidence verifier, offline.
  * opts.expectedThumbprint (optional) pins the issuer for Sigils only; opts.now is the
- * clock Action/Run freshness is checked against (the page passes the device clock).
+ * clock Action/Run freshness is checked against (the page passes the device clock), and
+ * opts.clockName is how the freshness lines name it ("this device's clock" unless given).
  * The report's formatScope is set beside VALID and UNTRUSTED only.
  */
 export async function verifyArtifact(value, opts = {}) {

@@ -605,3 +605,227 @@ The opening's "Held" needs the owner's eye. The walkthrough says that in this de
 - `make gates-all`: 15 of 15 suites green.
 - After the R05 re-render: `python3 scripts/burn-captions.test.py` 9 passed; `npm run recordings:check` green for all three takes; the same e2e, gates and `make gates-all` results.
 - No named blue (`#2f6df6`, `#4f86ff`, `#5f86ff`, `#0891b2`, `#cfdcff`, `#bcccff`, `#cfe0ff`) in the 87 served CSS, JS and HTML files.
+
+## Release 8 — 3D stability, /foundry schematic, and craft polish
+
+Base: `main` at `f4df029` (Release 7). Every number below was measured with Playwright: "before" is `f4df029`, "after" is this release. The work was done in two passes. The first pass measured on a production build (`vite build`, then `vite preview`). A verification pass then audited that work, strengthened three tests and measured every "after" number again, under the suite's own config (the Vite dev server that `playwright.config.ts` starts). The "before" columns are the first pass's and were not measured again. A review of that work then raised findings; the fixes are written into the sections they belong to, and every number they moved was measured again. The Linux check substitutes Verdana for the site's font stack, because CI's runner has no Avenir.
+
+### D2 — the 3D floor shrank as a reader scrolled (P0)
+
+**Root cause.** It was not time. The view's OrbitControls kept wheel zoom on, and the controls take the wheel event (`preventDefault`) whenever the pointer is over the canvas. A reader scrolling down `/proving-ground` past the 3D view did not scroll the page: each wheel step dollied the camera out by 1/0.95^1.2, about 6%. Over a few minutes of reading, the floor shrank to a quarter of the canvas. The published `data-floor-corners` were written only when the view was re-framed, so they still showed the fitted view, and no test saw the change. The render loop already stopped while paused. Nothing else accumulates: the fit runs only on load, a floor resize or a canvas resize, and its inputs are fixed for the floor.
+
+**Change** (`src/components/ProvingGround3D.tsx`, `src/simulation/render3d.ts`):
+- **Zoom.** Wheel and pinch zoom are off in both 3D views. A scroll scrolls the page; dragging still turns the view.
+- **Fit.** The camera is fitted to the floor slab's four corners, (0,0) to (cols,rows). The scene box that must stay 2.5% inside the canvas now holds only fixed geometry: the slab, the racks, people and boxes, and the slab lifted to the tallest robot's height and widened by what the longest robot on the floor overhangs its cell. It no longer follows each robot's route.
+- **Camera.** 49° above the floor (was 44°) and 31° round from its front edge, now from the other side (−31°; was +32°). On the starter floor every robot stands left of the racks in column 3, so from the old side the racks' uprights stood in front of the AMRs, the humanoid and the dog. From this side all four stand in front of the racks. The lights moved with the view.
+- **Racks.** 4.4 cells tall (was 5.6). Loads sit on the bottom and top beams only, and the top load sits below the uprights' tops.
+- **Published.** After every rendered frame the canvas publishes, from the camera that drew it: `data-floor-corners`, `data-floor-slab-box` (to 0.0001 of the canvas, about 0.1 px), `data-scene-box`, `data-amr-decks` and `data-robot-faces` (an AMR's deck, a humanoid's chest, a dog's back). It also publishes `data-frames`, the number of frames the scene has drawn, so a test can tell a view that held still from one that was never redrawn.
+- **Dead code.** With zoom off, the controls' `minDistance` and `maxDistance` did nothing, and they are gone.
+
+**Measured.**
+
+| Viewport | Before: canvas · slab width × height · scene box (y) | After: canvas · slab width × height · scene box (y) |
+|---|---|---|
+| 1919 × 998 | 1112 × 654 · 58.4% × 71.3% · 0.025–0.975 | 1112 × 654 · 58.1% × 72.0% · 0.079–0.921 |
+| 1280 × 800 | 1112 × 654 · 58.4% × 71.3% · 0.025–0.975 | 1112 × 654 · 58.1% × 72.0% · 0.079–0.921 |
+| 375 × 812 | 283 × 283 · 88.0% × 62.3% · 0.088–0.912 | 283 × 283 · 87.6% × 63.3% · 0.135–0.865 |
+
+In Release 7 the scene box was the binding limit: the racks' tops touched the 2.5% margin. Now, on the two desktop sizes, the slab's height binds at 72% and the scene box runs 0.182–0.818 across the canvas. On the phone the scene box binds across, at 0.025–0.975, so the slab spans 87.6% of the width, not the 88% it is fitted to.
+
+**Room for a long robot.** A robot stands at its cell's centre, half a cell inside the floor's edge. Release 7 kept each robot's reach in view along its route. The first pass replaced that with the floor's footprint at robot height, which left out the part of a robot that overhangs its cell: a tugger's rear cart ends 1.11 cells behind its centre, and a forklift's forks 0.73 ahead. The scene box now holds the footprint widened by the longest robot's overhang, whichever way it faces, at floor level and at robot height. It depends on which robot types are on the floor, never on where they are. Measured as how far the scene box reaches below the slab's nearest corner: with a tugger placed on the starter floor, 8.1% of the canvas's height at 1280 × 720 and 5.6% at 390 × 844; with the starter robots alone, 1.2% and 1.0%; before this fix, 0.0% with the tugger. The starter numbers in the table above include it, which is why the phone's slab went from 88.0% to 87.6%.
+
+The desktop slab did not grow in this release: its width went from 58.4% to 58.1% and its height from 71.3% to 72.0%. Both releases meet the thresholds (56% × 62% on desktop, 82% × 58% on a phone). The brief for this release put the Release 7 slab at about 46% × 58% and read 58.4% × 71.3% as the scene box, but `data-floor-corners` always published the slab.
+
+The thresholds hold at the three sizes named. The canvas is 17:10 until the viewport is too short for it: at 1280 × 720, the desktop test project's own size, it is 1112 × 610 and the slab spans 54.2% × 72.0%, because the height binds first. The spec now has a 1280 × 720 row that holds the width at this measured floor (at least 53.5%), so a further shrink fails. Open for the owner: whether the 56% target should also hold on a shorter laptop window such as 1280 × 720. Meeting it there means a fuller fit on short canvases, which is not made here.
+
+| Drift check | Before | After |
+|---|---|---|
+| 10 wheel steps (120 each) over the canvas at 1280 × 800 | page did not scroll; the floor shrank to about 31% × 35% of the canvas, read off the frame; `data-floor-corners` unchanged | page scrolled; slab box unchanged to 0.0001 |
+| 60 s paused (simulated clock) | not measurable (corners published only on a re-frame) | 0 frames drawn; the canvas picture is byte-identical before and after |
+| A redraw forced while paused (the canvas scrolled out of view and back) | not measurable | 1 frame drawn; 0.0 px drift |
+| 60 s of playing at 1× (simulated clock, one 50 ms frame per step) | not measurable | 60 whole seconds counted over four playbacks, each 345 frames (17.2 s), 1,380 frames in all; 0.0 px drift, read from the drawing camera after every played second |
+| 60 s after the last playback | not measurable | 0 frames drawn; slab box unchanged; canvas size unchanged |
+
+The drift rows are the same in both test projects (a 1112 × 610 canvas at 1280 × 720 and a 298 × 298 canvas at 390 × 844). The first pass's paused check could not fail: a paused view draws no frame, so the published box could not change, and nothing was redrawn. The test now counts frames, compares pictures and forces a redraw. Two deliberate breaks confirmed it catches what it claims: a render loop left running while paused failed the frame count, and a camera made to creep a little each frame failed the drift check in the first played second.
+
+The brief described the fault as about 8 minutes of idle drift. Nothing in the code depends on time: the only input that accumulated was the wheel.
+
+| Starter robot, at its published face (CIEDE2000 to its fleet swatch) | Release 8 racks and fit, camera on the old side (+31°), first pass | After (−31°), 1280 × 720 | After (−31°), 390 × 844 |
+|---|---|---|---|
+| Fleet 1 AMRs (#2b523b) | 44.6 and 47.4: the pixel was a rack upright | 2.25 and 2.43 | 2.25 and 2.60 |
+| Fleet 2 humanoid's chest (#8a5200) | 2.0, behind a rack and its loads | 2.31, in the open | 2.17 |
+| Fleet 3 dog's back (#6940a3) | 48.2: a rack upright | 2.64 | 2.85 |
+
+Release 7 published only AMR decks, so the comparison column is this release's build with the camera turned back to the old side; the screenshot of `f4df029` shows the same occlusion. The suite's headless Chromium draws with ANGLE's SwiftShader, a software renderer, and a run that forced SwiftShader gave the same values. The humanoid's limit is 2.5, so its margin is 0.19: a later change to the lights should re-measure it. The two "after" columns were measured again once the fit made room for long robots.
+
+The 1280 × 720 values are the same at 1280 × 800 and 1919 × 998. The 390 × 844 column is the suite's mobile project, which draws at a device pixel ratio of 2.625. At the same size with a ratio of 1 the second AMR reads 2.54, not 2.60, and the other three are unchanged; 375 × 812 gives the same four values as 390 × 844 at either ratio. No limit is near either reading.
+
+The view is from the front-left (−31°); the brief asked for about 30–32° without naming a side. From this side the four starter robots stand in front of the column-3 racks. The racks are not see-through, so a robot that drives behind one is still hidden.
+
+`r6-p4-pg-3d.spec.ts` now checks:
+- the slab and scene boxes at 1919, 1280 and 375 px (slab at least 56% × 62% on desktop and 82% × 58% on a phone, scene 2.5% inside), and at 1280 × 720 (slab at least 53.5% × 62%);
+- that a tugger on the floor widens the scene box past the slab's nearest corner, by the same amount after it has driven off;
+- 60 s paused with no frame drawn and the picture unchanged, a forced redraw, 60 s of playing and 60 s after it, with no drift beyond 0.1 px and the canvas the same size;
+- that a wheel scroll scrolls the page;
+- the humanoid within 2.5 of its swatch, and the AMRs and the dog within 5.
+
+`/simulation`'s 3D view lost its wheel zoom too, and `r8-release.spec.ts` checks it: with the pointer over the paused canvas, five wheel steps scroll the page and the picture is byte-identical afterwards. With the old wheel handler put back, the page does not scroll and the test fails.
+
+Not changed, and open for the owner: `/simulation` still runs its frame loop while paused (`SimulationPage.tsx` asks for the next frame whether or not it is playing). Once the markers have eased into place the picture it redraws is the same each time, so nothing moves on the page, but frames are drawn. The plan scopes "stop drawing while paused" to `/proving-ground`, where it holds and is tested. Stopping `/simulation`'s loop means redrawing on Step, drag, resize and view change instead, and letting the easing finish; that is its own change.
+
+### `/foundry` — the sample floor, drawn (file 11)
+
+**What changed from the file.** File 11's styling is kept, but it draws a different floor from the one "Use the sample floor" loads. File 11 puts the dock at (1,1), the pick at (5,3), the drop at (9,7) and the walls on row 8. `src/foundry/sampleFloor.ts` has the dock at (5,9), the pick at (2,5) and the drop at (7,5), with walls at (1,2) and (8,7), hazards at (4,5) and (5,5), and a human-only cell at (6,2) (0-based). Shipping file 11 as drawn would have put, beside a paragraph quoting the oracle's result, a floor the oracle never scored. The schematic is therefore drawn by `SampleFloorSchematic.tsx` from `sampleFloorMap()` and the oracle's own result (`sampleFloorOracle()`, which calls `evaluateDrawnSite`, the evaluation every drawn floor gets, and keeps no replay of its own): the label finish, and 14 moves through 15 cells, dock → pick → drop, around the hazards. The label and the move count the drawing prints (its title, "Move 14 of 14 · finish" and "Oracle: finish · 14 moves") are read from that result at runtime. The no-JavaScript copy in `foundry.html` is literal, and a test holds it equal to the app's.
+
+The file's two defects are fixed:
+- **Paint order.** The grid (`#dfe4d8`) and the cells come first: dock outlined, pick solid green, drop dashed, walls solid ink, hazards red, the human-only cell amber. The route, its 15 vertex dots and the arrowhead into the drop are drawn on top. The dot on the solid pick cell is a white core in a `#2b523b` ring, so all 15 can be counted.
+- **Stepper.** "Play 14-move route" and "Step" (44 px tall) open at "Move 0 of 14". Each move takes 360 ms, and the ring moves with a 300 ms ease (none with reduced motion). The last move reads "Move 14 of 14 · finish". Nothing moves on load or scroll. The status line is a live region; it is silent while the route plays and announces a Step and the finishing move, so a screen reader hears one line, not fourteen.
+
+**Placement.** The SVG has a `<title>` and a `<desc>`, uses system fonts and adds no new colours. It sits beside the sample-floor paragraph from 861 px and below it on narrower screens. The no-JavaScript page carries the same drawing without the stepper. `r8-release.spec.ts` checks the paint order, the 15 dots against the oracle, the pick dot, the stepper, the printed label against the oracle's, and that the static drawing, its title, description, cell labels and caption equal the app's. `sampleFloorRoute.test.ts` checks the label and the route against the oracle and the floor's walls, hazards and human-only cell. It also draws the schematic with no route, as for a floor the oracle does not finish: the cells are drawn without a route line. The stepper then disables Play and Step and shows the label alone. The fixed sample floor cannot reach that state today, so the browser tests do not cover it; a later workbench that lets a visitor block cells can.
+
+The brief listed file 11's cells (dock (1,1), pick (5,3), drop (9,7), walls on row 8). The later workbench plans that quote cells from that floor, such as a "(5,5)..(7,5)" obstacle line, will need the real sample floor's cells instead.
+
+### Candidate files 10 and 12–16 — not shipped
+
+None is copied into `public/`, and `r8-release.spec.ts` fails if one appears.
+
+| File | Verdict |
+|---|---|
+| 10 `foundry-sample-floor-v2-ai.png` | A negative example of AI-drawn schematics. Titled "Sample floor, 10 by 10", it draws a grid far wider than deep (the audit counted 14 × 7) with two DROP cells. |
+| 12 `walkthrough-five-stages.svg` | Duplicates the five-stage spine already in the walkthrough's tab strip and brings back sup-02, undoing R04. |
+| 13 `reviewer-journey.svg` | Duplicates the reviewer strip; about 80% of its boxes are empty. |
+| 14 `walkthrough-five-stages-anim-v2.mp4` | Carries an audio track with mic hiss (recordings are silent by contract). Also: a "$160" cap error, clipped text, and a neon glow outside the Style Lock. |
+| 15 `foundry-sample-floor-anim-v2.mp4` | Carries an audio track with loud warehouse sound. A photographic warehouse with shelves shows along the left edge, which the Honesty Lock rules out for a synthetic schematic. Also: a "Wull" typo, the marker stopping at (9,6) one cell short of the drop, and file 11's floor rather than the real sample. |
+| 16 `tamper-valid-void-anim-v2.mp4` | Carries an audio track. It reads VALID on the edited ID (the frame at 1.0 s shows the cursor in the ID field) for about 2 s, where a browser record should read UNTRUSTED and an edited one VOID. The ID card sits on kraft paper. |
+
+Checked in the first pass: all three MP4s carry an AAC audio stream (`ffprobe`). File 10's title and grid, file 15's left edge and short stop, and file 16's VALID frame were read off frames. The other points are the audit's. The audit gives file 16's edited ID as 12897 and the first pass read 12847 off the frame; the verification pass did not open the file again, so this record names neither as settled. It confirmed that nothing matching the six files is under `public/`.
+
+### R06 — the shelf-life rule on the page
+
+The "Full provenance and limits" disclosure on `/`, `/reference-check`, `/over-grant` and `/verify` now ends with: "Each recording is pinned to the commit it was recorded at (965215b); later page-layout releases do not alter the graded artifact or verdict." Every served disclosure, caption track and manifest already named `965215b`. The only `49b5cd0` left is in this record's dated Release 6 entry, which stays as written.
+
+The brief's wording was "Each recording pins the last commit that changed its recorded workflow (965215b)". The repository does not support that: `965215b` is the merge of the phone tap-target work (CSS, one stylesheet hash per page, a spec and this record), and it changed no recorded workflow. What the manifests in `scripts/recordings/` record is that each take was made on the live site at release commit `965215b`, and that is what the sentence now says. `r8-release.spec.ts` builds the sentence from each take's manifest (its commit, the release commit it was recorded on, and the host), and `r6-p3-recordings.spec.ts` pins the whole disclosure line.
+
+Open for the owner: sign-off on this wording, since the plan quotes the other. To keep the plan's claim instead, the last commit that changed each recorded workflow would first have to be established from the history of that workflow's source files, per recording, and cited.
+
+### D1 — the walkthrough's empty space, again
+
+Attest was the one stage over 10%. Its prose (216 px) was 110 px shorter than its record figure, and the shared panel height is set by Reverify's prose (299 + 12 + 47 = 358 px). Padding inside the schematic cannot close that gap. The schematic's own note, "The signing key is made in your browser for that run. No Origin key signs it.", moved word for word from the figure into Attest's prose. The figure is 32 px shorter and the prose 36 px taller. No stage's height grew, so the shared height stays 358 px.
+
+**Largest single blank stretch, max(top, bottom), in px and share of the panel:**
+
+| Width · font | | Bind | Challenge | Grade | Attest | Reverify |
+|---|---|---|---|---|---|---|
+| 1280 and 1919 · Avenir (panel 358) | before | 25 (7.0%) | 22 (6.1%) | 19 (5.3%) | 42 (11.7%) | 17 (4.7%) |
+| | after | 25 (7.0%) | 22 (6.1%) | 19 (5.3%) | 32 (8.9%) | 17 (4.7%) |
+| 1280 and 1919 · Verdana (panel 383) | before | 31 (8.1%) | 25 (6.5%) | 14 (3.7%) | 54 (14.1%) | 28 (7.3%) |
+| | after | 31 (8.1%) | 25 (6.5%) | 14 (3.7%) | 45 (11.7%) | 28 (7.3%) |
+
+**Total blank, top + bottom, for the emptier column:**
+
+| Width · font | | Bind | Challenge | Grade | Attest | Reverify |
+|---|---|---|---|---|---|---|
+| 1280 and 1919 · Avenir | before | 50 (14.0%) | 44 (12.3%) | 38 (10.6%) | 83 (23.2%) | 32 (8.9%) |
+| | after | 50 (14.0%) | 44 (12.3%) | 38 (10.6%) | 64 (17.9%) | 32 (8.9%) |
+| 1280 and 1919 · Verdana | before | 61 (15.9%) | 50 (13.1%) | 27 (7.0%) | 107 (27.9%) | 56 (14.6%) |
+| | after | 61 (15.9%) | 50 (13.1%) | 27 (7.0%) | 89 (23.2%) | 56 (14.6%) |
+
+Reverify already met the target, and its schematic is unchanged. `r6-p2-walkthrough.spec.ts` now fails if a stretch passes 10% where Avenir renders, or 14% under the fallback font. With Verdana, Attest's largest stretch is 11.7%: over the 10% target, inside the 14% allowed for the fallback font.
+
+The "after" rows were measured again in the verification pass, at 1280 × 720 and 1919 × 998, and came out the same. In the Verdana run every element was set in Verdana, the mono readouts included.
+
+### R15 — 112 route-widths, and `/trust`'s scope
+
+`r6-p4-tap-targets.spec.ts` now runs the sixteen routes at seven widths: 360, 375, 430, 768, 960, 1280 and 1919 px, 112 tests. Each requires `scrollWidth ≤ innerWidth` and no sideways scroll, and all 112 pass. At the three phone widths each also requires no visible target under 44 × 44: 0 found.
+
+Gate 7's 44 px rule is a touch rule (below 761 px, Release 6 Phase 4), and it stays scoped that way. So this release checks 112 route-widths for sideways scroll and 48 for tap size. It does not show "no target under 44 px at 112 route-widths", and that is not true today. The same probe, run at the four wider widths, counts over the sixteen routes:
+
+| Width | Targets under 44 × 44 | Footer links | Header links | Buttons and tabs | Other links |
+|---|---|---|---|---|---|
+| 768 | 325 | 148 | 2 | 61 | 106 |
+| 960 | 354 | 174 | 2 | 61 | 108 |
+| 1280 | 460 | 200 | 84 | 60 | 107 |
+| 1919 | 460 | 200 | 84 | 60 | 107 |
+
+The rest are fields, selects and disclosure summaries (8 or 9 per width). The first pass's probe, which was not kept, gave a range of 327–462, 2 more at each end.
+
+Five of the "other links" at each width are not on screen when the page loads. They sit inside closed "Full provenance and limits" disclosures: "Recording method and provenance" on `/`, `/reference-check`, `/over-grant` and `/verify`, and "published benchmark" on `/over-grant`. The probe counts them because the browser reports a box for a link inside a closed disclosure, and it is the box the link opens with (measured closed and open: 194.8 × 16.0 at 1280 px and 224.6 × 66.6 at 375 px for the first, the same both ways). Counting only what is on screen at load, the totals are 320, 349, 455 and 455. On a phone all five measure at least 44 × 44, so the phone sweep covers them too.
+
+**A gap in the sweep, closed.** The sweep measured each page as soon as its heading showed. Four routes add controls after that, once a JSON file has loaded: `/capture` its sixteen template cards (32 buttons), `/` one link, `/foundry` five, and `/trust` one link in place of two. On a busy machine `/capture` was measured while it still read "Loading reference floors…": a probe run four at a time counted 15 of its 31 small buttons at 768 px, and gave 309 where the table says 325. The spec now waits for the network to go quiet and for that loading line to be replaced. A deliberate break confirmed it: with the JSON held back 1.5 s and the template buttons made 20 px tall, the old sweep passed `/capture` at 375 px and the new one fails it, naming all 32. The late controls measure at least 44 × 44 at 375 px, so the phone result stands at 0, and the table above is the settled count. Making every desktop target 44 × 44 would be a site-wide change for the owner to decide; it is not made here. Until it is decided, this release does not meet the plan's line "zero tap targets under 44 × 44 at 112 route-widths", and the plan's Style Lock and its later 112 route-width gate assume the stricter rule. Release 8 added one set of controls, the `/foundry` stepper's two buttons, and each measures at least 44 × 44 in both test projects (1280 and 390 px wide). One edge to decide with it: 768 px is a touch tablet's width, and it sits above the 761 px rule.
+
+`/trust`'s receipt card now says the summary covers the `make gates-all` suites only, and that the Playwright end-to-end tests run separately, in CI. Its bold lede changed to match, from "One command runs every check." to "One command runs every gate suite." It names no suite count. Its "N of M" comes from `gates-summary.json`, which the deploy job rewrites from its own `gates-all` run at the release commit (15 suites, as the live card shows), so a count in the HTML could only drift from it. The copy committed in the repository is an older run (2026-09-28, 14 suites, before the tamper-test suite), and it shows only in local builds.
+
+### Polish
+
+| Item | Before (`f4df029`) | After |
+|---|---|---|
+| Walkthrough bar labels | "Prev", "Next" and "▶ Play" each on one line at 360–1919 px; the label is "Next", with no chevron in the markup, so the reported wrap was not reproduced | no rule; a test now holds the three labels to one line (see below) |
+| Caption tray at 0:00 | empty (cue 1 starts at 0.973 s) | shows cue 1 until it starts; the tray height is unchanged |
+| `/over-grant` meter | a three-line bracket under the never-exercised segment read as a second outlined box | the bracket is gone; the outlined segment and its "5,481 never exercised · 63.2%" label remain |
+| `/trust` "summary JSON" | could break between its words | `nowrap` (CSS, so the phone tap padding still applies) |
+| `/` contact line to divider | 115 px (1280), 132 px (1919) | 48 px |
+| `/` labs photo, 681–860 px | a 317 × 704 portrait cell at 681 px that cut the robot's wheels off | the card stacks up to 860 px; a 633 × 400 cell at 681 px, robot whole above the caption (measured below) |
+| `/` header without JavaScript | with Verdana, the pill dropped to its own row at 681–711 px | one row from 681 px with both fonts (no-JS nav gap 12 px) |
+| `/proof` ladder | the hero figure, the "Proof status" strip and the rung cards each listed the three rungs (the audit counted four tellings) | the strip folded into the rung cards, which now carry the "Proof status" kicker and each rung's status (TR-A003: "Not earned yet"); the ladder shows twice |
+| `home.css` | a comment still described captions burned into the picture; nine `.proofladder` rules matched no page once the strip was folded in | comment rewritten for the tray (Release 7, R05); the nine rules removed |
+
+**The walkthrough bar.** The first pass added `.demo.is-enhanced .demo__bar .btn { display: inline-flex; white-space: nowrap; }` for the reported "Next ›" wrap. Measured with that rule and without it at 360, 375 and 1280 px, every label held one line either way, so it fixed nothing. It also outranked the page's own `inline-grid` on the Play button, which stacks its Play and Pause labels in one cell: the button grew from 83 to 133 px wide with "▶ Play" off-centre (17 px to its left, 74 px to its right), and at 360 px the bar grew from 158 to 212 px tall. The rule is removed. `r8-release.spec.ts` now requires one line for Prev, Next and the Play label on show, and the Play label centred over the Pause label, at eight widths; the centring check failed with the rule in place.
+
+**The labs photo, measured.** The robot's box in `lab.webp` (1672 × 941) is x 1096–1456, y 570–710, read off the full-size file. `r8-release.spec.ts` places that box through the photo's `object-fit: cover` and `object-position`, and requires it inside the photo and clear of the caption at seven widths. In px from the photo's top left:
+
+| Width | Layout | Photo | Robot, across | Robot, down | Caption's top |
+|---|---|---|---|---|---|
+| 681 | stacked | 633 × 400 | 392–545 | 242–302 | 336 |
+| 700 | stacked | 652 × 400 | 410–563 | 242–302 | 336 |
+| 712 | stacked | 664 × 400 | 422–575 | 242–302 | 336 |
+| 860 | stacked | 812 × 400 | 532–707 | 277–345 | 355 |
+| 861 | two columns | 407 × 530 | 109–312 | 321–400 | 466 |
+| 900 | two columns | 426 × 520 | 133–332 | 315–392 | 456 |
+| 960 | two columns | 456 × 520 | 161–360 | 315–392 | 456 |
+
+The closest is 860 px, where the wheels end 10 px above the caption. The contact line sits 48 px above the divider at each width measured: 360, 375, 681, 700, 712, 860, 861, 900, 960, 1280 and 1919 px.
+
+The stylesheet hashes were refreshed with `css-version-lint --fix`. As in earlier releases, `public/legal/*.html` changed only in the `?v=` of `home.css`; their text is untouched. The verification pass checked the diff against `f4df029`: `app`, `brief`, `labs`, `operations`, `proving-ground`, `404`, `reference-check-vs-runtime`, `security`, `simulation` and the two legal pages differ in that one line each, and no canonical URL, `og:` tag, JSON-LD block, `robots.txt` or `sitemap.xml` line changed. No Release 8 date is written anywhere: the only dates on the pages are the recordings' capture dates, unchanged.
+
+Left for later: two selectors in `editorial.css` still name `.proofladder`, which no page uses. `editorial.css` is otherwise unchanged in this release, and the two legal pages link it, so removing them would change a second line on each legal page for dead code alone. It waits for the next change to that file.
+
+### Gates for this release
+
+All runs were local, on macOS. Nothing was committed, pushed or deployed.
+
+**First pass**, before the verification pass's changes, so its counts are stale:
+- **Baseline.** The unchanged `f4df029`, in a separate worktree: `make gates-all` 15 of 15 green. `npm run test:e2e` 1230 passed, 135 skipped, 2 failed. Both failures were the `/trust` print test on desktop and mobile, and both were caused by running `make gates-all` locally first. That run rewrites `public/trust/gates-summary.json` with a new "ev:proof:verify (tamper test)" row, and the test's `hasText: 'ev:proof:verify'` filter then matches two rows. The committed file has no such row, so CI is unaffected. The file was restored after every local run.
+- `make gates-all`: 15 of 15 suites green; 958 origin-web unit tests (956 plus the 2 then in `sampleFloorRoute.test.ts`); Janus 191, evidence 63, verifier-core 88, Cobra 181, Chronos 411 (5 skipped).
+- `npm run test:e2e`: 1318 passed, 201 skipped, 0 failed.
+
+**Verification pass**, before the review fixes:
+- `npm test`: 959 unit tests in 115 files, all passing (958 plus the label check added to `sampleFloorRoute.test.ts`).
+- `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint . --max-warnings=0`, `css-version-lint` and `npm run recordings:check`: clean.
+- `node scripts/honesty-lint.mjs`: clean; 21 served pages, 185 React copy files, 65 launch contracts.
+- Eleven specs, both projects: **258 passed, 150 skipped, 0 failed**. They are `r6-p4-pg-3d` (25 passed), `r8-release` (19), `r6-p2-walkthrough` (12), `r6-p4-tap-targets` (112), `r7-caption-tray` (6), `r6-p3-recordings` (12), `pass2-p2-proof` (13), `pass2-p2-home` (21), `r7-subpages` (13), `r7-home-walkthrough` (13) and `r6-p2-hero` (12). The skips are tests that set their own viewport and run in one project only, and the two wheel tests on the touch project. No 3D test skipped for want of WebGL.
+- **Linux fonts.** `r6-p2-walkthrough`, `r7-home-walkthrough`, `r6-p2-hero` and `r8-release` were run with `* { font-family: Verdana, sans-serif !important; }` appended to `home.css`: **56 passed, 22 skipped, 0 failed**. The rule was removed afterwards and the file's hash checked against the one before. `/foundry` does not load `home.css`, so its two tests ran in the site's own font.
+- `make gates-all` and the whole of `npm run test:e2e` were not run in this pass; they are the release's last gate.
+
+**After the review fixes**, on the tree as it stands:
+- `npm test`: 963 unit tests in 115 files, all passing (959 plus four in `sampleFloorRoute.test.ts`: the route equals the page's own evaluation, and the schematic drawn with and without a route).
+- `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint . --max-warnings=0`, `css-version-lint` and `npm run recordings:check`: clean.
+- `node scripts/honesty-lint.mjs`: clean; 21 served pages, 185 React copy files, 65 launch contracts.
+- The same eleven specs, both projects: **262 passed, 150 skipped, 0 failed** (four more than before: the 1280 × 720 row and the long-robot check, in each project).
+- **Linux fonts**, the same four specs with the same Verdana rule appended and then removed: **56 passed, 22 skipped, 0 failed**.
+- The legal pages still differ from `f4df029` in one line each, the `home.css` hash.
+- `make gates-all` and the whole of `npm run test:e2e` have still not been run on this tree. No full-suite count above describes it; both are the release's last gate.
+
+**Font check in both fallback fonts**, on the same tree. It changed no source or test file.
+- The eleven specs above, both projects, with every element but one set in Verdana: **262 passed, 150 skipped, 0 failed**. The same with DejaVu Sans: **262 passed, 150 skipped, 0 failed**.
+- **Method.** A second dev server on its own port, started from a wrapper around `vite.config.ts`, adds one rule to every page it serves: `*:not(.ev__badge) { font-family: Verdana, sans-serif !important; }`, or the same rule naming `"DejaVu Sans"`. No repo file is edited, and `/foundry` and `/proving-ground` get the rule, which the `home.css` rule above did not reach.
+- **The one element left out.** `pass2-p2-proof.spec.ts` checks that the event 11 badge is declared in the mono stack. A rule that renames every element's font fails that check by construction: with nothing left out, each font gave 260 passed and 2 failed, the same test once per project. The check reads the declared family, which is the same on every platform, so those two are not layout results.
+- **How DejaVu Sans is supplied.** This Mac has no DejaVu Sans, so the check brings the font. Declared with `@font-face`, it arrives after the first paint and the page reflows once. That failed six load-time layout-shift tests (`r6-p2-hero` at three sizes, `pass2-p2-home` at two, `pass2-p2-proof`); on `/` at 1280 px the one shift was 0.067, recorded while `document.fonts.status` still read `loading`. It is the check's own font swapping in. The site declares no web font, so it has no such swap, and an installed font, which is what a Linux runner falls back to, is there at first layout. So the check registers the four faces from their bytes in a blocking script at the top of `<head>`, and keeps the `@font-face` rule inside `<noscript>` for the tests that turn JavaScript off. Supplied that way the same loads measured 0, and the pages ended at the same size either way (at 1280 px, `/` is 8835 px tall and its H1 is 615.3 × 213.6 px).
+
+**Repair pass**, after an independent render check, on the tree as it stands. It changed one test file, `r6-p4-tap-targets.spec.ts` (the wait described under R15), and this record; no page, stylesheet or component changed.
+- Measured again under the suite's config, and unchanged: the D2 slab and scene boxes at 1919 × 998, 1280 × 800, 1280 × 720, 390 × 844 and 375 × 812; the four starter robots' colour differences; the tap-target counts at the four wider widths (run one at a time).
+- `npm test`: 963 unit tests in 115 files, all passing.
+- `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint . --max-warnings=0` and `css-version-lint`: clean.
+- `node scripts/honesty-lint.mjs`: clean; 21 served pages, 185 React copy files, 65 launch contracts.
+- The eleven specs above, both projects: **262 passed, 150 skipped, 0 failed**.
+- The whole of `npm run test:e2e`: **1324 passed, 203 skipped, 0 failed**. This is the first full run on this tree. Nothing under `public/trust/` or `public/proof/` was rewritten.
+- `make gates-all` was not run in this pass.

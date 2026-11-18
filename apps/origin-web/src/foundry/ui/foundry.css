@@ -84,6 +84,26 @@ body {
 .fdy-read__links { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .fdy-read__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
 .fdy-read__links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* Release 8: the sample floor drawn beside its paragraph (SampleFloorSchematic.tsx), stacked
+   below it on narrow screens. Nothing moves until Play or Step. */
+.fdy-sample { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); gap: 8px 32px; align-items: start; }
+@media (max-width: 860px) { .fdy-sample { grid-template-columns: minmax(0, 1fr); } }
+.fdy-schematic { margin: 8px 0 12px; }
+.fdy-schematic__svg { display: block; width: 100%; max-width: 400px; height: auto; }
+.fdy-schematic__amr { transition: transform 300ms cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .fdy-schematic__amr { transition: none; } }
+.fdy-schematic__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.fdy-schematic__btn { min-height: 44px; min-width: 44px; box-sizing: border-box; }
+.fdy-schematic__status { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text); }
+.fdy-schematic__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.fdy-schematic__legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; box-sizing: border-box; background: #fff; }
+.fdy-schematic__legend .k-dock { border: 2px solid #2b523b; }
+.fdy-schematic__legend .k-pick { background: #2b523b; }
+.fdy-schematic__legend .k-drop { border: 2px dashed #2b523b; }
+.fdy-schematic__legend .k-wall { background: #272d26; }
+.fdy-schematic__legend .k-haz { border: 2px solid #b23a30; }
+.fdy-schematic__legend .k-hum { border: 2px solid #8a5800; }
+.fdy-schematic__note { flex-basis: 100%; }
 
 /* ---- cards ---- */
 .fdy-card {

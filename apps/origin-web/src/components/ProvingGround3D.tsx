@@ -20,7 +20,9 @@ import './floorPlayback.css'
 
 const TICK_SECONDS = 0.78
 const CARGO = 0xc79a5b
-const RACK_H = 5.6 // high-bay racking height in cells (≈ a tall warehouse aisle)
+// High-bay racking height in cells. Release 8 lowered it from 5.6 so the racks bind the frame
+// less and the floor slab itself fills more of the canvas.
+const RACK_H = 4.4
 const CYCLE: RobotEmbodiment[] = ['amr', 'humanoid', 'dog', 'arm', 'drone', 'carrier', 'forklift', 'tugger', 'scrubber', 'delivery']
 
 function smoother(t: number) {
@@ -28,14 +30,13 @@ function smoother(t: number) {
   return c * c * c * (c * (c * 6 - 15) + 10)
 }
 
-// The default view: a three-quarter angle, 44° above the floor and 32° round from its front
-// edge (lower and squarer than the earlier 48° / 37°, so the floor reads wider than it is
-// deep). The floor's projected box fills FILL_H of the canvas's height or FILL_W of its width,
-// whichever it reaches first, and the whole scene stays at least MARGIN inside every edge. On
-// the 17:10 desktop canvas (1112 × 654) the starter 12 × 9 floor spans about 71% of the height
-// and 58% of the width (the racks' tops bind first); on a phone's square canvas, 88% of the
-// width and about 62% of the height.
-const ELEVATION = 44, AZIMUTH = 32
+// The default view: a three-quarter angle, 49° above the floor and 31° round from its front
+// edge. The camera is fitted to the floor slab's four corners, (0,0) to (cols,rows): its
+// projected box fills FILL_H of the canvas's height or FILL_W of its width, whichever it reaches
+// first, and the static scene (the slab, every structure, person and box, and a robot-high
+// slab over the floor) stays at least MARGIN inside every edge. Nothing that moves feeds the
+// fit, and the camera changes only on a load, a floor or canvas resize, or the visitor's drag.
+const ELEVATION = 49, AZIMUTH = -31
 const VIEW_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - ELEVATION), THREE.MathUtils.degToRad(AZIMUTH))
 const FILL_H = 0.72
 const FILL_W = 0.88
@@ -58,13 +59,14 @@ function canvasBox(camera: THREE.Camera, points: THREE.Vector3[]) {
 }
 
 /** Puts the camera on the default bearing so the floor fills FILL_H of the canvas's height or
- *  FILL_W of its width (whichever binds) and the box of the whole scene (`framed`: the floor's
- *  corners, every structure, person and box, and each robot's route) is centred on the canvas,
- *  MARGIN inside its edges. So a floor with tall
- *  racks sits lower than one without, and where the racks are too tall for both, the floor
- *  fills less, so the whole scene always stays in the frame. Perspective makes the projected
- *  size only roughly inverse to distance, so rounds of scale-then-pan converge on it. Returns
- *  the distance from the camera to the pivot. */
+ *  FILL_W of its width (whichever binds) and the box of the whole static scene (`framed`: the
+ *  floor's corners, every structure, person and box, and a robot-high slab over the floor) is
+ *  centred on the canvas, MARGIN inside its edges. So a floor with tall racks sits lower than
+ *  one without, and where the racks are too tall for both, the floor fills less, so the whole
+ *  scene always stays in the frame. It keeps no state between calls: the same floor and canvas
+ *  give the same camera. Perspective makes the projected size only roughly inverse to distance,
+ *  so rounds of scale-then-pan converge on it. Returns the distance from the camera to the
+ *  pivot. */
 function fitCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, W: number, H: number, framed: THREE.Vector3[]) {
   const floor = floorPoints(W, H)
   target.set(0, 0, 0)
@@ -324,9 +326,11 @@ function obstacleProp(domain: PhysicalDomain): THREE.Group {
     for (const sx of [-0.42, 0.42]) for (const sz of [-0.42, 0.42]) {
       const up = new THREE.Mesh(upGeo, upMat); up.position.set(sx, RACK_H / 2, sz); up.castShadow = true; g.add(up)
     }
-    ;[1.3, 2.6, 3.9, 5.2].forEach((ly, li) => {
+    // Loads sit on the bottom and top beams only, so the middle bays stay open and a robot
+    // behind a rack still shows through it from the default view.
+    ;[1.0, 2.0, 3.0, 3.85].forEach((ly, li) => {
       for (const sz of [-0.42, 0.42]) { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(0, ly, sz); b.castShadow = true; g.add(b) }
-      if (li % 2 === 0) { const p = new THREE.Mesh(palGeo, palMat); p.position.set(0, ly + 0.21, 0); p.castShadow = true; g.add(p) }
+      if (li % 3 === 0) { const p = new THREE.Mesh(palGeo, palMat); p.position.set(0, ly + 0.21, 0); p.castShadow = true; g.add(p) }
     })
   }
   return g
@@ -418,14 +422,19 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     controls.maxPolarAngle = Math.PI * 0.49
     // A pan slides the pivot across the floor plane, never below it.
     controls.screenSpacePanning = false
+    // No wheel or pinch zoom. A page scroll that crossed the canvas used to land on the controls
+    // (which swallow the wheel event), so a visitor reading down the page zoomed the view out a
+    // step at a time until the floor was a quarter of the canvas. Scrolling now scrolls the page;
+    // dragging still turns the view.
+    controls.enableZoom = false
 
     // Light the robots' front faces near their fleet swatch without any glow: a warm sky and
     // stone bounce, a high sun, and a soft fill from the viewer's side.
     scene.add(new THREE.HemisphereLight(0xfffdf8, 0xe2dccf, 1.4))
     const front = new THREE.DirectionalLight(0xfffaf2, 1.6)
-    front.position.set(maxDim * 0.34, maxDim * 0.4, maxDim * 0.94); scene.add(front)
+    front.position.set(-maxDim * 0.34, maxDim * 0.4, maxDim * 0.94); scene.add(front)
     const sun = new THREE.DirectionalLight(0xfff4e6, 1.3)
-    sun.position.set(W * 0.7, maxDim * 1.7, H * 0.55); sun.castShadow = true
+    sun.position.set(-W * 0.7, maxDim * 1.7, H * 0.55); sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     const d = maxDim
     sun.shadow.camera.left = -d; sun.shadow.camera.right = d
@@ -433,7 +442,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     sun.shadow.camera.near = 0.5; sun.shadow.camera.far = maxDim * 5
     scene.add(sun)
     const fill = new THREE.DirectionalLight(0xf2efe8, 0.3)
-    fill.position.set(-W * 0.6, maxDim, -H * 0.5); scene.add(fill)
+    fill.position.set(W * 0.6, maxDim, -H * 0.5); scene.add(fill)
 
     // floor: a pale pad on a darker warm-stone ground for depth (sized in frameFloor)
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
@@ -451,8 +460,9 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       new THREE.LineBasicMaterial({ color: 0xd3ccbe }))
     grid.position.y = 0.002; scene.add(grid)
 
-    // Everything the default view keeps in frame: the floor's corners, each structure, person
-    // and box (a delivered box is in the scene, hidden, from the start), and each robot's route.
+    // Everything the default view keeps in frame, all of it fixed for this floor: the floor's
+    // corners, each structure, person and box (a delivered box is in the scene, hidden, from the
+    // start), and a robot-high slab over the floor (added once the robots are built).
     const framed = floorPoints(W, H)
     const keepInView = (b: THREE.Box3) => {
       for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) framed.push(new THREE.Vector3(x, y, z))
@@ -531,6 +541,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
 
     // robots — embodiment-aware
     const botEmb: RobotEmbodiment[] = [], botFleet: number[] = []
+    let robotTop = 0, robotReach = 0.5
     const bots: Built[] = plan.robots.map((r) => {
       const fi = robotFleet[r.index] ?? r.fleet ?? 0
       // resolve each robot's type: explicit per-robot → its fleet's type → workflow
@@ -543,41 +554,63 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       const s = r.start ?? { x: 0, y: 0 }
       built.group.position.set(wx(s.x), built.fly, wz(s.y))
       scene.add(built.group)
-      // Its reach, whichever way it faces, kept in view on every cell its route visits.
       const b = new THREE.Box3().setFromObject(built.group), at = built.group.position
-      const reach = Math.hypot(Math.max(at.x - b.min.x, b.max.x - at.x), Math.max(at.z - b.min.z, b.max.z - at.z))
-      const top = b.max.y + 0.1 // with a drone's hover and a walker's gait
-      for (const c of new Map([s, ...r.timeline].map((c) => [`${c.x},${c.y}`, c])).values()) {
-        keepInView(new THREE.Box3(new THREE.Vector3(wx(c.x) - reach, 0, wz(c.y) - reach), new THREE.Vector3(wx(c.x) + reach, top, wz(c.y) + reach)))
-      }
+      robotTop = Math.max(robotTop, b.max.y + 0.1) // with a drone's hover and a walker's gait
+      // How far the body reaches from its cell's centre, whichever way it faces.
+      robotReach = Math.max(robotReach, Math.hypot(Math.max(at.x - b.min.x, b.max.x - at.x), Math.max(at.z - b.min.z, b.max.z - at.z)))
       return built
     })
+    // Robots stay on the floor's cells, so the floor's footprint, widened by what the longest
+    // robot overhangs its cell (a tugger's rear cart ends 1.11 behind its centre, and only half
+    // a cell of that is inside the floor) and raised to the tallest robot's height, keeps every robot in view
+    // wherever it drives. It depends on which robot types are on the floor, never on where.
+    const over = 2 * (robotReach - 0.5)
+    for (const y of [0, robotTop]) for (const p of floorPoints(W + over, H + over)) framed.push(p.setY(y))
 
     // Frame the floor on load, on a floor resize (this effect re-runs) and on a canvas
-    // resize, until the visitor turns or zooms the view themselves.
+    // resize, until the visitor turns the view themselves.
     let userMoved = false
     const onStart = () => { userMoved = true }
     controls.addEventListener('start', onStart)
     const frameFloor = () => {
       const dist = fitCamera(camera, controls.target, W, H, framed)
-      controls.minDistance = dist * 0.3
       // The fog starts just beyond the deepest framed point, so nothing in the default view
-      // is fogged, and reaches full strength two pivot distances later. Zooming out stops
-      // with the pivot half-way into it, so the floor never fades out entirely, and the
-      // ground reaches well past the fog from any view, so its edge only ever shows as fog.
+      // is fogged, and reaches full strength two pivot distances later. The ground reaches
+      // well past the fog from any view, so its edge only ever shows as fog.
       const deepest = Math.max(...framed.map((p) => -p.clone().applyMatrix4(camera.matrixWorldInverse).z))
       fog.near = deepest * 1.02; fog.far = fog.near + dist * 2
-      controls.maxDistance = (fog.near + fog.far) / 2
       ground.scale.set(fog.far * 4, fog.far * 4, 1)
       controls.update()
-      // Where the floor's corners, the whole scene and the top of each AMR's deck (0.38 up)
-      // land on the canvas, as fractions, for checks that read the picture.
-      const fx = (v: number) => v.toFixed(3)
-      mount.dataset.floorCorners = floorPoints(W, H).flatMap((p) => onCanvas(camera, p)).map(fx).join(' ')
-      const box = canvasBox(camera, framed)
-      mount.dataset.sceneBox = [box.x0, box.y0, box.x1, box.y1].map(fx).join(' ')
-      mount.dataset.amrDecks = bots.flatMap((bot, i) => botEmb[i] === 'amr'
-        ? [`${botFleet[i] + 1}:${onCanvas(camera, bot.group.position.clone().setY(0.38)).map(fx).join(',')}`] : []).join(' ')
+      publish()
+    }
+
+    // Where the floor's corners, the floor slab's box, the whole scene's box and a face of each
+    // robot land on the canvas, as fractions, read from the camera that drew the frame, for
+    // checks that read the picture: an AMR's deck (0.38 up), a humanoid's chest and a dog's back.
+    // data-frames counts the frames this scene has drawn, so a check can tell a view that held
+    // still from one that was never redrawn.
+    let drawn = 0
+    const FACE: Partial<Record<RobotEmbodiment, THREE.Vector3>> = {
+      amr: new THREE.Vector3(0, 0.38, 0), humanoid: new THREE.Vector3(0, 1.03, 0.115), dog: new THREE.Vector3(0, 0.6, -0.06),
+    }
+    const fx = (v: number) => v.toFixed(3)
+    const publish = () => {
+      const data = mount.dataset
+      data.frames = String(drawn)
+      const slab = floorPoints(W, H)
+      data.floorCorners = slab.flatMap((p) => onCanvas(camera, p)).map(fx).join(' ')
+      const f = canvasBox(camera, slab), box = canvasBox(camera, framed)
+      data.floorSlabBox = [f.x0, f.y0, f.x1, f.y1].map((v) => v.toFixed(4)).join(' ') // 0.0001 of the canvas: about 0.1 px
+      data.sceneBox = [box.x0, box.y0, box.x1, box.y1].map(fx).join(' ')
+      const faces = (only?: RobotEmbodiment) => bots.flatMap((bot, i) => {
+        const at = FACE[botEmb[i]]
+        if (!at || (only && botEmb[i] !== only)) return []
+        bot.group.updateMatrixWorld()
+        const xy = onCanvas(camera, at.clone().applyMatrix4(bot.group.matrixWorld)).map(fx).join(',')
+        return [only ? `${botFleet[i] + 1}:${xy}` : `${botFleet[i] + 1}:${botEmb[i]}:${xy}`]
+      }).join(' ')
+      data.amrDecks = faces('amr')
+      data.robotFaces = faces()
     }
     frameFloor()
 
@@ -660,7 +693,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
             : `${doneDeliv} of ${totalItems} ${noun} delivered`
       }
 
-      controls.update(); renderer.render(scene, camera)
+      controls.update(); renderer.render(scene, camera); drawn += 1; publish()
       if (playingRef.current && visibleRef.current) raf = requestAnimationFrame(frame)
     }
     const wake = () => {

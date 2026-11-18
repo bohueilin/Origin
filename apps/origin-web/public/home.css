@@ -249,6 +249,9 @@ a:hover { text-decoration: underline; }
 @media (max-width: 960px) {
   .site-nav { display: flex; flex: 0 0 100%; flex-wrap: wrap; order: 3; gap: 12px 20px; margin: 0; }
   html:not(.nav-ready) .site-header__inner { height: auto; min-height: 74px; flex-wrap: wrap; padding-block: 16px; }
+  /* Release 8: without JavaScript the five links and the pill share one row from 681 px, with
+     CI's wider fallback font too (a 20 px gap pushed the pill to its own row up to 711 px). */
+  html:not(.nav-ready) .site-nav { column-gap: 12px; }
   .nav-ready .site-nav { display: none; }
   .nav-ready .site-header__cta-mobile { display: inline-flex; min-height: 44px; }
   .site-header__cta { margin-left: auto; }
@@ -1087,14 +1090,12 @@ a:hover { text-decoration: underline; }
    capped by the viewport height (picture + at most 120px of tray + 24px of air), with a
    320px floor so a short landscape phone keeps a readable video. */
 .vband__fig { margin: 0 auto; max-width: min(100%, max(320px, calc((100svh - 87px - 120px - 24px) * 16 / 9))); }
-/* The captions are burned into the recordings, so the frame makes room for the player
-   instead: the element is one control tray taller than its 16:9 picture and the picture
-   is pinned to the top. Chromium's control stack is 72px tall at the bottom of the
-   element, and the burned-in caption box ends 24/720 of the picture height above the
-   picture's bottom edge, so a tray of 120px less that inset leaves 48px between the
-   caption and the controls at every width (121px: one more for subpixel rounding). The
-   height comes from the frame's width alone (no layout shift when the metadata loads).
-   Browsers without container units keep the plain 16:9 frame. */
+/* The player's controls get their own band: the element is one control tray taller than its
+   16:9 picture and the picture is pinned to the top, so the controls (Chromium's stack is
+   72px tall at the bottom of the element) never sit over the recorded page. Since Release 7
+   (R05) no caption is drawn in the picture; the cues show in the tray under the player
+   (src/home/captionTray.ts). The height comes from the frame's width alone (no layout shift
+   when the metadata loads). Browsers without container units keep the plain 16:9 frame. */
 .vband__wrap {
   position: relative; border-radius: var(--radius); overflow: hidden;
   border: 1px solid var(--line); background: var(--graphite);
@@ -1266,17 +1267,6 @@ ol.cards, ul.cards { list-style: none; padding-left: 0; }
   .loop-compact .lc-ok { color: #a9e6cd; border-color: #2f6a54; }
   .loop-compact em { color: var(--on-dark-soft); font-style: normal; font-weight: 700; }
 }
-
-/* ── Proof-status ladder — shared across home / proof / brief ── */
-.proofladder { margin: 20px 0; border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; background: var(--paper-2); box-shadow: var(--sh-sm); }
-.proofladder__cap { font-size: var(--fs-11); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--signal-ink); padding: 12px 18px 4px; }
-.proofladder__row { display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); }
-.proofladder__id { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: var(--ink); font-size: var(--fs-14); }
-.proofladder__label { font-size: var(--fs-14); color: var(--ink-soft); }
-.proofladder__status { justify-self: end; font-size: var(--fs-11); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
-.proofladder__status--ok { color: var(--signal-ink); background: #eaf6f0; border: 1px solid #bfe3d3; }
-.proofladder__status--pending { color: var(--steel); background: var(--paper-3); border: 1px solid var(--line-2); }
-@media (max-width: 520px) { .proofladder__row { grid-template-columns: 74px 1fr; } .proofladder__status { grid-column: 2; justify-self: start; margin-top: 2px; } }
 
 /* ── The blocked-action climax — the memorable product moment ── */
 .blockline { margin: 22px 0; border-left: 4px solid var(--danger); background: #fbecea; border-radius: 0 12px 12px 0; padding: 15px 20px; }

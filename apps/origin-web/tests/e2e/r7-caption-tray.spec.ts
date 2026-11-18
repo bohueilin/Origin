@@ -70,7 +70,11 @@ for (const [route, shot] of RECORDINGS) {
 
       const start = await at(page, shot, 0)
       expect(start.mode, where).toBe('hidden')
-      expect(start.on, `${where} at 0:00`).toEqual([])
+      // Release 8: at rest at 0:00, before the first cue starts, the tray shows that first cue.
+      const firstCue = await video.evaluate((el: HTMLVideoElement) => (el.textTracks[0].cues![0] as VTTCue).text)
+      expect(start.active, `${where} at 0:00: no cue is active yet`).toEqual([])
+      expect(start.on, `${where} at 0:00`).toEqual([firstCue])
+      expect(start.onFits, `${where} at 0:00`).toBe(true)
       const heights = [start.height]
       for (const t of [4, 15]) {
         const now = await at(page, shot, t)

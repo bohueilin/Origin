@@ -209,7 +209,7 @@ test('release 7: /proof "The ladder" says what a reviewer can re-check at each r
   expect(text).toContain('A hash chain cannot show that: it re-derives just as well over scripted events.')
   expect(text).toContain('No design partner has run a workflow with Origin, so there are no events to chain.')
   expect(text).not.toMatch(/\bproves?\b/i)
-  await expect(rungs.nth(2).locator('.rung__badge')).toHaveText('When earned')
+  await expect(rungs.nth(2).locator('.rung__badge')).toHaveText('Not earned yet') // release 8
 })
 
 // ---------------------------------------------------------------- R13: /labs

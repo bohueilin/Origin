@@ -6,7 +6,9 @@
  * The track stays in the DOM for assistive technology, in mode 'hidden', so the browser's own
  * cue overlay never draws over the picture as well. Every cue is laid in the same grid cell
  * and only the active one is visible, so the tray is as tall as its longest cue from the
- * moment the track loads and a cue change never moves the page.
+ * moment the track loads and a cue change never moves the page. Release 8: before the first
+ * cue starts (the player at rest at 0:00), the tray shows that first cue, so it is never an
+ * empty strip under a paused player.
  */
 import './captionTray.css'
 
@@ -28,6 +30,8 @@ document.querySelectorAll<HTMLElement>('[data-caption-tray]').forEach((tray) => 
   }
   const show = () => {
     const active = new Set(Array.from(track.activeCues ?? []))
+    const first = track.cues?.[0]
+    if (!active.size && first && video.currentTime < first.startTime) active.add(first)
     lines.forEach((line, cue) => line.classList.toggle('is-on', active.has(cue)))
   }
   // Keep the native overlay off: if the player's captions menu turns the track on, the tray
@@ -37,6 +41,7 @@ document.querySelectorAll<HTMLElement>('[data-caption-tray]').forEach((tray) => 
   hide()
   track.addEventListener('cuechange', () => { fill(); show() })
   video.querySelector('track')?.addEventListener('load', fill)
+  video.addEventListener('seeked', show)
   video.textTracks.addEventListener('change', hide)
   fill()
 })

@@ -1,27 +1,36 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
-// Release 6 Phase 4 — proving-ground 3D camera, light and fog (refit in release 7, R01/D2)
-// The 3D view frames the floor it shows, from 44° above it and 32° round from its front edge.
-// The camera's distance and aim come from the scene: the floor's projected box fills 72% of the
-// canvas's height or 88% of its width, whichever it reaches first, unless the projected box of
-// the whole scene (the floor, every rack, prop, person and box, and each robot's route) would
-// pass 2.5% from an edge first; that box is centred on the canvas and stays at least 2% inside
-// every edge. So a floor with tall racks sits lower than one without: the rule is the centred
-// scene, not a centred floor. The canvas is 17:10 (at least 520 px tall) on a wide stage and
-// square on a phone, so at 1280 × 800 and 1919 × 998 the starter floor spans at least 70% of
-// the canvas's height and 55–65% of its width (measured 71.3% × 58.4% of 1112 × 654), and at
-// 375 × 812 the canvas is 280–340 px tall and the floor spans 88% of its width and at least
-// 60% of its height (measured 62.3% of 283 × 283). This holds on load, after a floor resize
-// and on a shallow 12 × 4 warehouse, where the racks' tops show inside the canvas. The view
-// opens paused on its first frame (release 7, R10). The canvas publishes where the floor's corners
-// (data-floor-corners), the scene's box (data-scene-box) and each AMR's deck (data-amr-decks)
-// land, and the pixels confirm them: pale floor inside a corner, darker ground outside, and an
-// AMR's deck within a colour difference (CIEDE2000) of 5 of its fleet swatch, on a phone as on a
-// desktop (the fog now starts beyond the framed scene). The floor reads red at least blue, and
-// the background and ground are warm, red above blue by 5 or more of 255. Dragging still turns
-// the view, a resize after a drag keeps the visitor's view, and turning down to the lowest
-// angle keeps the floor and ground drawn: the pivot sits on the floor, so the camera can never
-// pass below it. Skips with a reason where the runner has no WebGL.
+// Release 6 Phase 4 — proving-ground 3D camera, light and fog (refit in release 7, R01/D2, and
+// release 8, D2). The 3D view frames the floor slab it shows, from 49° above it and 31° round
+// from its front edge, on the side where the starter fleets stand in front of the racks. The
+// camera is fitted to the slab's four corners, (0,0) to (cols,rows): their projected box
+// (data-floor-slab-box) fills 72% of the canvas's height or 88% of its width, whichever it
+// reaches first, unless the projected box of the whole static scene (the slab, every rack, prop,
+// person and box, and a robot-high slab over the floor, widened by what the longest robot
+// overhangs its cell; data-scene-box) would pass 2.5% from an edge first; that box is centred
+// on the canvas and stays at least 2.5% inside every edge.
+// Nothing that moves feeds the fit. At 1280 × 800 and 1919 × 998 the starter slab spans at
+// least 56% of the canvas's width and 62% of its height (measured 58.1% × 72.0% of
+// 1112 × 654), and at 375 × 812 at least 82% × 58% (measured 87.6% × 63.3% of 283 × 283).
+// On a shorter desktop window the canvas is shorter and the height binds sooner: at 1280 × 720
+// the slab spans 54.2% × 72.0% of 1112 × 610, under the 56% width target, and that row holds
+// it at the measured floor.
+// The view never drifts. Paused for 60 s it draws no frame at all (data-frames counts them) and
+// the picture stays the same byte for byte; a redraw forced by scrolling the canvas away and
+// back, 60 s of playing at 1× (replayed as often as that takes) and 60 s after the last playback
+// all leave the slab's box where the first frame put it, to 0.0001 of the canvas (about
+// 0.1 px), on a canvas that kept its size. A page scroll that crosses
+// the canvas scrolls the page and leaves the view alone (release 7's wheel zoom shrank the slab
+// to about a quarter of the canvas as a reader scrolled past). Each starter robot shows its
+// fleet swatch in the open: a humanoid's chest within a colour difference (CIEDE2000) of 2.5,
+// an AMR's deck and the dog's back within 5. The view opens paused on its first frame
+// (release 7, R10). The canvas publishes where the floor's corners, the slab, the scene and
+// each robot's face land, read from the camera that drew the frame, and the pixels confirm
+// them: pale floor inside a corner, darker ground outside. The floor reads red at least blue,
+// and the background and ground are warm, red above blue by 5 or more of 255. Dragging still
+// turns the view, a resize after a drag keeps the visitor's view, and turning down to the
+// lowest angle keeps the floor and ground drawn: the pivot sits on the floor, so the camera can
+// never pass below it. Skips with a reason where the runner has no WebGL.
 // Runs in both projects: desktop 1280×720 and mobile 390×844.
 
 type RGB = [number, number, number]
@@ -76,6 +85,14 @@ function box(cs: Point[]) {
   return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 }
 }
 
+/** The floor slab's projected box, as fractions of the canvas, to 0.0001. */
+async function slabBox(page: Page) {
+  const mount = page.locator('.pg3d-canvas')
+  await expect(mount).toHaveAttribute('data-floor-slab-box', /^(-?\d\.\d{4} ?){4}$/)
+  const [x0, y0, x1, y1] = ((await mount.getAttribute('data-floor-slab-box')) ?? '').split(' ').map(Number)
+  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }
+}
+
 /** The whole scene's projected box, as fractions of the canvas. */
 async function sceneBox(page: Page) {
   const mount = page.locator('.pg3d-canvas')
@@ -84,19 +101,22 @@ async function sceneBox(page: Page) {
   return { x0, y0, x1, y1 }
 }
 
-/** The floor fills 72% of the canvas's height or 88% of its width, or else the scene binds
- *  first (spans 94% or more); the whole scene, floor included, is centred on the canvas and at
- *  least 2% inside each edge. Returns the floor's box. */
+/** The floor slab fills 72% of the canvas's height or 88% of its width, or else the scene binds
+ *  first (spans 95% of it); the whole scene, slab included, is centred on the canvas and at
+ *  least 2.5% inside each edge. Returns the slab's box. */
 async function expectFramed(page: Page, what: string) {
   const b = box(await corners(page))
+  const slab = await slabBox(page)
+  for (const k of ['x0', 'y0', 'x1', 'y1'] as const) expect(Math.abs(slab[k] - b[k]), `${what}: the slab's box matches its corners`).toBeLessThanOrEqual(0.001)
   const s = await sceneBox(page)
   const share = `${what}: the floor spans ${b.w.toFixed(3)} × ${b.h.toFixed(3)} of the canvas, the scene ${(s.x1 - s.x0).toFixed(3)} × ${(s.y1 - s.y0).toFixed(3)}`
   expect(b.h, share).toBeLessThanOrEqual(0.74)
   expect(b.w, share).toBeLessThanOrEqual(0.9)
-  const binds = b.h >= 0.7 || b.w >= 0.86 || Math.max(s.x1 - s.x0, s.y1 - s.y0) >= 0.94
+  const binds = b.h >= 0.7 || b.w >= 0.86 || Math.max(s.x1 - s.x0, s.y1 - s.y0) >= 0.945
   expect(binds, `${share}: the height, width or scene fill binds`).toBe(true)
-  for (const edge of [s.x0, s.y0]) expect(edge, `${what}: the scene starts inside the canvas`).toBeGreaterThanOrEqual(0.02)
-  for (const edge of [s.x1, s.y1]) expect(edge, `${what}: the scene ends inside the canvas`).toBeLessThanOrEqual(0.98)
+  // 2.5% margin, to the published three decimals.
+  for (const edge of [s.x0, s.y0]) expect(edge, `${what}: the scene starts inside the canvas`).toBeGreaterThanOrEqual(0.0245)
+  for (const edge of [s.x1, s.y1]) expect(edge, `${what}: the scene ends inside the canvas`).toBeLessThanOrEqual(0.9755)
   expect(Math.abs((s.x0 + s.x1) / 2 - 0.5), `${what}: the scene is centred across`).toBeLessThanOrEqual(0.01)
   expect(Math.abs((s.y0 + s.y1) / 2 - 0.5), `${what}: the scene is centred down`).toBeLessThanOrEqual(0.01)
   for (const [edge, inside] of [[b.x0, b.x0 >= s.x0], [b.x1, b.x1 <= s.x1], [b.y0, b.y0 >= s.y0], [b.y1, b.y1 <= s.y1]] as const) {
@@ -181,15 +201,18 @@ async function fewerRows(page: Page, rows: number) {
   }
 }
 
-// Measured on main (965215b) before the refit: 42.6% × 70% of a 1112 × 520 canvas at 1280 and
-// 1919, and 70% × 27.8% of a 283 × 520 canvas at 375.
+// Measured on main (965215b) before the release 7 refit: 42.6% × 70% of a 1112 × 520 canvas at
+// 1280 and 1919, and 70% × 27.8% of a 283 × 520 canvas at 375. Release 7 (f4df029): 58.4% ×
+// 71.3% and 88% × 62.3%. Release 8: 58.1% × 72.0% and 87.6% × 63.3%; at 1280 × 720, outside the
+// sizes the 56% target names, 54.2% × 72.0% (its floor here is that measurement, not the target).
 const SIZES = [
-  { width: 1919, height: 998, floorW: [0.55, 0.65], floorH: [0.7, 0.74], canvasH: [600, 700] },
-  { width: 1280, height: 800, floorW: [0.55, 0.65], floorH: [0.7, 0.74], canvasH: [600, 700] },
-  { width: 375, height: 812, floorW: [0.86, 0.9], floorH: [0.6, 0.74], canvasH: [280, 340] },
+  { width: 1919, height: 998, floorW: [0.56, 0.65], floorH: [0.62, 0.74], canvasH: [600, 700] },
+  { width: 1280, height: 800, floorW: [0.56, 0.65], floorH: [0.62, 0.74], canvasH: [600, 700] },
+  { width: 1280, height: 720, floorW: [0.535, 0.65], floorH: [0.62, 0.74], canvasH: [600, 700] },
+  { width: 375, height: 812, floorW: [0.82, 0.9], floorH: [0.58, 0.74], canvasH: [280, 340] },
 ] as const
 
-for (const size of SIZES) test(`at ${size.width} × ${size.height} the starter floor spans enough of the canvas's width and height`, async ({ page }) => {
+for (const size of SIZES) test(`at ${size.width} × ${size.height} the starter floor slab spans enough of the canvas's width and height`, async ({ page }) => {
   await page.setViewportSize({ width: size.width, height: size.height })
   const canvas = await open3D(page)
   const { width, height } = (await canvas.boundingBox())!
@@ -205,12 +228,44 @@ for (const size of SIZES) test(`at ${size.width} × ${size.height} the starter f
 test('the 3D floor fills its binding dimension, with the whole scene centred inside it, on load and after a floor resize', async ({ page }) => {
   await open3D(page)
   await expectFramed(page, 'starter 12 × 9 floor')
-  const before = await page.locator('.pg3d-canvas').getAttribute('data-floor-corners')
+  const mount = page.locator('.pg3d-canvas')
 
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More rows', exact: true }).click()
+  // Each added row rebuilds the scene just after the title changes, and publishes its own
+  // corners. Wait for each floor's corners before the next step, so the numbers read at the end
+  // are the 12 × 12 floor's and not a 10- or 11-row floor's.
+  for (let i = 0; i < 3; i++) {
+    const before = await mount.getAttribute('data-floor-corners')
+    await page.getByRole('button', { name: 'More rows', exact: true }).click()
+    await expect(mount).not.toHaveAttribute('data-floor-corners', before ?? '')
+  }
   await expect(page.locator('.floor-head-title')).toContainText('12 wide × 12 deep')
-  await expect(page.locator('.pg3d-canvas')).not.toHaveAttribute('data-floor-corners', before ?? '')
   await expectFramed(page, 'resized 12 × 12 floor')
+})
+
+// A robot stands at its cell's centre, half a cell from the floor's edge, but some are longer
+// than that: a tugger's rear cart ends 1.11 cells behind its centre. The fit keeps a margin for
+// the longest robot on the floor, whichever way it faces, without following any robot: the
+// scene's box reaches past the slab's nearest corner by that overhang (measured 8.1% of the
+// canvas's height at 1280 × 720 and 5.6% at 390 × 844). With the starter robots, which barely
+// overhang their cells, it reaches 1.2% and 1.0%.
+test('a robot longer than its cell gets room past the floor edge, from its type alone', async ({ page }) => {
+  const foot = async () => (await sceneBox(page)).y1 - (await slabBox(page)).y1
+  await open3D(page)
+  const starter = await foot()
+  expect(starter, "starter robots: the scene's foot below the slab's").toBeLessThan(0.02)
+  await page.goto('about:blank')
+  await open3D(page, async () => {
+    await page.getByRole('group', { name: 'Robot type to place' }).getByRole('button', { name: /^TG / }).click()
+    await page.getByRole('button', { name: 'A9, empty', exact: true }).click()
+  })
+  await expectFramed(page, 'floor with a tugger')
+  const tugger = await foot()
+  expect(tugger, "with a tugger: the scene's foot below the slab's").toBeGreaterThanOrEqual(0.04)
+  // Where the tugger stands does not matter: the room is the same once it has driven off.
+  const box = await page.locator('.pg3d-canvas').getAttribute('data-scene-box')
+  await page.locator('.pg3d-controls').getByRole('button', { name: 'Play', exact: true }).click()
+  for (let i = 0; i < 40; i++) await page.clock.fastForward(50)
+  await expect(page.locator('.pg3d-canvas')).toHaveAttribute('data-scene-box', box ?? '')
 })
 
 test('on a shallow 12 × 4 warehouse floor every rack stands wholly inside the canvas', async ({ page }) => {
@@ -288,10 +343,16 @@ test('a canvas of a new shape re-frames the floor until the visitor turns the vi
   await page.clock.runFor(200)
   expect((await canvas.screenshot({ scale: 'css' })).equals(before), 'the picture changed after the drag').toBe(false)
 
-  // Once turned, a resize keeps the visitor's view instead of re-framing it.
+  // The published corners follow the camera that drew the frame, so they follow the drag.
+  await expect(mount).not.toHaveAttribute('data-floor-corners', framed ?? '')
+
+  // Once turned, a resize keeps the visitor's view instead of re-framing it: back at the first
+  // size, the corners are not where the first framing put them.
   await page.setViewportSize(viewport)
   await expect.poll(widthNow).toBe(wide)
-  await expect(mount).toHaveAttribute('data-floor-corners', framed ?? '')
+  await page.clock.runFor(200)
+  await expect(mount).toHaveAttribute('data-floor-corners', /^(-?\d\.\d{3} ?){8}$/)
+  await expect(mount).not.toHaveAttribute('data-floor-corners', first ?? '')
 })
 
 // Without racks the framed scene is the floor itself, so on a hospital floor the fitted aim
@@ -314,7 +375,7 @@ for (const domain of ['warehouse', 'hospital']) test(`turning the view of a ${do
 test("an AMR's deck reads as its fleet swatch, unfogged, on a phone as on a desktop", async ({ page }) => {
   // Fleet 1 and the Robot tool (AMR) are active from the start: the tap places Fleet 1's AMR
   // at the corner nearest the camera, where nothing stands in front of it.
-  const canvas = await open3D(page, () => page.getByRole('button', { name: 'L9, empty', exact: true }).click())
+  const canvas = await open3D(page, () => page.getByRole('button', { name: 'A9, empty', exact: true }).click())
   const { width, height } = (await canvas.boundingBox())!
   const mount = page.locator('.pg3d-canvas')
   await expect(mount).toHaveAttribute('data-amr-decks', /^(\d:\d\.\d{3},\d\.\d{3} ?)+$/)
@@ -327,4 +388,115 @@ test("an AMR's deck reads as its fleet swatch, unfogged, on a phone as on a desk
   expect(nearest.fleet).toBe(1)
   const [deck] = await patches(page, canvas, [[nearest.x, nearest.y]], 1)
   expect(deltaE2000(deck, [43, 82, 59]), `deck ${deck} against the forest swatch #2b523b`).toBeLessThanOrEqual(5)
+})
+
+/** Each robot's published face: its fleet (1-based), its type and where it lands, in CSS px. */
+async function robotFaces(page: Page, canvas: Locator) {
+  const { width, height } = (await canvas.boundingBox())!
+  const mount = page.locator('.pg3d-canvas')
+  await expect(mount).toHaveAttribute('data-robot-faces', /^(\d:[a-z]+:\d\.\d{3},\d\.\d{3} ?)+$/)
+  return ((await mount.getAttribute('data-robot-faces')) ?? '').split(' ').map((token) => {
+    const [fleet, emb, at] = token.split(':')
+    const [fx, fy] = at.split(',').map(Number)
+    return { fleet: Number(fleet), emb, x: fx * width, y: fy * height }
+  })
+}
+
+// Fleet 1 forest #2b523b (AMRs), Fleet 2 ochre #8a5200 (humanoid), Fleet 3 plum #6940a3 (dog).
+const SWATCH: Record<number, RGB> = { 1: [43, 82, 59], 2: [138, 82, 0], 3: [105, 64, 163] }
+
+test('each starter robot shows its fleet swatch in front of the racks, the humanoid within 2.5 and the rest within 5', async ({ page }) => {
+  const canvas = await open3D(page)
+  const faces = await robotFaces(page, canvas)
+  expect(faces.map((f) => `${f.fleet}:${f.emb}`).sort()).toEqual(['1:amr', '1:amr', '2:humanoid', '3:dog'])
+  const seen = await patches(page, canvas, faces.map((f): Point => [f.x, f.y]), 1)
+  faces.forEach((f, i) => {
+    const d = deltaE2000(seen[i], SWATCH[f.fleet])
+    expect(d, `Fleet ${f.fleet} ${f.emb} at ${seen[i]}: CIEDE2000 ${d.toFixed(2)} from its swatch`).toBeLessThan(f.emb === 'humanoid' ? 2.5 : 5)
+  })
+})
+
+test('the view holds still: 60 s paused with no frame drawn, 60 s of playing and 60 s after it leave the floor slab where it was', async ({ page }) => {
+  test.setTimeout(300_000) // about 1,400 frames; 40-50 s here, slower on a small runner
+  const canvas = await open3D(page)
+  const size = (await canvas.boundingBox())!
+  const mount = page.locator('.pg3d-canvas')
+  const controls = page.locator('.pg3d-controls')
+  const first = await mount.getAttribute('data-floor-slab-box')
+  // data-frames counts the frames this scene has drawn; the slab's box is published after each.
+  const frames = async () => Number(await mount.getAttribute('data-frames'))
+  const drift = async () => {
+    const [a, b] = [first, await mount.getAttribute('data-floor-slab-box')].map((v) => (v ?? '').split(' ').map(Number))
+    return Math.max(...a.map((v, i) => Math.abs(v - b[i]) * (i % 2 ? size.height : size.width)))
+  }
+
+  // Paused: a minute passes in twelve steps. No frame is drawn, so nothing can move, and the
+  // picture at the end is the picture at the start, byte for byte.
+  const opened = await frames()
+  expect(opened, 'the paused view drew its first frame').toBeGreaterThanOrEqual(1)
+  const still = await canvas.screenshot({ scale: 'css' })
+  for (let i = 0; i < 12; i++) {
+    await page.clock.runFor(5_000)
+    expect(await frames(), `paused, after ${(i + 1) * 5} s: frames drawn`).toBe(opened)
+    await expect(mount).toHaveAttribute('data-floor-slab-box', first ?? '')
+  }
+  expect((await canvas.screenshot({ scale: 'css' })).equals(still), 'paused for 60 s: the picture is unchanged').toBe(true)
+  // A real redraw while paused: the reader scrolls the canvas out of view and back, and the
+  // frame drawn on return puts the slab where the first frame did. The view learns that it left
+  // and returned from the browser's own frames, which the held clock does not drive, so each
+  // leg waits a moment of real time.
+  await expect.poll(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(canvas).not.toBeInViewport()
+    await page.waitForTimeout(150)
+    await canvas.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(150)
+    await page.clock.runFor(200)
+    return frames()
+  }, { message: 'a frame is drawn when the canvas returns to view' }).toBeGreaterThan(opened)
+  expect(await drift(), "after a paused redraw: the slab's drift in px").toBeLessThanOrEqual(0.1)
+
+  // Playing at 1×, until 60 whole seconds have played. Each step moves the clock 50 ms and
+  // draws one frame, the longest step the playback counts (it caps a frame at 0.05 s), so 20
+  // frames are one played second. Fewer than 20 means the playback ended inside that second,
+  // and Replay starts it again.
+  const replay = controls.getByRole('button', { name: 'Replay', exact: true })
+  await controls.getByRole('button', { name: 'Play', exact: true }).click()
+  let played = 0
+  for (let guard = 0; played < 60; guard++) {
+    expect(guard, 'seconds stepped to reach 60 s of playing').toBeLessThan(150)
+    const from = await frames()
+    for (let i = 0; i < 20; i++) await page.clock.fastForward(50)
+    expect(await drift(), `playing, ${played} whole seconds in: the slab's drift in px`).toBeLessThanOrEqual(0.1)
+    if ((await frames()) - from >= 20) played += 1
+    else await replay.click() // waits for Replay, so a playing view that stopped drawing fails here
+  }
+  // Let this playback end, then a minute more: no frame is drawn, and the slab has not moved.
+  for (let i = 0; i < 3000 && !(await replay.isVisible()); i++) await page.clock.fastForward(50)
+  await expect(replay).toBeVisible()
+  await page.clock.runFor(200) // the button's change to Replay redraws the stopped view once
+  const ended = await frames()
+  for (let i = 0; i < 12; i++) {
+    await page.clock.runFor(5_000)
+    expect(await frames(), `${(i + 1) * 5} s after the playback: frames drawn`).toBe(ended)
+    await expect(mount).toHaveAttribute('data-floor-slab-box', first ?? '')
+  }
+  // The slab's box is a share of the canvas, so the canvas itself must not have changed size.
+  const after = (await canvas.boundingBox())!
+  expect([after.width, after.height], 'the canvas kept its size').toEqual([size.width, size.height])
+})
+
+test('a page scroll across the canvas scrolls the page and leaves the view alone', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A wheel scroll needs a pointer; the phone project emulates touch.')
+  const canvas = await open3D(page)
+  const mount = page.locator('.pg3d-canvas')
+  const first = await mount.getAttribute('data-floor-slab-box')
+  const { x, y, width, height } = (await canvas.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  const before = await page.evaluate(() => window.scrollY)
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 120)
+  await expect.poll(() => page.evaluate(() => window.scrollY), { message: 'the page scrolled' }).toBeGreaterThan(before)
+  await canvas.scrollIntoViewIfNeeded()
+  await page.clock.runFor(200)
+  await expect(mount).toHaveAttribute('data-floor-slab-box', first ?? '')
 })

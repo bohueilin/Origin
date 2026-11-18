@@ -87,6 +87,8 @@
 .cin-labs__copy .section__lede { font-size: var(--fs-16); }
 .cin-labs__copy .cin-small { margin: 20px 0 28px; }
 .cin-contact { text-align: center; }
+/* Release 8: 48 px from "We reply within 2 working days." to the divider below it (was 115-132 px). */
+.section.cin-contact { padding-bottom: 48px; }
 .cin-contact h2, .cin-contact .section__lede { margin-inline: auto; }
 .cin-contact .section__lede { max-width: 530px; }
 .cin-contact .cta-row { justify-content: center; margin-top: 32px; }
@@ -101,6 +103,13 @@
   .cin-intro__links { flex-direction: column; align-items: flex-start; gap: 4px; }
   .cin-labs__copy { padding: 44px 30px; }
   .cin-trust-grid { gap: 24px; }
+}
+/* Release 8: from 681 to 860 px the two-column labs card gave the photo a tall, narrow cell
+   (317 x 704 at 681 px) that cut the robot's wheels off; the card stacks up to 860 px, so the
+   photo keeps a landscape crop with the robot whole above its caption. */
+@media (max-width: 860px) {
+  .cin-labs__grid { grid-template-columns: 1fr; gap: 0; }
+  .cin-labs .cin-image { min-height: 400px; } /* tall enough that the robot's wheels clear the caption */
 }
 @media (max-width: 680px) {
   .cin-hero { padding: 32px 0 0; }
@@ -136,7 +145,7 @@
   .cin-review-card { padding: 28px; }
   .cin-labs { padding: 12px; }
   .cin-labs__grid { gap: 0; }
-  .cin-labs .cin-image { min-height: 320px; }
+  .cin-labs .cin-image { min-height: 400px; }
   .cin-labs__copy { padding: 36px 26px; }
   .cin-contact .btn { white-space: normal; line-height: 1.3; }
 }

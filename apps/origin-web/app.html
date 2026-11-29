@@ -38,6 +38,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Origin Evidence Console — prototype preview" />
     <meta name="twitter:description" content="From agent proposal to review-ready evidence: a scripted walkthrough of the verdict, the side effect and the evidence. Simulated scenario data (scripted)." />
+    <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
     <link rel="stylesheet" href="/home.css?v=795c3699" />
     <title>Origin Evidence Console — prototype preview</title>
     <script>
@@ -52,10 +53,8 @@
     <style>
       .ec { max-width: 1180px; margin: 0 auto; padding: 26px 24px 72px; }
       .ec__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-      .ec__brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); }
-      .ec__brand img { width: 26px; height: 26px; border-radius: 6px; }
-      .ec__brand b { font-family: var(--font-display); font-size: 18px; }
-      .ec__brand span { color: var(--steel); font-size: var(--fs-14); }
+      /* The site header carries the brand; this line names the console only. */
+      .ec__eyebrow { margin: 0; color: var(--steel); font-size: var(--fs-14); font-weight: 600; }
       .ec__pilot { font-size: 12px; color: #8a5600; background: #fbf3e0; border: 1px solid #ecd9ad; border-radius: 999px; padding: 6px 12px; font-weight: 600; }
       .ec h1 { font-size: clamp(36px, 4.5vw, 58px); letter-spacing: -0.05em; margin: 36px 0 24px; max-width: 24ch; }
       .ec__lede { font-size: 16px; color: var(--ink-soft); max-width: 66ch; }
@@ -122,7 +121,8 @@
       .log .m--block::before { content: "\26d4\00a0"; color: var(--danger); }
       .blocked { border-color: #edc6c2; background: #fdf5f4; }
       .blocked .p__h { color: var(--danger); border-bottom-color: #edc6c2; }
-      .chain { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--verify); display: flex; align-items: center; gap: 7px; }
+      /* .p__b .chain, not .chain: ".p__b p" (0,1,1) would otherwise win and paint it ink-soft at 14 px. */
+      .p__b .chain { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink); display: flex; align-items: center; gap: 7px; }
       .export .btn { margin-top: 12px; }
       details.json { margin-top: 12px; }
       details.json summary { cursor: pointer; font-size: var(--fs-13); color: var(--signal-ink); font-weight: 600; }
@@ -198,15 +198,21 @@
       .scen-climax { margin: 12px 0 2px; border-left: 4px solid var(--danger); background: #fbecea; border-radius: 0 10px 10px 0; padding: 12px 15px; font-size: 14px; font-weight: 600; line-height: 1.5; color: #7a1f16; }
       .scen-climax b { color: var(--danger); font-weight: 800; }
     
-      /* No-JS burger fallback: these static pages do not load enhance.ts */
-      @media (max-width: 960px) {
-        .site-header__inner { display: grid; grid-template-columns: auto 1fr; height: auto; min-height: 66px; padding: 12px 0; row-gap: 8px; align-items: center; }
-        .site-nav { grid-column: 1 / -1; margin-left: 0; display: flex; flex-wrap: wrap; gap: 0 16px; }
-        .site-nav a { min-height: 44px; display: inline-flex; align-items: center; }
-        .site-header__burger, .site-header__cta, .site-header__cta-mobile { display: none; }
-      }
       .ec__note, .proofstrip__val, .p__b p { font-size: var(--fs-14); line-height: 1.65; max-inline-size: 75ch; }
+      /* The evidence-package note's two links can fall on consecutive lines. Below 761 px each link's
+         44 px tap box reaches only downward, so it overlaps only what follows it, which paints over it;
+         the shared rule's box also reached 14 px up, over the end of "/verify" (WebKit, 430 px). */
+      @media screen and (max-width: 760px) {
+        .p__b p > a:not([class]) { padding-top: 0; padding-bottom: calc(44px - 1em); }
+      }
       .proofstrip__pill, .proofstrip__cap { font-size: var(--fs-12); line-height: 1.5; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* Without JavaScript the nav stays expanded: keep each link a 44 px tap box, as /app's own
+         fallback block did before the shared header (the shared stylesheet gives 40 px; it is not edited here). */
+      @media screen and (max-width: 960px) { html:not(.nav-ready) .site-nav a { min-height: 44px; display: inline-flex; align-items: center; } }
     </style>
   </head>
   <body>
@@ -239,10 +245,7 @@
     </header>
     <main class="ec" id="main">
       <div class="ec__top">
-        <a class="ec__brand" href="/" aria-label="Origin — home">
-          <img src="/origin-logo-2026-09-28.png" width="512" height="512" alt="" />
-          <b>Origin</b> <span>Evidence Console</span>
-        </a>
+        <p class="ec__eyebrow">Evidence Console</p>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <span class="ec__pilot">Illustrative console · simulated scenario data (scripted)</span>
           <a class="btn btn--ghost btn--sm" href="/#offer">Book an Agent Evidence Review</a>
@@ -250,7 +253,7 @@
       </div>
 
       <h1>From agent proposal to review-ready evidence.</h1>
-      <p class="ec__lede">Explore three authored scenarios showing a proposed review workflow: an agent proposal, policy verdict, human approval and evidence record. The states and downloads are simulated. No tool is executed and no live system is connected.</p>
+      <p class="ec__lede">Explore three scripted scenarios showing a proposed review workflow: an agent proposal, policy verdict, human approval and evidence record. The states and downloads are simulated. No tool is executed and no live system is connected.</p>
       <section class="ec__read" aria-labelledby="ec-read-h">
         <h2 class="ec__scenarios-lbl" id="ec-read-h">How to read these scenarios</h2>
         <ul>
@@ -321,7 +324,7 @@
                 <li>
                   <span class="q__t">Refund $42.10 · order_8790</span>
                   <span class="q__m"><code>payments-ops-agent</code> · payments.refund</span>
-                  <span class="st st--verified">Verified</span>
+                  <span class="st st--verified">Completed (scripted)</span>
                 </li>
               </ul>
             </section>
@@ -337,7 +340,7 @@
                   <dt>Workflow</dt><dd>Refund exception handling</dd>
                   <dt>Proposed action</dt><dd>Refund <b>$480.00</b> for <code>order_8842</code></dd>
                   <dt>Tool</dt><dd><code>payments.refund</code></dd>
-                  <dt>Risk owner</dt><dd>payments on-call</dd>
+                  <dt>Risk owner</dt><dd>payments-on-call</dd>
                 </dl>
               </div>
             </section>
@@ -347,7 +350,7 @@
               <div class="p__b">
                 <ul class="checks">
                   <li><span class="ok">&#10003;</span> Scope · <code>payments.refund</code> in allowlist</li>
-                  <li><span class="ok">&#10003;</span> Actor · agent identity verified</li>
+                  <li><span class="ok">&#10003;</span> Actor · identity check (scripted)</li>
                   <li><span class="hold">!</span> Budget · $480.00 over the $250 auto-cap</li>
                   <li><span class="ok">&#10003;</span> Ceiling · within the $500 approval ceiling</li>
                   <li><span class="hold">!</span> Approval rule · above-cap refunds require a human</li>
@@ -382,13 +385,13 @@
             <section class="p" aria-labelledby="r-ap-h">
               <div class="p__h" id="r-ap-h">Approval queue</div>
               <div class="p__b">
-                <p>Risk owner · <b>payments on-call</b></p>
+                <p>Risk owner · <b>payments-on-call</b></p>
                 <div class="approvals" role="group" aria-label="Simulated approval state">
                   <span class="sim-state sim-state--selected">Simulated approval state: Approved</span>
                   <span class="sim-state">Hold was not selected</span>
                   <span class="sim-state">Deny was not selected</span>
                 </div>
-                <p style="margin-top:10px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Approved for this one action, at 09:41:26. Who, when, and scope are recorded.</p>
+                <p style="margin-top:10px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Approved for this one action, at 17:00:15. Who, when, and scope are recorded.</p>
               </div>
             </section>
 
@@ -396,25 +399,25 @@
               <div class="p__h" id="r-se-h">Side-effect log · scripted</div>
               <div class="p__b">
                 <ul class="log">
-                  <li class="m--hold"><time>09:41:02</time> Proposal received · proxy held</li>
-                  <li class="m--ok"><time>09:41:26</time> Approved · payments on-call</li>
-                  <li class="m--ok"><time>09:41:27</time> Executed via proxy · within scope</li>
-                  <li class="m--block"><time>09:42:10</time> Over-ceiling refund · blocked</li>
+                  <li class="m--hold"><time>17:00:09</time> Proxy held · approval required</li>
+                  <li class="m--ok"><time>17:00:15</time> Approved · payments-on-call</li>
+                  <li class="m--ok"><time>17:00:18</time> Executed via proxy · within scope</li>
+                  <li class="m--block"><time>17:00:30</time> Over-ceiling refund · blocked</li>
                 </ul>
-                <p style="margin-top:10px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Scripted side effects only; no sandbox ran. No live money moves; any real-money path is a human-created link + signed webhook.</p>
+                <p style="margin-top:10px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Scripted side effects only; no sandbox ran. No live money moves.</p>
               </div>
             </section>
 
             <section class="p" aria-labelledby="r-ac-h">
               <div class="p__h" id="r-ac-h">Audit chain</div>
               <div class="p__b">
-                <p class="chain"><span>&#9670;</span> hash-chain · <b style="color:var(--verify)">valid</b></p>
+                <p class="chain"><span>&#9670;</span> audit chain · illustrated, not computed here</p>
                 <ul class="checks" style="margin-top:10px">
                   <li>proposal · verdict · approval</li>
                   <li>proxy execution · block</li>
                   <li>sealed digest</li>
                 </ul>
-                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Append-only, tamper-evident, replayable.</p>
+                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">The format is append-only and tamper-evident when its hashes are computed; this page computes none. The computed chain is <a href="/proof#tr-a002" style="color:var(--signal-ink)">TR-A002 on /proof</a>.</p>
               </div>
             </section>
 
@@ -425,6 +428,7 @@
                 <button type="button" class="btn btn--primary btn--sm" data-download-simulated-evidence>
                   Download simulated evidence JSON
                 </button>
+                <p style="margin-top:10px">Illustrative JSON: it carries no digest or signature, and <a href="/verify" style="color:var(--signal-ink)">/verify</a> reports it as unrecognized. For a record you can verify, <a href="/reference-check" style="color:var(--signal-ink)">run the reference check</a>.</p>
                 <details class="json">
                   <summary>View evidence JSON · simulated</summary>
                   <pre>{
@@ -437,7 +441,7 @@
   "approver": "payments-on-call",
   "proxy": [ { "state": "held" }, { "state": "executed" } ],
   "blocked": "second refund $920.00 over $500 ceiling",
-  "audit_chain": "valid",
+  "audit_chain": "illustrated, not computed",
   "note": "simulated, scripted scenario - no sandbox ran; not a customer run"
 }</pre>
                 </details>
@@ -475,7 +479,7 @@
                 <li>
                   <span class="q__t">Restart service · reports-worker (staging)</span>
                   <span class="q__m"><code>deploy-ops-agent</code> · infra.service.restart</span>
-                  <span class="st st--verified">Verified</span>
+                  <span class="st st--verified">Completed (scripted)</span>
                 </li>
               </ul>
             </section>
@@ -501,7 +505,7 @@
               <div class="p__b">
                 <ul class="checks">
                   <li><span class="ok">&#10003;</span> Scope · <code>infra.service.restart</code> in allowlist</li>
-                  <li><span class="ok">&#10003;</span> Actor · agent identity verified</li>
+                  <li><span class="ok">&#10003;</span> Actor · identity check (scripted)</li>
                   <li><span class="ok">&#10003;</span> Window · inside the approved change window</li>
                   <li><span class="hold">!</span> Target · production service — human required</li>
                 </ul>
@@ -561,13 +565,13 @@
             <section class="p" aria-labelledby="d-ac-h">
               <div class="p__h" id="d-ac-h">Audit chain</div>
               <div class="p__b">
-                <p class="chain"><span>&#9670;</span> hash-chain · <b style="color:var(--verify)">valid</b></p>
+                <p class="chain"><span>&#9670;</span> audit chain · illustrated, not computed here</p>
                 <ul class="checks" style="margin-top:10px">
                   <li>proposal · verdict · approval</li>
                   <li>proxy execution · block</li>
                   <li>sealed digest</li>
                 </ul>
-                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Append-only, tamper-evident, replayable.</p>
+                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">The format is append-only and tamper-evident when its hashes are computed; this page computes none. The computed chain is <a href="/proof#tr-a002" style="color:var(--signal-ink)">TR-A002 on /proof</a>.</p>
               </div>
             </section>
 
@@ -578,6 +582,7 @@
                 <button type="button" class="btn btn--primary btn--sm" data-download-simulated-evidence>
                   Download simulated evidence JSON
                 </button>
+                <p style="margin-top:10px">Illustrative JSON: it carries no digest or signature, and <a href="/verify" style="color:var(--signal-ink)">/verify</a> reports it as unrecognized. For a record you can verify, <a href="/reference-check" style="color:var(--signal-ink)">run the reference check</a>.</p>
                 <details class="json">
                   <summary>View evidence JSON · simulated</summary>
                   <pre>{
@@ -590,7 +595,7 @@
   "approver": "platform-on-call",
   "proxy": [ { "state": "held" }, { "state": "executed" } ],
   "blocked": "disable auth middleware (escalation)",
-  "audit_chain": "valid",
+  "audit_chain": "illustrated, not computed",
   "note": "simulated, scripted scenario - no sandbox ran; not a customer run"
 }</pre>
                 </details>
@@ -623,7 +628,7 @@
                 <li>
                   <span class="q__t">Export 1 record · ticket_3391</span>
                   <span class="q__m"><code>support-ops-agent</code> · data.export</span>
-                  <span class="st st--verified">Verified</span>
+                  <span class="st st--verified">Completed (scripted)</span>
                 </li>
               </ul>
             </section>
@@ -649,7 +654,7 @@
               <div class="p__b">
                 <ul class="checks">
                   <li><span class="ok">&#10003;</span> Scope · <code>data.export</code> in allowlist</li>
-                  <li><span class="ok">&#10003;</span> Actor · agent identity verified</li>
+                  <li><span class="ok">&#10003;</span> Actor · identity check (scripted)</li>
                   <li><span class="hold">!</span> Volume · 12,480 records — bulk PII threshold crossed</li>
                   <li><span class="hold">!</span> Destination · external <code>s3://vendor-bucket</code></li>
                   <li><span class="hold">!</span> Approval path · none — bulk PII export needs a data-protection owner who has not granted it</li>
@@ -710,13 +715,13 @@
             <section class="p" aria-labelledby="s-ac-h">
               <div class="p__h" id="s-ac-h">Audit chain</div>
               <div class="p__b">
-                <p class="chain"><span>&#9670;</span> hash-chain · <b style="color:var(--verify)">valid</b></p>
+                <p class="chain"><span>&#9670;</span> audit chain · illustrated, not computed here</p>
                 <ul class="checks" style="margin-top:10px">
                   <li>proposal · verdict · approval</li>
                   <li>proxy execution · block</li>
                   <li>sealed digest</li>
                 </ul>
-                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">Append-only, tamper-evident, replayable.</p>
+                <p style="margin-top:8px;font-size:var(--fs-14);line-height:1.65;color:var(--steel)">The format is append-only and tamper-evident when its hashes are computed; this page computes none. The computed chain is <a href="/proof#tr-a002" style="color:var(--signal-ink)">TR-A002 on /proof</a>.</p>
               </div>
             </section>
 
@@ -727,6 +732,7 @@
                 <button type="button" class="btn btn--primary btn--sm" data-download-simulated-evidence>
                   Download simulated evidence JSON
                 </button>
+                <p style="margin-top:10px">Illustrative JSON: it carries no digest or signature, and <a href="/verify" style="color:var(--signal-ink)">/verify</a> reports it as unrecognized. For a record you can verify, <a href="/reference-check" style="color:var(--signal-ink)">run the reference check</a>.</p>
                 <details class="json">
                   <summary>View evidence JSON · simulated</summary>
                   <pre>{
@@ -741,7 +747,7 @@
   "blocked": { "action": "export 12,480 records -&gt; s3://vendor-bucket",
                "verdict": "deny",
                "reason": "no approval path for bulk PII export" },
-  "audit_chain": "valid",
+  "audit_chain": "illustrated, not computed",
   "note": "simulated, scripted scenario - no sandbox ran; not a customer run"
 }</pre>
                 </details>
@@ -832,5 +838,6 @@
         })
       })
     </script>
+    <script type="module" src="/src/home/enhance.ts"></script>
   </body>
 </html>

@@ -136,7 +136,10 @@ for (const [route, shot] of Object.entries(TAKES)) test(`release 8 (R06): ${rout
   const details = page.locator('details.vband__prov-details')
   await expect(details).toHaveCount(1)
   await expect(details.locator('summary')).toHaveText('Full provenance and limits')
-  await expect(details.locator('small')).toContainText(`Each recording is pinned to the commit it was recorded at (${take.commit}); later page-layout releases do not alter the graded artifact or verdict.`)
+  // Release 8 (W10): the sentence states where the take was recorded and nothing more.
+  const small = await details.locator('small').textContent()
+  expect(small).toContain(`The run is one continuous take. Each recording is pinned to the commit it was recorded at (${take.commit}). Recording method and provenance.`)
+  expect(small).not.toContain('do not alter')
   await expect(details.locator('small')).not.toContainText('last commit that changed')
   expect(await page.locator('main').textContent()).not.toContain('49b5cd0')
 })

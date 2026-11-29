@@ -82,6 +82,10 @@
       .labs-read p { max-width: 75ch; font-size: var(--fs-15); line-height: 1.7; color: var(--ink-soft); margin: 0 0 12px; }
       .labs-read p b { color: var(--ink); }
       @media (max-width: 680px) { .section.labs-read { padding-top: 28px; } }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   <link rel="stylesheet" href="/simulation-workspace.css" />
 </head>

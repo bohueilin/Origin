@@ -156,6 +156,10 @@
       .vfy-preview__list > li::before { content: counter(vfy-preview, decimal-leading-zero); position: absolute; left: 0; top: 8px; font: 600 var(--fs-12)/1.8 var(--font-mono); color: var(--steel); }
       .vfy-preview__list b { margin-right: 4px; font-weight: 600; color: var(--ink); }
       .vfy-preview__slot { display: inline-block; padding: 0 5px; border: 1px dashed var(--line-2); border-radius: 5px; font: var(--fs-12)/1.5 var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   </head>
 
@@ -247,7 +251,7 @@
               <span class="vband__bar"><span class="pill pill--rec vband__pill">Recorded &middot; one take &middot; synthetic data</span> <b class="vband__sum">Recorded 2026-11-16 (965215b) &middot; synthetic demo data</b></span>
               <details class="vband__prov-details"><summary>Full provenance and limits</summary>
                 <span class="vband__detail">Recorded 2026-11-16 on originphysicalai.com (965215b), using synthetic demo data. The tab generates and signs a demo attestation, then verifies VALID (Origin Attestation code 0) while online. After the network is disabled, changing one field gives VOID (Origin Attestation code 1: payload tampered); restoring it gives VALID (Origin Attestation code 0), still offline. VALID means intact and signed by the embedded key — not signer identity, execution, issuer trust, safety or approval. Reproducible under this verifier, never a safety or correctness claim.</span>
-                <small>Duration 0:36. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. Each recording is pinned to the commit it was recorded at (965215b); later page-layout releases do not alter the graded artifact or verdict. <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
+                <small>Duration 0:36. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. Each recording is pinned to the commit it was recorded at (965215b). <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
               </details></figcaption>
           </figure>
       </div></section>

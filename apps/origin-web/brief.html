@@ -84,6 +84,12 @@
         .brief-page .brief-stages .mk { flex-basis: 10px; }
         .brief-page .brief-stages .mk svg { width: 9px; height: 9px; }
       }
+      /* editorial.css?v=e89c1932 lets main text break anywhere; a legend word stays whole. */
+      .brief-page .brief-stages__key li { overflow-wrap: normal; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   </head>
   <body class="editorial brief-page">

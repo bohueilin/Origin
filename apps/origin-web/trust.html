@@ -111,6 +111,9 @@
       @media (max-width: 680px) { .linklike[data-copy] { display: inline-flex; align-items: center; min-height: 44px; } }
       /* Gates scoreboard: each detail is a whole verifier line. It wraps, even inside a long digest, and is never clipped. */
       #gates-scoreboard td { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      /* editorial.css?v=e89c1932 lets main text break anywhere, which lets the table squeeze a column to
+         one letter; its words stay whole and the table scrolls sideways instead. */
+      .trust-page .editorial-table :is(th, td) { overflow-wrap: normal; }
       /* A legacy stamp's restored ending: a shade lighter than the stamped text (5.3:1 on the board's
          white), then a dagger keyed to the note under the table. */
       #gates-scoreboard .gates-restored { margin: 10px 0 0; font-size: var(--fs-12); line-height: 1.6; color: var(--steel); }
@@ -175,6 +178,10 @@
         body.trust-page .editorial-heading { break-inside: avoid; break-after: avoid; }
         body.trust-page .kicker { break-after: avoid; }
       }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
     <link rel="stylesheet" href="/editorial.css?v=e89c1932" />
   </head>
@@ -247,6 +254,7 @@
         <p class="editorial-caption">A timestamped snapshot is evidence of that run, not a live assurance. Numbers in this scoreboard are reproducible under this verifier on the public repository. Private research metrics published elsewhere have separate provenance.</p>
       </div></section>
             <script type="module">
+        import { releaseStamp, suiteCount } from '/src/shared/gateStamp.ts'
         // Progressive enhancement: render the release-stamped gates-all scoreboard.
         // Degrades to the static reproduce note above if the summary is absent.
         try {
@@ -299,16 +307,15 @@
           // A release build stamps source/commit/run_url (deploy-origin-web.yml); anything else is a local run.
           const release = data.source === 'release' && sha !== ''
           const runUrl = release && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/.test(data.run_url || '') ? data.run_url : ''
-          const runLink = runUrl ? ` · <a href="${runUrl}" style="text-decoration:underline">Actions run ↗</a>` : ''
+          // The stamp sentence ends in a full stop, so the run link follows it with no separator.
+          const runLink = runUrl ? ` <a href="${runUrl}" style="text-decoration:underline">Actions run ↗</a>` : ''
           const commit = data.tracked_clean === true ? sha : ''
           const ageDays = (Date.now() - Date.parse(data.generated_at)) / 86400000
           const stale = !Number.isFinite(ageDays) || ageDays > 14
+          // A release stamp names its build and does not decay (src/shared/gateStamp.ts); home draws the same.
+          const built = releaseStamp(sha, when, data.suites, data.all_green)
           const bannerLine = release
-            ? (stale
-                ? `<b style="color:var(--warn)">Gate results are from the ${when} release; not re-run since.</b> Release <code>${sha}</code>${runLink}`
-                : (data.all_green
-                    ? `<b style="color:var(--verify)">Gates passed at release <code>${sha}</code> on ${when}</b> · ${data.suites.length} suites${runLink}`
-                    : `<b style="color:#b3261e">Gates failing at release <code>${sha}</code> on ${when}</b> · ${data.suites.length} suites${runLink}`))
+            ? `<b style="color:${built.passed ? 'var(--ink)' : 'var(--danger)'}">${built.html}</b>${runLink}`
             : stale
             ? `<b style="color:var(--warn)">Snapshot from ${when} — stale; regenerate with <code>make gates-all</code>.</b>`
             : (data.all_green
@@ -322,11 +329,10 @@
           // The hero's gate receipt takes its count and stamp from the same summary, never from HTML.
           const receipt = document.querySelector('[data-gate-receipt-status]')
           if (receipt) {
-            const passed = data.suites.filter((s) => s.result === 'PASS').length
             const stamp = release
-              ? `release <code>${sha}</code>, ${when}${stale ? ', not re-run since' : ''}`
+              ? `built from commit <code>${sha}</code> on ${when}`
               : `local run${commit ? ' at <code>' + commit + '</code>' : ''}, ${when}${stale ? ', stale' : ''}`
-            receipt.innerHTML = `<b>${passed} of ${data.suites.length} suites passed</b> · ${stamp} · <a href="/trust/gates-summary.json">summary JSON</a>`
+            receipt.innerHTML = `<b>${suiteCount(data.suites, data.all_green)}</b> · ${stamp} · <a href="/trust/gates-summary.json">summary JSON</a>`
           }
         } catch {
           /* keep the static reproduce note */

@@ -14,6 +14,7 @@ import type { GridPos } from '../../warehouse'
 import { evaluateDrawnSite, type DrawnSiteEval } from '../../siteEval'
 import type { ZoneScope } from '../../credentials/types'
 import type { DescriptiveSiteMap } from '../../workflowDraft'
+import { CommandText } from '../../shared/CommandText'
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -181,6 +182,7 @@ function GateBenchStrip() {
       <a href="/trust/floor-gate-bench.json" target="_blank" rel="noreferrer">
         raw report · {bench.digest.slice(0, 12)}…
       </a>
+      <BenchCheck script="floor-gate-bench" digest={bench.digest} />
       {fleet && (
         <>
           <span>
@@ -191,9 +193,26 @@ function GateBenchStrip() {
           <a href="/trust/fleet-verify-bench.json" target="_blank" rel="noreferrer">
             raw report · {fleet.digest.slice(0, 12)}…
           </a>
+          <BenchCheck script="fleet-bench" digest={fleet.digest} />
         </>
       )}
     </div>
+  )
+}
+
+/** The re-check command beside a bench report, and the line it prints when the report matches its source. */
+function BenchCheck({ script, digest }: { script: string; digest: string }) {
+  return (
+    <span data-bench-check style={{ flexBasis: '100%' }}>
+      Re-check it from the root of a clone, with the repository’s dependencies installed (<code>npm ci</code>):{' '}
+      <code>
+        <CommandText text={`node apps/origin-web/scripts/${script}.mjs --check`} />
+      </code>{' '}
+      prints{' '}
+      <code>
+        <CommandText text={`${script}: artifact matches source (digest ${digest.slice(0, 16)}…).`} />
+      </code>
+    </span>
   )
 }
 

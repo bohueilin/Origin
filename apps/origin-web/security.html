@@ -158,6 +158,10 @@
       .sec-index__list li.is-start { border-left-color: var(--signal); background: var(--signal-wash); }
       .sec-index__list li.is-start .sec-index__n { color: var(--signal-ink); }
       .sec-index__list li.is-start .sec-index__name { font-weight: 700; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   </head>
 

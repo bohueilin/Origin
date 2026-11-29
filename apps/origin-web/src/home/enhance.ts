@@ -12,6 +12,7 @@ export {} // ensure this file is treated as a module (required for `declare glob
 
 import './cinematic'
 import './captionTray'
+import { releaseStamp } from '../shared/gateStamp'
 
 type Gtag = (...args: unknown[]) => void
 declare global {
@@ -648,8 +649,8 @@ if (chainRoot && window.crypto?.subtle) {
  * cheapest credibility signal available was sitting in a file nobody visiting the front
  * door would ever open.
  *
- * Same 14-day staleness rule /trust uses, deliberately: two different definitions of
- * "fresh" on one site is how a trust page starts lying. If the summary is missing, or
+ * A local snapshot uses the same 14-day staleness rule /trust uses, deliberately: two different
+ * definitions of "fresh" on one site is how a trust page starts lying. A release stamp does not decay. If the summary is missing, or
  * its date will not parse, the strip stays hidden — an undated number is worse than no
  * number on a page whose whole argument is that its claims are checkable.
  */
@@ -685,15 +686,17 @@ if (chainRoot && window.crypto?.subtle) {
         const passing = data.suites?.filter((s) => s.result === 'PASS').length ?? 0
         const stale = ageDays > 14
 
+        // A local run's status; a release stamp below states its own.
         const status = stale
-          ? `<span class="gatesfresh__stale">${release ? `gate results are from the ${when} release; not re-run since` : `snapshot from ${when} — stale`}</span>`
+          ? `<span class="gatesfresh__stale">snapshot from ${when} — stale</span>`
           : data.all_green
             ? `<span class="gatesfresh__ok">${passing}/${suites} suites green</span>`
             : `<span class="gatesfresh__stale">${passing}/${suites} suites passing</span>`
 
+        // A release stamp names its build and does not decay (src/shared/gateStamp.ts); /trust draws the same.
+        const built = releaseStamp(sha, when, data.suites ?? [], data.all_green)
         el.innerHTML = release
-          ? `<b>${data.all_green ? 'Gates passed' : 'Gate run'} at release <code>${sha}</code> on ${when}</b>` +
-            `<span>${status}</span>` +
+          ? `<b${built.passed ? '' : ' style="color:var(--danger)"'}>${built.html}</b>` +
             (runUrl ? `<span><a href="${runUrl}">Actions run &#8599;</a></span>` : '') +
             `<a href="/trust">See the full scoreboard &rarr;</a>`
           : `<b>Local gate run ${when}${commit ? ` at <code>${commit}</code>` : ''}</b>` +

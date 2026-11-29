@@ -72,6 +72,17 @@
          blank paper above the eyebrow. These selectors outrank editorial.css?v=e89c1932, which loads later. */
       .editorial.labs-page .editorial-hero { padding-top: 56px; }
       .editorial.labs-page .editorial-hero__grid { align-items: start; }
+      /* Two links on consecutive lines, each on its own row with an 8 px gap. Below 761 px each link's
+         44 px tap box reaches only downward, so it can overlap only what follows it, which paints over
+         it; the shared rule's box also reached 14 px up, over the lower part of the link above. */
+      .labs-page .note-links { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+      @media screen and (max-width: 760px) {
+        .labs-page .note-links a:not([class]) { padding-top: 0; padding-bottom: calc(44px - 1em); }
+      }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
     <link rel="stylesheet" href="/editorial.css?v=e89c1932" />
   </head>
@@ -161,7 +172,7 @@
               <div class="labs-card__cta"><a class="btn btn--ghost btn--sm" href="/verify">See how verification works →</a></div>
             </article>
           </div>
-        <aside class="editorial-note"><p><b>Capability is not permission, for any autonomous actor.</b> These demonstrations explore a shared evidence contract with synthetic, seeded, replayable inputs. Results mean reproducible under this verifier, never “safe,” production autonomy, or robot certification. To run the evidence checks yourself, open the <a href="/security">verification workbench</a>; for the agent product, see <a href="/reference-check-vs-runtime">what runs today and what is only proposed</a>.</p></aside>
+        <aside class="editorial-note"><p><b>Capability is not permission, for any autonomous actor.</b> These demonstrations explore a shared evidence contract with synthetic, seeded, replayable inputs. Results mean reproducible under this verifier, never “safe,” production autonomy, or robot certification. </p><ul class="note-links"><li>To run the evidence checks yourself, open the <a href="/security">verification workbench</a>.</li><li>For the agent product, see <a href="/reference-check-vs-runtime">what runs today and what is only proposed</a>.</li></ul></aside>
         <div class="editorial-closing"><div><h2>Look beneath the result.</h2><p>The published research snapshot separates learned results, oracle-recovery upper bounds (scores reached when a model is handed a precomputed feature that replicates the oracle’s own check: a ceiling, not a learned result), generated counterfactuals, and the blocked real-customer evidence gate.</p></div><a class="btn btn--ghost" href="/rsi/rsi_dashboard.html">Read the research snapshot</a></div>
       </div></section>
     </main>

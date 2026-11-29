@@ -400,6 +400,10 @@ function verifyReceiptArtifact(receipt) {
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
 const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
+// A name that reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters (such as
+// U+200B), with every dash made "-" and upper-cased. Look-alike letters from other scripts are not folded.
+const readsAsTrA002 = (name) =>
+  typeof name === 'string' && name.trim().normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\p{Pd}/gu, '-').toUpperCase() === 'TR-A002'
 
 // The checks scripts/verify-tr-a002.mjs makes beyond the chain. The `sandbox` fields are labels the
 // generator writes: no line says or implies that a sandbox ran. On a broken chain, what the events
@@ -411,10 +415,15 @@ function trA002Lines(trace, chainOk) {
   const seq = (i) => events[i]?.seq ?? i + 1
   const fields = Object.keys(trace).filter((key) => !TR_A002_CHECKED.has(key))
   const inside = chainOk ? ok : info
+  const published = trace.final_digest === TR_A002_FINAL_DIGEST
   return [
     trace.artifact === 'TR-A002'
       ? ok('artifact', 'artifact is TR-A002; this name sits outside the chain')
-      : bad('artifact', 'artifact is not TR-A002, but final_digest is the published TR-A002 digest'),
+      : bad('artifact', published ? 'artifact is not TR-A002, but final_digest is the published TR-A002 digest' : 'artifact is not TR-A002'),
+    // A copy with an edited event and recomputed hashes re-derives; only the digest tells it apart.
+    published
+      ? ok('published digest', `final_digest matches the published TR-A002 digest ${short(TR_A002_FINAL_DIGEST)}`)
+      : bad('published digest', `this is not the published trace: final_digest ${short(trace.final_digest)} is not the published ${short(TR_A002_FINAL_DIGEST)}`),
     n === events.length ? ok('event count', `event_count is ${n} and matches the events`) : bad('event count', `event_count (${n}) does not match the ${events.length} events`),
     trace.sandbox === true
       ? ok('sandbox flag', 'the top-level field sandbox is true; it sits outside the chain and does not mean a sandbox ran')
@@ -432,7 +441,7 @@ function trA002Lines(trace, chainOk) {
 function verifyTraceArtifact(trace) {
   const v = verifyChain(trace)
   // A failed TR-A002 line voids the trace with no code; code 2 stays reserved for a chain break.
-  const published = trace.artifact === 'TR-A002' || trace.final_digest === TR_A002_FINAL_DIGEST ? trA002Lines(trace, v.ok) : []
+  const published = readsAsTrA002(trace.artifact) || trace.final_digest === TR_A002_FINAL_DIGEST ? trA002Lines(trace, v.ok) : []
   const failed = published.find((line) => line.tone === 'bad')
   const lines = [info('detected', 'EpisodeTrace (events[] + final_digest) → verifyChain, offline')]
   if (v.ok) {
@@ -457,7 +466,9 @@ function verifyTraceArtifact(trace) {
         : 'Episode hash chain verifies end-to-end and is sealed.',
     lines,
     scope: valid
-      ? 'A green chain proves the event log is internally hash-linked and sealed — tamper-evident, not tamper-proof, and not by itself proof that the events describe a real run. Re-scoring the recorded actions needs the pinned verifier via env:verify.'
+      ? 'A green chain means the event log is internally hash-linked and sealed — tamper-evident, not tamper-proof, and not by itself evidence that the events describe a real run.' +
+        // TR-A002 has no score to re-run; every other trace keeps the env:verify limit.
+        (published.length ? '' : ' Re-scoring the recorded actions needs the pinned verifier via env:verify.')
       : voidScope(firstBad(lines)),
   }
 }

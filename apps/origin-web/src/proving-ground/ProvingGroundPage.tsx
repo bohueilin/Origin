@@ -18,6 +18,7 @@ import type { FloorPlanSnapshot } from '../floorPlanStore'
 import { freezeWorkflow, type FrozenWorkflow } from '../workflowDraft'
 import { signSigil, generateSigningKey, keyThumbprint } from '@origin/verifier-core/sigil'
 import { canonical, sha256 } from '@origin/evidence/env-evidence'
+import { verifyHref } from '../shared/shareLink'
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -184,7 +185,7 @@ export function ProvingGroundPage() {
               </button>
             : <>
                 <button className="btn btn--ghost btn--sm" onClick={download}>Download signed floor evidence</button>
-                <a className="btn btn--ghost btn--sm" href="/verify">Re-verify it on /verify →</a>
+                <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
                 <span className="pg-thumb">signed · synthetic floor evidence · key {sigil.thumb.slice(0, 10)}…</span>
               </>}
         </div>

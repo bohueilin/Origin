@@ -23,7 +23,7 @@ import { OverGrantMark } from './OverGrantMark'
 import { PresetMatrixCard } from './PresetMatrixCard'
 import { iamRequest, supportRequest, type Scenario } from './presetMatrix'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
-import { encodeArtifact } from '../shared/shareLink'
+import { verifyHref } from '../shared/shareLink'
 import {
   PRESETS, policyForSpec, type PolicySpec, type Decision, type Classification,
   SUPPORT_PRESETS, supportPolicyForSpec, type SupportPolicySpec,
@@ -42,8 +42,8 @@ interface RunResult {
   scenario: Scenario; coldPassRate: number; lift: number; catastrophic: number
   rows: RowResult[]; credential: CrucibleCredential; reVerifyCode: number
   evidence: unknown; inputDigest: string; sigilThumbprint: string; driftCode: number | null
-  // The signed record for a /verify#a= link, or null when it is too long for a link.
-  verifyFragment: string | null
+  // /verify#a= carrying the signed record, or plain /verify when it is too long for a link.
+  verifyHref: string
 }
 
 export function ReferenceCheckPage() {
@@ -160,7 +160,7 @@ export function ReferenceCheckPage() {
         scenario, coldPassRate: r.credential.cold_pass_rate as number,
         lift: r.credential.lift as number, catastrophic: r.catastrophic,
         rows, credential: r.credential, reVerifyCode: rv.code, evidence, inputDigest: evidence.proposal.input_digest, sigilThumbprint: thumb, driftCode: null,
-        verifyFragment: encodeArtifact(evidence),
+        verifyHref: verifyHref(evidence),
       })
       setChecked(checkStamp(startedAt))
     } catch (e) {
@@ -342,11 +342,11 @@ export function ReferenceCheckPage() {
           <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. Then change a tool to see the legacy configuration-bound credential void (code 4).</p>
           <div className="rc-actions">
             <button className="btn btn--primary btn--sm" onClick={() => download(result.evidence, 'reference-check.policy-evaluation.json')}>Download signed policy-evaluation evidence</button>
-            <a className="btn btn--ghost btn--sm" href={result.verifyFragment ? `/verify#a=${result.verifyFragment}` : '/verify'}>Re-verify it on /verify →</a>
+            <a className="btn btn--ghost btn--sm" href={result.verifyHref}>Re-verify it on /verify →</a>
             <button className="btn btn--ghost btn--sm" onClick={simulateDrift}>Change a tool → watch it void</button>
           </div>
           <p className="rc-hint">
-            {result.verifyFragment
+            {result.verifyHref !== '/verify'
               ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it."
               : 'This record is too long for a link. Download it and paste it into /verify.'}
           </p>

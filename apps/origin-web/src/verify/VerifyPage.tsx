@@ -13,7 +13,8 @@
 // never "safe" or "correct". Client-side only: nothing pasted or opened here is
 // uploaded, and nothing is persisted (no cookies, no browser storage).
 // =============================================================================
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
@@ -251,10 +252,10 @@ function DetectionTable() {
 // A shared /verify#a=… link, read once at first render. The artifact rides in the
 // FRAGMENT, so it never reaches a server and the "nothing you paste is uploaded" promise
 // still holds for a link someone forwarded.
-function sharedFromUrl(): { text: string; notes: string[]; error: string | null } {
+function sharedFromUrl(): { arrived: boolean; text: string; notes: string[]; error: string | null } {
   const hash = typeof window === 'undefined' ? '' : window.location.hash
   const fragment = hash.startsWith('#a=') ? hash.slice(3) : ''
-  if (!fragment) return { text: '', notes: [], error: null }
+  if (!fragment) return { arrived: false, text: '', notes: [], error: null }
   // Read once, then dropped from the address bar; it never reached a server either way.
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
   const artifact = decodeArtifact(fragment)
@@ -262,9 +263,10 @@ function sharedFromUrl(): { text: string; notes: string[]; error: string | null 
   let text: string
   try { text = artifact === null ? '' : JSON.stringify(artifact, null, 2) } catch { text = '' }
   if (!text) {
-    return { text: '', notes: [], error: 'That shared link could not be decoded. Paste the artifact itself below.' }
+    return { arrived: true, text: '', notes: [], error: 'That shared link could not be decoded. Paste the artifact itself below.' }
   }
   return {
+    arrived: true,
     text,
     notes: ['Loaded from a shared link. Nothing was uploaded — the artifact travelled in the URL fragment.'],
     error: null,
@@ -272,6 +274,20 @@ function sharedFromUrl(): { text: string; notes: string[]; error: string | null 
 }
 
 const SHARED = sharedFromUrl()
+
+// SHARED is read once per page load. A #a= link opened in a tab already on /verify only changes
+// the fragment and loads nothing, so load the page again from the top: the record then arrives
+// the one way a fresh load does. The fragment is never sent, on a reload either.
+// (No window when the static summary imports this module in Node.)
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => {
+  if (!/^#a=./.test(location.hash)) return
+  // Not restored to the old place on the page: the bar is at the top.
+  history.scrollRestoration = 'manual'
+  location.reload()
+})
+
+// The hero's slot for the bar about a record that arrived in the link (verify.html reserves its box).
+const ARRIVAL_SLOT = SHARED.arrived ? document.getElementById('vfy-arrival') : null
 
 export function VerifyPage() {
   const [text, setText] = useState(SHARED.text)
@@ -288,11 +304,20 @@ export function VerifyPage() {
   const verdictRef = useRef<HTMLDivElement>(null)
   const [checked, setChecked] = useState<ReturnType<typeof checkStamp> | null>(null)
   const [feedback, setFeedback] = useState(0)
+  // The arrival press shows the verdict at the top of the view and moves focus to the result.
+  const [arrivalPress, setArrivalPress] = useState(false)
+  const [sharedChecked, setSharedChecked] = useState(false)
+  const resultRef = useRef<HTMLDivElement>(null)
   // A tall result can exhaust its sticky container; correct visibility then too.
-  useCheckVisibility(feedback, verdictRef, false)
+  useCheckVisibility(feedback, verdictRef, false, arrivalPress ? 'start' : 'nearest')
+  useEffect(() => {
+    if (arrivalPress && feedback) resultRef.current?.focus({ preventScroll: true })
+  }, [arrivalPress, feedback])
 
   const invalidateReport = () => {
     inputRevision.current += 1
+    setSharedChecked(false)
+    setArrivalPress(false)
     setChecked(null)
     setFeedback(0)
     setReport(null)
@@ -302,6 +327,8 @@ export function VerifyPage() {
 
   const reset = (nextText: string, nextNotes: string[]) => {
     inputRevision.current += 1
+    setSharedChecked(false)
+    setArrivalPress(false)
     setChecked(null)
     setFeedback(0)
     setText(nextText)
@@ -403,13 +430,28 @@ export function VerifyPage() {
     }
   }
 
-  const runVerify = async () => {
-    setChecked(null)
+  const runVerify = async (source: string, fromArrival = false) => {
+    // aria-disabled, not disabled, keeps focus on the button: a press that cannot run returns here.
+    if (busy || source.trim() === '') return
     const startedAt = performance.now()
+    // The arrival bar checks the record from the link, put back first if the box now holds another.
+    // Inline rather than through reset(): with that call here the React Compiler lint reads this
+    // handler's clock reading as one made during render.
+    if (fromArrival && text !== source) {
+      inputRevision.current += 1
+      pristineRef.current = null
+      setTampered(false)
+      setSelectedExample(null)
+      setText(source)
+      setNotes(SHARED.notes)
+      setReport(null)
+    }
+    setArrivalPress(fromArrival)
+    setChecked(null)
     const revision = inputRevision.current
     setBusy(true)
     try {
-      const parsed = parseArtifact(text)
+      const parsed = parseArtifact(source)
       if (!parsed.ok) {
         setReport(null)
         setError(parsed.error)
@@ -422,6 +464,7 @@ export function VerifyPage() {
       if (revision === inputRevision.current) {
         setReport({ ...nextReport, score: scoreOf(nextReport, parsed.value) })
         setChecked(checkStamp(startedAt))
+        setSharedChecked(source === SHARED.text)
       }
     } catch (e) {
       if (revision === inputRevision.current) {
@@ -448,12 +491,22 @@ export function VerifyPage() {
     reset(pristineRef.current, ['Restored the original example. Verify again to inspect its integrity and trust status.'])
   }
 
+  // The arrival bar restates nothing from the record: the verdict comes only from the press.
+  // "This record", not "Nothing": the analytics tag still makes its own requests on this page.
+  const arrival = SHARED.error
+    ? <p>{SHARED.error}</p>
+    : <>
+        <p>A record arrived in this link. This record was not uploaded.{' '}<b className="vfy-arrival__state">{sharedChecked ? 'Checked below.' : 'Not checked yet.'}</b></p>
+        <button type="button" className="btn btn--primary" onClick={() => void runVerify(SHARED.text, true)}>Verify this record</button>
+      </>
+
   const verdictTone = report ? (report.ok ? 'ok' : report.verdict === 'UNRECOGNIZED' || report.verdict === 'UNTRUSTED' ? 'info' : 'bad') : null
 
   return (
     <div className="vfy-grid product-workspace">
       <p className="vfy-purpose">Paste or open a record. This page checks whether its bytes and any signature are intact, replays its stated policy decisions when it carries them, and states what that result does not establish.</p>
-      <TamperInspector />
+      {ARRIVAL_SLOT ? createPortal(arrival, ARRIVAL_SLOT) : null}
+      <TamperInspector linked={SHARED.arrived && !SHARED.error} />
       <ol className="workspace-steps" aria-label="Verification workflow">
         <li><span>01</span><div><b>Bring an artifact</b>Paste or open JSON, or load an example</div></li>
         <li><span>02</span><div><b>Check its integrity</b>Inspect the verdict and its scope</div></li>
@@ -528,7 +581,7 @@ export function VerifyPage() {
               <p className="vfy-note">For standalone Origin Attestation signatures: compare the signer with a thumbprint you already trust. This field does not configure issuer trust for Action/Run evidence.</p>
             </div>
             <div className="vfy-actions">
-              <button className="btn btn--primary btn--sm" onClick={() => void runVerify()} disabled={busy || text.trim() === ''} aria-busy={busy}>Verify</button>
+              <button className="btn btn--primary btn--sm" onClick={() => void runVerify(text)} aria-disabled={text.trim() === '' || undefined} aria-busy={busy}>Verify</button>
               <button className="btn btn--ghost btn--sm" onClick={clearAll} disabled={busy || (text === '' && !report && !error)}>Clear</button>
               <button className="btn btn--ghost btn--sm" onClick={resetExample} disabled={busy || selectedExample == null}>Reset selected example</button>
               <label className="vfy-toggle">
@@ -537,7 +590,7 @@ export function VerifyPage() {
               </label>
             </div>
           </div>
-          <div className="vfy-result">
+          <div className="vfy-result" ref={resultRef} tabIndex={-1}>
             <span className="workspace-eyebrow">The verification record</span>
             {!report && !error ? (
               <>

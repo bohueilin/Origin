@@ -69,7 +69,8 @@ function Excerpt({ text, change }: { text: string; change: { number: number; bef
   )
 }
 
-export function TamperInspector() {
+// linked: a record arrived in the page's link, so this panel's numbers are labelled as an example.
+export function TamperInspector({ linked = false }: { linked?: boolean }) {
   const [check, setCheck] = useState<Check | null>(null)
   const [busy, setBusy] = useState(false)
   // One check at a time. `busy` disables the buttons once React has rendered it; the ref also
@@ -112,6 +113,7 @@ export function TamperInspector() {
     <section className="product-panel vfi" aria-labelledby="vfi-title">
       <div className="workspace-heading">
         <p className="workspace-eyebrow">One-click check · synthetic record</p>
+        {linked ? <p className="vfy-example-tag">Example, not the record in your link</p> : null}
         <h2 id="vfi-title">Try it on a record made in this tab</h2>
         <p className="section__lede">This signs a synthetic record in this tab, then re-checks it with the same verifier as the box below. Every value shown is computed when you click.</p>
       </div>

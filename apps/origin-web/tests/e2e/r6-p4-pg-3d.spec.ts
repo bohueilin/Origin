@@ -417,7 +417,11 @@ test('each starter robot shows its fleet swatch in front of the racks, the human
 })
 
 test('the view holds still: 60 s paused with no frame drawn, 60 s of playing and 60 s after it leave the floor slab where it was', async ({ page }) => {
-  test.setTimeout(300_000) // about 1,400 frames; 40-50 s here, slower on a small runner
+  // About 1,400 frames, each drawn by the browser's software WebGL (the page's own script is
+  // under 2% of the time). Alone 45-50 s on desktop; inside the full suite on a shared, busy
+  // machine it took up to 4.3 min and twice ran past a 300 s limit with no assertion failed.
+  // The limit only catches a hang (a stopped playback fails at the Replay click or the guard).
+  test.setTimeout(600_000)
   const canvas = await open3D(page)
   const size = (await canvas.boundingBox())!
   const mount = page.locator('.pg3d-canvas')

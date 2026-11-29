@@ -16,6 +16,8 @@ import type { GridPos } from '../warehouse'
 import type { RobotEmbodiment, PhysicalDomain } from '../environmentPlan'
 // One colour per fleet, shared with the editor and the 2D playback.
 import { FLEET_COLORS, FLEET_COLORS_HEX } from '../shared/fleetPalette'
+import { lastTick, robotCode, tickState, type DrawnAs } from '../proving-ground/tickState'
+import { TickReadout } from './TickReadout'
 import './floorPlayback.css'
 
 const TICK_SECONDS = 0.78
@@ -336,21 +338,27 @@ function obstacleProp(domain: PhysicalDomain): THREE.Group {
   return g
 }
 
-export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
+export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse', initialTick, onTick }: {
   siteMap: DescriptiveSiteMap; verdict?: string; embodiment?: RobotEmbodiment; domain?: PhysicalDomain
+  /** The tick to open on, carried from the other view; left out, tick 0. */
+  initialTick?: number
+  /** Told each tick the visitor moves the playback to, so the other view can open on it. */
+  onTick?: (tick: number) => void
 }) {
   const mountRef = useRef<HTMLDivElement | null>(null)
   const visible = usePlaybackVisibility(mountRef)
   const visibleRef = useRef(false)
   const wakeRef = useRef<() => void>(() => {})
   const replayRef = useRef<() => void>(() => {})
+  const stepRef = useRef<() => void>(() => {})
+  const settleRef = useRef<() => void>(() => {})
+  const resetViewRef = useRef<() => void>(() => {})
   // Opens paused on its first frame; motion starts only from the visitor's Play.
   const playingRef = useRef(false)
   const speedRef = useRef(1)
   const progFillRef = useRef<HTMLDivElement | null>(null)
   const progTxtRef = useRef<HTMLSpanElement | null>(null)
   const [playing, setPlaying] = useState(false)
-  const [complete, setComplete] = useState(false)
   const [speed, setSpeed] = useState(1)
   const webglOK = useMemo(() => {
     try {
@@ -360,7 +368,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
   }, [])
   const emb: RobotEmbodiment = embodiment ?? 'amr'
 
-  const { plan, robotFleet, fleetEmbs } = useMemo(() => {
+  const { plan, robotFleet, fleetEmbs, invented } = useMemo(() => {
     const fleets = siteFleets(siteMap)
     const fEmbs = fleets.map((f) => f.embodiment)
     let robots: GridPos[] = fleets.flatMap((f) => f.robots)
@@ -378,8 +386,29 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       blocked: siteMap.obstacles, unsafe: [...siteMap.hazards, ...siteMap.humanOnly],
       robots, items, drops, robotFleet: rFleet, itemFleet: iFleet, dropFleet: dFleet,
     })
-    return { plan: p as MultiAgentPlan, robotFleet: rFleet, fleetEmbs: fEmbs }
+    return { plan: p as MultiAgentPlan, robotFleet: rFleet, fleetEmbs: fEmbs, invented: fleets.every((f) => f.robots.length === 0) }
   }, [siteMap])
+  // Each robot's type as this view draws it: explicit per robot, else its fleet's, else the
+  // workflow's ('other' cycles types per robot for a visibly mixed fleet).
+  const botEmbs = useMemo(() => plan.robots.map((r) => {
+    const home = r.start ?? { x: 0, y: 0 }
+    return siteMap.robotTypes?.[`${home.x},${home.y}`] ?? fleetEmbs[robotFleet[r.index] ?? r.fleet ?? 0] ?? (emb === 'other' ? CYCLE[r.index % CYCLE.length] : emb)
+  }), [plan, siteMap, fleetEmbs, robotFleet, emb])
+
+  // The whole tick the last frame drew. The readout prints this tick, so it describes the picture.
+  const last = lastTick(plan)
+  const [tick, setTick] = useState(() => Math.min(initialTick ?? 0, last))
+  const tickRef = useRef(tick)
+  // Tell the page each tick this view comes to show, unless it is the tick the page already has
+  // (the one it opened this view on) or, with none carried, tick 0.
+  const known = useRef(initialTick)
+  useEffect(() => {
+    tickRef.current = tick
+    if (tick === (known.current ?? 0)) return
+    known.current = tick
+    onTick?.(tick)
+  }, [tick, onTick])
+  const [complete, setComplete] = useState(() => last > 0 && tick >= last)
 
   const [playbackScene, setPlaybackScene] = useState({ plan, emb, domain })
   if (playbackScene.plan !== plan || playbackScene.emb !== emb || playbackScene.domain !== domain) {
@@ -387,6 +416,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     setPlaybackScene({ plan, emb, domain })
     setPlaying(false)
     setComplete(false)
+    setTick(0)
   }
 
   useEffect(() => {
@@ -539,17 +569,27 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       }
     })
 
+    // The progress line's words for `done` deliveries. The denominator is the floor's items, the
+    // same count the page's floor total states; items no route reaches are named, never dropped.
+    const totalDeliv = delivered.length, totalItems = flatItems.length
+    const unreached = Math.max(0, totalItems - totalDeliv)
+    const noun = totalItems === 1 ? 'item' : 'items'
+    const progressWords = (done: number) => done < totalDeliv
+      ? `${done} of ${totalItems} ${noun} delivered`
+      : unreached === 0
+        ? `✓ all ${totalItems} ${noun} delivered`
+        : `${done} of ${totalItems} ${noun} delivered · ${unreached} not reached in this plan`
+    // The label is held at the size of its last wording and its widest count (floorPlayback.css).
+    const progBox = progTxtRef.current?.parentElement
+    if (progBox) { progBox.dataset.longest = progressWords(totalDeliv); progBox.dataset.also = `${totalDeliv} of ${totalItems} ${noun} delivered` }
+
     // robots — embodiment-aware
-    const botEmb: RobotEmbodiment[] = [], botFleet: number[] = []
+    const botEmb = botEmbs, botFleet: number[] = []
     let robotTop = 0, robotReach = 0.5
-    const bots: Built[] = plan.robots.map((r) => {
+    const bots: Built[] = plan.robots.map((r, i) => {
       const fi = robotFleet[r.index] ?? r.fleet ?? 0
-      // resolve each robot's type: explicit per-robot → its fleet's type → workflow
-      // ('other' cycles types per robot for a visibly mixed fleet).
-      const home = r.start ?? { x: 0, y: 0 }
-      const perRobot = siteMap.robotTypes?.[`${home.x},${home.y}`]
-      const useEmb = perRobot ?? fleetEmbs[fi] ?? (emb === 'other' ? CYCLE[r.index % CYCLE.length] : emb)
-      botEmb.push(useEmb); botFleet.push(fi)
+      const useEmb = botEmb[i]
+      botFleet.push(fi)
       const built = robotModel(useEmb, FLEET_COLORS_HEX[fi % FLEET_COLORS_HEX.length])
       const s = r.start ?? { x: 0, y: 0 }
       built.group.position.set(wx(s.x), built.fly, wz(s.y))
@@ -588,8 +628,12 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     // robot land on the canvas, as fractions, read from the camera that drew the frame, for
     // checks that read the picture: an AMR's deck (0.38 up), a humanoid's chest and a dog's back.
     // data-frames counts the frames this scene has drawn, so a check can tell a view that held
-    // still from one that was never redrawn.
-    let drawn = 0
+    // still from one that was never redrawn. data-tick, data-robot-cells, data-headings,
+    // data-carrying and data-items-on-floor are read back from the scene's own objects after
+    // each frame (where each robot's group stands and which way it is turned, whether its cargo
+    // and each floor item are shown), so a check can hold the tick readout to the picture and
+    // not to the plan a second time.
+    let drawn = 0, drawnTick = tickRef.current
     const FACE: Partial<Record<RobotEmbodiment, THREE.Vector3>> = {
       amr: new THREE.Vector3(0, 0.38, 0), humanoid: new THREE.Vector3(0, 1.03, 0.115), dog: new THREE.Vector3(0, 0.6, -0.06),
     }
@@ -611,18 +655,30 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       }).join(' ')
       data.amrDecks = faces('amr')
       data.robotFaces = faces()
+      const grid = (v: number) => String(+v.toFixed(3))
+      data.tick = String(drawnTick)
+      data.robotCells = bots.map((bot, i) => `${botFleet[i] + 1}:${grid(bot.group.position.x + W / 2 - 0.5)},${grid(bot.group.position.z + H / 2 - 0.5)}`).join(' ')
+      data.headings = bots.map((bot) => fx(bot.group.rotation.y)).join(' ')
+      data.carrying = bots.map((bot) => (bot.cargo.visible ? 1 : 0)).join('')
+      data.itemsOnFloor = String(itemBoxes.filter((b) => b.mesh.visible).length)
     }
     frameFloor()
 
     const ticks = Math.max(plan.ticks, 1)
     const clock = new THREE.Clock()
-    let tickF = 0, raf = 0, disposed = false, elapsed = 0
+    // Opens on the tick the readout holds: 0, or the tick carried from the 2D view.
+    let tickF = Math.min(tickRef.current, ticks - 1), raf = 0, disposed = false, elapsed = 0
     const headings = bots.map(() => 0)
+    // Set by a press of Step, Back to tick 0, Pause, Replay or Reset view: its one frame is
+    // drawn even with the canvas scrolled out of view, so the readout and the progress line
+    // under the buttons never fall behind them. Playing still holds while out of view.
+    let pressed = false
 
     const frame = () => {
       if (disposed) return
       raf = 0
-      if (!visibleRef.current) return
+      if (!visibleRef.current && !pressed) return
+      pressed = false
       const dt = playingRef.current ? Math.min(clock.getDelta(), 0.05) : 0
       elapsed += dt
       if (playingRef.current) tickF = Math.min(ticks - 1, tickF + (dt / TICK_SECONDS) * speedRef.current)
@@ -632,6 +688,8 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
         setComplete(true)
       }
       const dTick = Math.max(0, Math.min(Math.floor(tickF), ticks - 1))
+      drawnTick = dTick
+      if (dTick !== tickRef.current) { tickRef.current = dTick; setTick(dTick) }
       const frac = smoother(Math.max(0, Math.min(tickF - dTick, 1)))
       const time = elapsed
       const isPlaying = playingRef.current // freeze ALL motion (legs, wheels, rotors, hover) on pause
@@ -643,7 +701,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
         if (botEmb[i] === 'arm') {
           const s = r.start ?? { x: 0, y: 0 }
           b.group.position.set(wx(s.x), b.fly, wz(s.y))
-          if (isPlaying) b.group.rotation.y = Math.sin(time * 0.8) * 0.45 // sweep in place
+          b.group.rotation.y = isPlaying ? Math.sin(time * 0.8) * 0.45 : 0 // sweep in place; still at rest
           b.cargo.visible = r.carryingAt[Math.min(dTick, r.carryingAt.length - 1)] ?? false
           return
         }
@@ -661,6 +719,12 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
           while (diff > Math.PI) diff -= Math.PI * 2
           while (diff < -Math.PI) diff += Math.PI * 2
           headings[i] += diff * Math.min(1, dt * 10); b.group.rotation.y = headings[i]
+        } else if (!isPlaying) {
+          // At rest a robot faces along the last move it made, with no easing, so a Step turns
+          // it as well as moving it; before its first move it faces as on load (0).
+          let k = Math.min(dTick, tl.length - 1)
+          while (k > 0 && tl[k].x === tl[k - 1].x && tl[k].y === tl[k - 1].y) k -= 1
+          headings[i] = b.group.rotation.y = k > 0 ? Math.atan2(tl[k].x - tl[k - 1].x, tl[k].y - tl[k - 1].y) : 0
         }
         const carrying = r.carryingAt[Math.min(dTick, r.carryingAt.length - 1)] ?? false
         b.cargo.visible = carrying
@@ -672,9 +736,6 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       delivered.forEach((dv) => { dv.mesh.visible = dTick >= dv.tick })
 
       // progress: overall run fraction + "N of M delivered" so the eye can read completion
-      const totalDeliv = delivered.length
-      const totalItems = flatItems.length
-      const unreached = Math.max(0, totalItems - totalDeliv)
       let doneDeliv = 0
       for (const dv of delivered) if (dTick >= dv.tick) doneDeliv += 1
       const runPct = ticks > 1 ? Math.min(1, tickF / (ticks - 1)) : 1
@@ -682,16 +743,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
         progFillRef.current.style.transform = `scaleX(${runPct})`
         progFillRef.current.classList.toggle('done', totalDeliv > 0 && doneDeliv >= totalDeliv && unreached === 0)
       }
-      if (progTxtRef.current) {
-        // The denominator is the floor's items, the same count the page's floor
-        // total states; items no route reaches are named, never dropped.
-        const noun = totalItems === 1 ? 'item' : 'items'
-        progTxtRef.current.textContent = doneDeliv >= totalDeliv && unreached === 0
-          ? `✓ all ${totalItems} ${noun} delivered`
-          : doneDeliv >= totalDeliv
-            ? `${doneDeliv} of ${totalItems} ${noun} delivered · ${unreached} not reached in this plan`
-            : `${doneDeliv} of ${totalItems} ${noun} delivered`
-      }
+      if (progTxtRef.current) progTxtRef.current.textContent = progressWords(doneDeliv)
 
       controls.update(); renderer.render(scene, camera); drawn += 1; publish()
       if (playingRef.current && visibleRef.current) raf = requestAnimationFrame(frame)
@@ -699,10 +751,20 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     const wake = () => {
       // Discard time spent paused/hidden, so returning never jumps ahead.
       clock.getDelta()
-      if (!raf && visibleRef.current && !disposed) raf = requestAnimationFrame(frame)
+      if (!raf && (visibleRef.current || pressed) && !disposed) raf = requestAnimationFrame(frame)
     }
     wakeRef.current = wake
-    replayRef.current = () => { tickF = 0; elapsed = 0; headings.fill(0); wake() }
+    const press = () => { pressed = true; wake() }
+    // Back to the first tick, with every robot facing as it did on load. Each of these draws
+    // one frame through press(); nothing is drawn without a press.
+    replayRef.current = () => { tickF = 0; elapsed = 0; headings.fill(0); bots.forEach((b) => { b.group.rotation.y = 0 }); press() }
+    // One whole tick forward, robots on their cells.
+    stepRef.current = () => { tickF = Math.min(ticks - 1, Math.floor(tickF) + 1); if (ticks > 1 && tickF >= ticks - 1) setComplete(true); press() }
+    // A pause rests on the whole tick the readout shows: a robot caught between two cells goes
+    // back to the one it left, so the words and the picture agree while paused.
+    settleRef.current = () => { tickF = Math.floor(tickF); press() }
+    // The default framing again, after the visitor has turned the view.
+    resetViewRef.current = () => { userMoved = false; frameFloor(); press() }
     controls.addEventListener('change', wake)
     wake()
 
@@ -715,7 +777,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     const ro = new ResizeObserver(onResize); ro.observe(mount)
 
     return () => {
-      disposed = true; wakeRef.current = () => {}; replayRef.current = () => {}; controls.removeEventListener('change', wake); controls.removeEventListener('start', onStart); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose()
+      disposed = true; wakeRef.current = () => {}; replayRef.current = () => {}; stepRef.current = () => {}; settleRef.current = () => {}; resetViewRef.current = () => {}; controls.removeEventListener('change', wake); controls.removeEventListener('start', onStart); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose()
       scene.traverse((o) => {
         const m = o as THREE.Mesh
         if (m.geometry) m.geometry.dispose()
@@ -724,7 +786,7 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       })
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement)
     }
-  }, [siteMap, plan, robotFleet, fleetEmbs, emb, domain, webglOK])
+  }, [siteMap, plan, robotFleet, botEmbs, domain, webglOK])
 
   useEffect(() => {
     visibleRef.current = visible
@@ -737,9 +799,22 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
     playingRef.current = next
     setPlaying(next)
     if (complete) { setComplete(false); replayRef.current() }
+    else if (!next) settleRef.current()
     else wakeRef.current()
   }
+  const pause = () => { playingRef.current = false; setPlaying(false) }
+  const stepOnce = () => { if (tick < last) { pause(); stepRef.current() } }
+  const rewind = () => { if (tick > 0 || playing) { pause(); setComplete(false); replayRef.current() } }
   const bumpSpeed = () => { const v = speed >= 2 ? 1 : speed + 0.5; setSpeed(v); speedRef.current = v }
+
+  // The readout's rows. Two robots this view draws off the plan or the editor, said in a note
+  // under the rows: an arm stays bolted to its start cell, and on a floor with no robot placed
+  // the view draws one at the floor's start cell (the 2D view draws none). That one has no
+  // editor code, since the editor placed no robot and numbers robots from 1.
+  const codes = plan.robots.map((r, i) => (invented ? '' : robotCode(siteMap, r.start, botEmbs[i])))
+  const drawnAs = plan.robots.map((r, i): DrawnAs | undefined => botEmbs[i] === 'arm'
+    ? { cell: r.start, note: 'fixed arm, drawn at its start cell' }
+    : invented ? { note: 'no robot placed: 3D draws one at the start cell and plans one item for it' } : undefined)
 
   if (!webglOK) return <div className="pg3d-fallback">This browser can’t open a 3D (WebGL) view — use the 2D toggle.</div>
 
@@ -748,13 +823,18 @@ export function ProvingGround3D({ siteMap, embodiment, domain = 'warehouse' }: {
       <div className="pg3d-canvas" ref={mountRef} />
       {/* Transport sits directly above the progress bar; Play is the clear primary. */}
       <div className="pg3d-controls">
-        <button className="pg3d-btn primary" onClick={togglePlay}>{complete ? 'Replay' : playing ? 'Pause' : 'Play'}</button>
-        <button className="pg3d-btn" onClick={bumpSpeed} aria-label="Change playback speed">{speed}× speed</button>
+        {/* data-longest holds a button at its widest label; aria-disabled keeps focus on a button with nothing to do. */}
+        <button className="pg3d-btn primary" data-longest="Replay" onClick={togglePlay}>{complete ? 'Replay' : playing ? 'Pause' : 'Play'}</button>
+        <button className="pg3d-btn" aria-disabled={tick >= last || undefined} onClick={stepOnce}>Step</button>
+        <button className="pg3d-btn" aria-disabled={(tick === 0 && !playing) || undefined} onClick={rewind}>Back to tick 0</button>
+        <button className="pg3d-btn" data-longest="1.5× speed" onClick={bumpSpeed} aria-label="Change playback speed">{`${speed}× speed`}</button>
+        <button className="pg3d-btn" onClick={() => resetViewRef.current()}>Reset view</button>
       </div>
       <div className="pg3d-progress">
         <div className="pg3d-prog-track"><div className="pg3d-prog-fill" ref={progFillRef} /></div>
-        <span className="pg3d-prog-txt" ref={progTxtRef}>starting…</span>
+        <span className="pg3d-prog-txt"><span ref={progTxtRef}>starting…</span></span>
       </div>
+      <TickReadout state={tickState(plan, tick, codes, drawnAs)} live={!playing} />
       <div className="pg3d-legend">
         {fleetEmbs.map((_, fi) => (
           <span key={fi}><i style={{ background: FLEET_COLORS[fi % FLEET_COLORS.length] }} /> Fleet {fi + 1}</span>

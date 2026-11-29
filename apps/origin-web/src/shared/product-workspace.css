@@ -44,7 +44,8 @@
 .workspace-scope dt { color: var(--steel); font-size: 11px; letter-spacing: .04em; margin-bottom: 6px; }
 .workspace-scope dd { color: var(--ink); font-size: var(--fs-14); font-weight: 600; margin: 0; line-height: 1.45; }
 .product-workspace :is(.rc-hint, .vfy-note, .sec-note, .pg-note) { max-inline-size: 75ch; font-size: 14px; line-height: 1.65; color: var(--ink-soft); }
-.product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+/* Eyebrows on /reference-check and /proving-ground: at the 12 px floor for text a visitor reads. */
+.product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .product-workspace :is(.rc-field input, .rc-toggle--select select, .field input, .field textarea) {
   min-width: 0; max-width: 100%; width: 100%; border: 1px solid #bfc9b7; border-radius: 10px; background: var(--paper-2); color: var(--ink); padding: 12px 14px; font-size: 14px;
 }
@@ -328,7 +329,15 @@ body.product-route--proving-ground { overflow-x: clip; }
 .pg-wrap.product-workspace .grid-scale-label { font-size: 13px; line-height: 1.5; color: var(--ink-soft); white-space: nowrap; }
 
 /* "You are here": what the focused or hovered cell holds, and what a tap would do. */
-.pg-wrap.product-workspace .grid-readout { margin: 12px 0 0; min-height: 4.8em; max-width: 70ch; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.pg-wrap.product-workspace .grid-readout { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 0 0; min-height: 4.8em; max-width: 70ch; font-size: 15px; line-height: 1.6; color: var(--ink); }
+/* The readout is as tall as its tallest sentence, never shorter than three lines: the sentence
+   shown shares one grid cell with every sentence the floor can give with the tool in hand, each
+   unseen. An unseen one is an empty element whose words CSS draws from data-size with empty
+   alternative text (as /foundry's .fdy-reserve__ghost does), so it is layout and never text in
+   the page. On a phone the sentences run from two lines to six, more in a wide fallback font. */
+.pg-wrap.product-workspace .grid-readout > * { grid-area: 1 / 1; }
+.pg-wrap.product-workspace .grid-readout-size { visibility: hidden; user-select: none; }
+.pg-wrap.product-workspace .grid-readout-size::before { content: attr(data-size); content: attr(data-size) / ""; }
 
 /* Plan and boundary notes grow with their text; nothing truncates by default. */
 .pg-wrap.product-workspace .note-field { display: block; width: 100%; resize: none; overflow-y: auto; max-height: 22em; font-size: 16px; line-height: 1.6; }
@@ -585,7 +594,9 @@ body.product-route--proving-ground { overflow-x: clip; }
    reduced-motion rule above. Every control is at least 44 x 44 px at every width, and all
    text is 12 px or larger. */
 .product-workspace :is(.vfi-step, .vfi-record > summary, .rcm-req) { min-width: 44px; min-height: 44px; box-sizing: border-box; cursor: pointer; transition: none !important; }
-.product-workspace :is(.vfi .workspace-eyebrow, .rcm .rc-step) { font-size: var(--fs-12); }
+.product-workspace .vfi .workspace-eyebrow { font-size: var(--fs-12); }
+/* /reference-check: no word under 12 px (M3). The shared 11 px rules stay for /verify and /security. */
+.product-workspace.rc-grid :is(.workspace-eyebrow, .workspace-scope dt, .rc-table th) { font-size: var(--fs-12); }
 
 .product-workspace .vfi-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .product-workspace .vfi-step { padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--paper-2); color: var(--ink); font: inherit; font-size: var(--fs-14); font-weight: 600; line-height: 1.35; text-align: left; }

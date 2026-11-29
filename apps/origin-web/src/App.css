@@ -6707,12 +6707,17 @@ select.field-input {
 /* Transport row — sits below the canvas, directly above the progress bar. Play is the
    clear primary; no non-interactive badges (those moved out / were removed). */
 .pg3d-controls { display: flex; align-items: center; gap: 9px; padding: 10px 14px 0; background: #fff; }
-.pg3d-btn { font: 600 13.5px/1 inherit; color: #272d26; background: #fff; border: 1px solid #c9d2c2; border-radius: 9px; padding: 9px 16px; cursor: pointer; transition: border-color .12s, background .12s, transform .08s, box-shadow .12s; }
-.pg3d-btn:hover:not(.primary) { background: #edf1e7; border-color: #2b523b; }
-.pg3d-btn:active { transform: translateY(1px); }
+.pg3d-btn { font: 600 13.5px/1 inherit; color: #272d26; background: #fff; border: 1px solid #c9d2c2; border-radius: 9px; padding: 9px 16px; cursor: pointer; transition: border-color .12s, background .12s, box-shadow .12s; }
+/* The hover look is for a pointer that can hover, over a button that can act. A touch screen
+   keeps :hover on the last button tapped, where the look would read as a selected state. */
+@media (hover: hover) {
+  .pg3d-btn:hover:not(.primary, [aria-disabled="true"]) { background: #edf1e7; border-color: #2b523b; }
+}
 .pg3d-btn:focus-visible { outline: 2px solid #244630; outline-offset: 2px; }
 .pg3d-btn.primary { color: #fff; background: #2b523b; border-color: #2b523b; box-shadow: none; }
-.pg3d-btn.primary:hover { background: #203f2d; border-color: #203f2d; }
+@media (hover: hover) {
+  .pg3d-btn.primary:hover { background: #203f2d; border-color: #203f2d; }
+}
 .pg3d-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 14px; font: 500 12.5px/1.4 inherit; color: #59664f; background: #fff; border-top: 1px solid #e7e2d6; }
 .pg3d-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .pg3d-legend .lg-box { background: #c79a5b; } .pg3d-legend .lg-rack { background: #e3741f; }
@@ -7134,7 +7139,7 @@ select.field-input {
 
 @media (prefers-reduced-motion: reduce) {
   .btn:active, .rl-step:hover, .si-legend div:hover, .floorlib-card:hover,
-  .floorlib-hero:hover .floorlib-hero-q, .pg3d-btn:active { transform: none !important; }
+  .floorlib-hero:hover .floorlib-hero-q { transform: none !important; }
 }
 
 /* Explanations and scope stay readable at every viewport. */

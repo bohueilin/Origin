@@ -64,7 +64,8 @@ for (const [route, shot] of RECORDINGS) {
         el.preload = 'auto'
         el.load()
       }))
-      await expect.poll(() => tray.locator('span').count(), where).toBeGreaterThan(1)
+      // The tray's spans are in the page from the start (r8 test below), so wait on the cues.
+      await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length ?? 0), where).toBeGreaterThan(1)
       expect(await tray.evaluate((el) => getComputedStyle(el).backgroundColor), where).toBe('rgb(237, 241, 231)')
       expect(await tray.evaluate((el) => getComputedStyle(el).color), where).toBe('rgb(39, 45, 38)')
 
@@ -112,4 +113,39 @@ test('r7: turning the player captions on leaves the native overlay off (no doubl
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].mode)).toBe('hidden')
   // The track element stays for assistive technology.
   await expect(video.locator('track[kind="captions"]')).toHaveCount(1)
+})
+
+// Release 8, M3 repair: the tray has its height before its track arrives. The page carries each
+// cue's words in the tray, so the track loading late (a slow network, a busy machine) never
+// moves the page below the player: at 375 px the home page's walkthrough moved 37 px down when
+// the track came in after the first layout.
+test('r8: the tray holds its height and the page below it holds still while the caption track loads', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
+  for (const [route, shot] of RECORDINGS) {
+    for (const [width, height] of VIEWPORTS) {
+      const where = `${route} at ${width}x${height}`
+      let release = () => {}
+      const held = new Promise<void>((resolve) => { release = resolve })
+      await page.route('**/*.vtt', async (r) => { await held; await r.continue() })
+      await page.setViewportSize({ width, height })
+      await page.goto(route, { waitUntil: 'load' })
+      const video = page.locator(`video[poster*="${shot}-"]`)
+      const tray = video.locator('xpath=ancestor::figure').locator('[data-caption-tray]')
+      const cueCount = () => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length ?? 0)
+      const place = () => tray.evaluate((el) => {
+        const below = el.nextElementSibling!.getBoundingClientRect()
+        return { tray: el.getBoundingClientRect().height, below: below.top + window.scrollY, page: document.documentElement.scrollHeight }
+      })
+      expect(await cueCount(), `${where}: the track is still held`).toBe(0)
+      const before = await place()
+      release()
+      await expect.poll(cueCount, where).toBeGreaterThan(0)
+      const cues = await video.evaluate((el: HTMLVideoElement) => [...el.textTracks[0].cues!].map((c) => (c as VTTCue).text))
+      // The words the page carries are the track's, one line per cue.
+      expect(await tray.locator('span').allTextContents(), where).toEqual(cues)
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      expect(await place(), `${where}: before and after the track loads`).toEqual(before)
+      await page.unroute('**/*.vtt')
+    }
+  }
 })

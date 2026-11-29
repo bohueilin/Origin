@@ -271,3 +271,189 @@ for (const [label, json, heading] of [['accepted', { ok: true, stored: true }, '
     if (label === 'not confirmed') expect((await lineBreaks(page, '#lead-unsent-addr')).filter((i) => i !== 'bohueilin@'.length)).toEqual([])
   })
 }
+
+// Release 8, M7 follow-up (W14): the not-sent panel comes first and keeps the draft, and
+// "Try again" sends the same request once more. A not-sent answer never clears the form.
+// (Whether a received answer should clear it waits on the owner: M7 question 3.)
+test('M7.1 follow-up: after a 500 the panel is in view, the draft is kept, and Try again sends it once', async ({ page }, info) => {
+  await page.setViewportSize(sizeFor(info.project.name))
+  const bodies: string[] = []
+  await page.route('**/api/lead', (route) => {
+    bodies.push(route.request().postData() ?? '')
+    return bodies.length === 1 ? route.fulfill({ status: 500, body: 'error' }) : route.fulfill({ json: { ok: true, stored: true, delivered: false } })
+  })
+  await page.goto('/')
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+  await page.locator('[data-open-lead]').first().click()
+  const typed = { '#lead-name': 'Test Visitor', '#lead-email': 'visitor@example.test', '#lead-company': 'Example Co', '#lead-blocker': 'Review keeps stalling.' }
+  for (const [sel, value] of Object.entries(typed)) await page.locator(sel).fill(value)
+  await settled(page)
+  // Press from the bottom of the form, as a visitor on a short screen does.
+  await page.locator('#lead-modal').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await page.locator('#lead-submit').click()
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
+  expect(await page.locator('#lead-modal').evaluate((el) => el.scrollTop)).toBe(0)
+  for (const sel of ['#lead-unsent h3', '#lead-unsent-addr', '#lead-retry']) expect(await inDialogView(page, sel), sel).toBe(true)
+  // The panel is the first thing drawn after the close button: nothing visible sits above its heading.
+  const above = await page.evaluate(() => {
+    const top = document.querySelector('#lead-unsent h3')!.getBoundingClientRect().top
+    return [...document.querySelectorAll('#lead-form > *')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.matches('.modal__close, #lead-unsent') && el.getBoundingClientRect().bottom <= top).length
+  })
+  expect(above).toBe(0)
+  const retry = page.locator('#lead-retry')
+  await expect(retry).toHaveAccessibleName('Try again')
+  if (info.project.name.startsWith('mobile')) {
+    const box = (await retry.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  // The four values are kept, behind the panel.
+  for (const [sel, value] of Object.entries(typed)) await expect(page.locator(sel)).toHaveValue(value)
+  await retry.click()
+  await expect(page.locator('#lead-success h3')).toBeVisible()
+  expect(bodies).toHaveLength(2)
+  expect(bodies[1]).toBe(bodies[0])
+  await expect(page.locator('#lead-success h3')).toContainText('received')
+  await expect(page.locator('#lead-unsent')).toBeHidden()
+  await page.waitForTimeout(300)
+  expect(bodies).toHaveLength(2)
+  // Close and reopen after a received answer shows the four fields again.
+  await page.locator('#lead-success [data-close-lead]').click()
+  await page.locator('[data-open-lead]').first().click()
+  expect(await visibleFields(page)).toBe(4)
+})
+
+test('M7.1 follow-up: Close and reopen after a not-sent answer shows the four fields with their values', async ({ page }, info) => {
+  await page.setViewportSize(sizeFor(info.project.name))
+  await page.route('**/api/lead', (route) => route.fulfill({ status: 500, body: 'error' }))
+  await page.goto('/')
+  await page.locator('[data-open-lead]').first().click()
+  const typed = { '#lead-name': 'Test Visitor', '#lead-email': 'visitor@example.test', '#lead-company': 'Example Co', '#lead-blocker': 'Review keeps stalling.' }
+  for (const [sel, value] of Object.entries(typed)) await page.locator(sel).fill(value)
+  await page.locator('#lead-submit').click()
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
+  await page.locator('#lead-unsent [data-close-lead]').click()
+  await page.locator('[data-open-lead]').first().click()
+  expect(await visibleFields(page)).toBe(4)
+  for (const [sel, value] of Object.entries(typed)) {
+    await expect(page.locator(sel)).toBeVisible()
+    await expect(page.locator(sel)).toHaveValue(value)
+  }
+})
+
+test('M7.1 follow-up: Try again stays focused and in place while it sends, and a second failure keeps the panel', async ({ page }, info) => {
+  await page.setViewportSize(sizeFor(info.project.name))
+  let posts = 0
+  let release: (() => void) | undefined
+  await page.route('**/api/lead', (route) => {
+    posts++
+    if (posts === 1) return route.fulfill({ status: 500, body: 'error' })
+    release = () => void route.fulfill({ status: 503, json: { ok: false, error: 'admission_unavailable' } })
+  })
+  await openAndFill(page)
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+  await page.locator('#lead-submit').click()
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
+  const retry = page.locator('#lead-retry')
+  const positions = () => page.evaluate(() => ['#lead-unsent h3', '#lead-unsent-mail', '#lead-retry', '#lead-unsent [data-close-lead]']
+    .map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)] }))
+  const before = await positions()
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  // The drawn label is "Sending…", and the name follows it, marked busy.
+  await expect(retry.getByText('Sending…')).toBeVisible()
+  await expect(retry).toHaveAccessibleName('Sending…')
+  await expect(retry.getByText('Try again')).toBeHidden()
+  await expect(retry).toHaveAttribute('aria-busy', 'true')
+  await expect(retry).toHaveAttribute('aria-disabled', 'true')
+  await expect(retry).toBeFocused()
+  expect(await positions()).toEqual(before)
+  // A press while busy sends nothing more.
+  await page.keyboard.press('Enter')
+  await expect.poll(() => release !== undefined).toBe(true)
+  expect(posts).toBe(2)
+  release!()
+  await expect(retry.getByText('Try again')).toBeVisible()
+  await expect(retry.getByText('Sending…')).toBeHidden()
+  await expect(retry).toHaveAccessibleName('Try again')
+  await expect(retry).not.toHaveAttribute('aria-disabled', /.*/)
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
+  expect(await page.locator('#lead-modal').innerText()).not.toMatch(/received/i)
+  expect(await positions()).toEqual(before)
+  expect(posts).toBe(2)
+})
+
+test('M7.1 follow-up: closing and reopening while Try again sends shows the panel still sending', async ({ page }, info) => {
+  await page.setViewportSize(sizeFor(info.project.name))
+  let posts = 0
+  let release: (() => void) | undefined
+  await page.route('**/api/lead', (route) => {
+    posts++
+    if (posts === 1) return route.fulfill({ status: 500, body: 'error' })
+    release = () => void route.fulfill({ json: { ok: true, stored: true, delivered: false } })
+  })
+  await openAndFill(page)
+  await page.locator('#lead-submit').click()
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
+  await page.locator('#lead-retry').click()
+  await expect.poll(() => release !== undefined).toBe(true)
+  await page.locator('#lead-unsent [data-close-lead]').click()
+  await page.locator('[data-open-lead]').first().click()
+  // The view waiting for the answer is the one shown, not an idle form.
+  await expect(page.locator('#lead-unsent')).toBeVisible()
+  await expect(page.locator('#lead-retry')).toHaveAttribute('aria-busy', 'true')
+  expect(await visibleFields(page)).toBe(0)
+  release!()
+  await expect(page.locator('#lead-success h3')).toContainText('received')
+  await expect(page.locator('#lead-unsent')).toBeHidden()
+  expect(posts).toBe(2)
+})
+
+// A busy button must not drop out from under a resting mouse (its hover lift ending), and a
+// second mouse press on it must land on it: focus stays and nothing more is sent.
+for (const id of ['lead-submit', 'lead-retry']) {
+  test(`M7.1 follow-up: a mouse resting on busy #${id} sees no move, and a second press keeps focus`, async ({ page, browserName }, info) => {
+    await page.setViewportSize(sizeFor(info.project.name))
+    let posts = 0
+    let release: (() => void) | undefined
+    await page.route('**/api/lead', (route) => {
+      posts++
+      if (id === 'lead-retry' && posts === 1) return route.fulfill({ status: 500, body: 'error' })
+      release = () => void route.fulfill({ status: 500, body: 'error' })
+    })
+    await openAndFill(page)
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+    if (id === 'lead-retry') {
+      await page.locator('#lead-submit').click()
+      await expect(page.locator('#lead-unsent h3')).toBeVisible()
+    }
+    const button = page.locator(`#${id}`)
+    await button.scrollIntoViewIfNeeded()
+    const box = (await button.boundingBox())!
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    // Read after two frames and once the button's transitions end, so a hover that ended has
+    // been restyled and the press has settled.
+    const top = () => button.evaluate(async (el) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      await Promise.all(el.getAnimations().map((a) => a.finished))
+      return el.getBoundingClientRect().top
+    })
+    await page.mouse.move(x, y)
+    const resting = await top()
+    const focused = () => page.evaluate(() => document.activeElement?.id)
+    await page.mouse.click(x, y)
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect.poll(() => release !== undefined).toBe(true)
+    expect(await top()).toBe(resting)
+    // Chromium and Firefox focus a clicked button; WebKit never does (focus goes to the dialog).
+    const afterFirst = await focused()
+    if (browserName !== 'webkit') expect(afterFirst).toBe(id)
+    await page.mouse.click(x, y)
+    expect(await focused()).toBe(afterFirst)
+    expect(await top()).toBe(resting)
+    const sent = posts
+    release!()
+    await expect(button).not.toHaveAttribute('aria-busy', /.*/)
+    expect(sent).toBe(id === 'lead-retry' ? 2 : 1)
+  })
+}

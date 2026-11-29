@@ -243,21 +243,21 @@ function openLead(trigger: HTMLElement): void {
   lastFocused = trigger
   const intent = trigger.getAttribute('data-intent') || 'demo'
   const copy = INTENT_COPY[intent] || INTENT_COPY.demo
-  // While a request is in flight the dialog reopens as it stands, still "Sending…", so the
-  // outcome that follows belongs to the request shown.
+  // While a request is in flight the dialog reopens as it stands, still "Sending…" (on the
+  // form or on the not-sent panel), so the outcome that follows belongs to the request shown.
   if (!sending) {
     if (titleEl) titleEl.textContent = copy.title
     if (subEl) subEl.textContent = copy.sub
     if (intentEl) intentEl.value = intent
     if (submitEl) submitEl.textContent = copy.cta
+    // reset to form view
+    if (successEl) successEl.hidden = true
+    if (unsentEl) unsentEl.hidden = true
+    accepted = false
+    if (form) { form.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = false)) }
+    if (errorEl) errorEl.hidden = true
+    form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach(clearFieldError)
   }
-  // reset to form view
-  if (successEl) successEl.hidden = true
-  if (unsentEl) unsentEl.hidden = true
-  accepted = false
-  if (form) { form.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = false)) }
-  if (errorEl) errorEl.hidden = true
-  form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach(clearFieldError)
   // capture which CTA opened the form (hero, demo, evidence, offer, footer, etc.)
   const source = trigger.getAttribute('data-source') || trigger.getAttribute('data-analytics') || 'unknown'
   const srcEl = document.getElementById('lead-source') as HTMLInputElement | null
@@ -338,6 +338,9 @@ form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach((inp
 function showOutcome(received: boolean): void {
   form?.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = true))
   const shown = received ? successEl : unsentEl
+  // After Try again, the not-sent panel gives way to the answer that followed it.
+  const other = received ? unsentEl : successEl
+  if (other) other.hidden = true
   if (!shown) return
   shown.hidden = false
   // Start the short outcome view at its top: focus alone kept the form's scroll position in
@@ -380,13 +383,17 @@ form?.addEventListener('submit', async (e) => {
   // a visitor into their mail client even when the request was already queued.
   let received = false
   let rateLimited = false
-  const submitLabel = submitEl?.textContent ?? 'Request review'
+  // The pressed button shows the wait: Request review, or Try again on the not-sent panel.
+  const busyEl = ((e as SubmitEvent).submitter as HTMLButtonElement | null) ?? submitEl
+  const retrying = busyEl?.id === 'lead-retry'
+  const busyLabel = busyEl?.textContent ?? 'Request review'
   // aria-disabled, not disabled, so keyboard focus stays on the button; `sending` refuses
-  // a second submit. The held width keeps the shorter "Sending…" from moving Cancel.
+  // a second submit. Request review holds its width so the shorter "Sending…" moves nothing;
+  // Try again holds both labels in one cell (cinematic.css) and only takes aria-busy.
   sending = true
-  if (submitEl) {
-    submitEl.style.minWidth = `${submitEl.getBoundingClientRect().width}px`
-    submitEl.setAttribute('aria-disabled', 'true'); submitEl.setAttribute('aria-busy', 'true'); submitEl.textContent = 'Sending…'
+  if (busyEl) {
+    busyEl.setAttribute('aria-disabled', 'true'); busyEl.setAttribute('aria-busy', 'true')
+    if (!retrying) { busyEl.style.minWidth = `${busyEl.getBoundingClientRect().width}px`; busyEl.textContent = 'Sending…' }
   }
   // No answer in 10 s counts as not sent.
   const timeout = new AbortController()
@@ -411,11 +418,12 @@ form?.addEventListener('submit', async (e) => {
   } catch { received = false }
   window.clearTimeout(timer)
   sending = false
-  if (submitEl) {
-    submitEl.removeAttribute('aria-disabled'); submitEl.removeAttribute('aria-busy'); submitEl.textContent = submitLabel
-    submitEl.style.minWidth = ''
+  if (busyEl) {
+    busyEl.removeAttribute('aria-disabled'); busyEl.removeAttribute('aria-busy')
+    if (!retrying) { busyEl.textContent = busyLabel; busyEl.style.minWidth = '' }
   }
-  if (rateLimited) {
+  // On the not-sent panel a 429 is one more not-sent answer: the form's message line is hidden there.
+  if (rateLimited && !retrying) {
     if (errorEl) { errorEl.textContent = 'Too many requests from this connection. Please wait up to 10 minutes and try again.'; errorEl.hidden = false }
     return
   }

@@ -51,7 +51,7 @@
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
     <link rel="stylesheet" href="/home.css?v=795c3699" />
-    <link rel="stylesheet" href="/cinematic.css?v=9bf6ce7a" />
+    <link rel="stylesheet" href="/cinematic.css?v=5ed5ed2b" />
     <style>
       /* #demo, section 01: one component. The tab rail is the stage strip: each tab names its
          stage, says what it does in one line and shows the record field it touches. Each panel
@@ -585,7 +585,7 @@
           <button type="submit" class="btn btn--primary" id="lead-submit">Request review</button>
           <button type="button" class="btn btn--ghost" data-close-lead>Cancel</button>
         </div>
-        <!-- After the buttons, on held lines (cinematic.css?v=9bf6ce7a), so a 429 message moves nothing. -->
+        <!-- After the buttons, on held lines (cinematic.css?v=5ed5ed2b), so a 429 message moves nothing. -->
         <p class="field__error" id="lead-error" role="alert" aria-live="assertive" hidden></p>
         <p class="modal__note">Sent over TLS to Origin; see the <a href="/legal/privacy-policy.html" target="_blank" rel="noopener noreferrer">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>. No spam.</p>
 
@@ -595,11 +595,12 @@
           <p>We’ve received your request and will be in touch at the email you provided.</p>
           <button type="button" class="btn btn--ghost" data-close-lead>Close</button>
         </div>
-        <!-- Shown when /api/lead did not confirm the request (any error, no flag, or no answer in 10 s). -->
+        <!-- Shown when /api/lead did not confirm the request (any error, no flag, or no answer in 10 s).
+             The typed values stay in the hidden fields; Try again submits them once more. -->
         <div class="modal__unsent" id="lead-unsent" hidden>
           <h3 tabindex="-1">Request not confirmed</h3>
           <p>We could not confirm that your request reached Origin. Please email it instead:<br><a id="lead-unsent-addr" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">bohueilin@<wbr>originphysicalai.com</a><span data-copy-wrap hidden> <button type="button" class="linklike cin-text-link" data-copy="bohueilin@originphysicalai.com" aria-label="Copy address">Copy address</button></span><span class="sr-only" role="status" aria-live="polite" data-copy-status></span></p>
-          <div class="modal__actions"><a class="btn btn--primary" id="lead-unsent-mail" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">Open email</a><button type="button" class="btn btn--ghost" data-close-lead>Close</button></div>
+          <div class="modal__actions"><a class="btn btn--primary" id="lead-unsent-mail" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">Open email</a><button type="submit" class="btn btn--ghost" id="lead-retry"><span>Try again</span><span>Sending…</span></button><button type="button" class="btn btn--ghost" data-close-lead>Close</button></div>
         </div>
       </form>
     </dialog>

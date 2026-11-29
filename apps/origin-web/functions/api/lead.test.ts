@@ -264,3 +264,76 @@ describe('POST /api/lead — cross-site and mention hardening', () => {
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
 })
+
+// Release 8, M7 follow-up (W16): one 8 s deadline from handler entry, so the handler answers
+// before the dialog's 10 s limit. A hung upstream call counts as not stored or not delivered.
+// The mocks behave as fetch does: they reject at once on a signal that has already aborted, and
+// reject when it aborts later; a hung call never answers, any other answers at once.
+describe('POST /api/lead — one server-side deadline', () => {
+  const like = (init: RequestInit | undefined, answer?: () => Response) => new Promise<Response>((resolve, reject) => {
+    const signal = init?.signal
+    if (signal?.aborted) return reject(signal.reason)
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+    if (answer) resolve(answer())
+  })
+  const hang = (init?: RequestInit) => like(init)
+  afterEach(() => { vi.useRealTimers() })
+
+  // The store and the notification run side by side, so a hung store cannot use up the
+  // notification's time: the request still reaches a person.
+  test('a store call that never answers: stored false, delivered true, answered within 8.5 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) =>
+      String(url).includes('/api/database/records/') ? hang(init) : like(init, () => new Response('ok', { status: 200 }))))
+    const { body, elapsed } = await answered(post(VALID, { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' }))
+    expect(body).toEqual({ ok: true, stored: false, delivered: true })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+  })
+
+  test('a webhook call that never answers: delivered false, answered within 8.5 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) =>
+      String(url) === 'https://hooks.example/live' ? hang(init) : like(init, () => new Response(JSON.stringify([{ id: 'row-5' }]), { status: 201 }))))
+    const { body, elapsed } = await answered(post(VALID, { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' }))
+    expect(body).toEqual({ ok: true, stored: true, delivered: false })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+  })
+})
+
+describe('POST /api/lead — the Origin header', () => {
+  const send = (headers: Record<string, string>) => onRequestPost({
+    request: new Request('https://origin-physical-ai.pages.dev/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(VALID) }),
+    env: DB_ENV,
+  })
+
+  test('no Origin header goes on to the other checks and is stored', async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify([{ id: 'row-6' }]), { status: 201 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await send({})
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, stored: true, delivered: false })
+    expect(dbCalls(fetchSpy)).toHaveLength(1)
+  })
+
+  test('Origin: null is refused with 403 and makes no upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await send({ origin: 'null' })
+    expect(res.status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+/** Advance the fake clock in 100 ms steps, yielding to real work between steps, until the
+ *  handler answers; returns its body and the fake time it took. Gives up after 10 s. */
+async function answered(pending: Promise<Response>): Promise<{ body: unknown; elapsed: number }> {
+  const start = Date.now()
+  let res: Response | undefined
+  void pending.then((r) => { res = r })
+  for (let i = 0; i < 100 && !res; i++) {
+    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  if (!res) throw new Error('no answer within 10 s')
+  return { body: await res.json(), elapsed: Date.now() - start }
+}

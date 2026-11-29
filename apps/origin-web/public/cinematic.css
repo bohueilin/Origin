@@ -186,3 +186,13 @@
 .modal__unsent { padding: 8px 0 0; }
 .modal__unsent h3 { font-size: var(--fs-19); margin-bottom: 8px; padding-right: 30px; }
 .modal__unsent p { color: var(--ink-soft); }
+/* Three buttons on a phone: they wrap to a second row rather than squeeze their labels. */
+#lead-unsent .modal__actions { flex-wrap: wrap; }
+/* Try again holds both its labels in one cell, so "Sending…" moves nothing beside it. */
+#lead-retry { display: inline-grid; place-items: center; }
+#lead-retry > span { grid-area: 1 / 1; }
+#lead-retry:not([aria-busy="true"]) > span + span, #lead-retry[aria-busy="true"] > span:first-child { visibility: hidden; }
+/* home.css gives a busy .btn pointer-events: none; that ends the hover lift under a resting mouse
+   (a 1 px drop) and sends a second press to the row behind, taking focus off the button. The
+   submit handler already ignores a press while sending. (home.css is not edited: the legal pages load it.) */
+#lead-modal .btn[aria-busy="true"] { pointer-events: auto; }

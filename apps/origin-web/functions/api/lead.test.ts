@@ -169,9 +169,9 @@ describe('POST /api/lead — validation still holds', () => {
   test('rejects declared and streamed oversized bodies before outbound work', async () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
-    const declared = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-length': String(MAX_LEAD_BODY_BYTES + 1) }, body: '{}' })
+    const declared = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(MAX_LEAD_BODY_BYTES + 1) }, body: '{}' })
     expect((await onRequestPost({ request: declared, env: DB_ENV })).status).toBe(413)
-    const streamed = new Request('https://origin.test/api/lead', { method: 'POST', body: JSON.stringify({ ...VALID, blocker: 'x'.repeat(MAX_LEAD_BODY_BYTES) }) })
+    const streamed = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...VALID, blocker: 'x'.repeat(MAX_LEAD_BODY_BYTES) }) })
     expect((await onRequestPost({ request: streamed, env: DB_ENV })).status).toBe(413)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -213,5 +213,54 @@ describe('POST /api/lead — validation still holds', () => {
     // row, which is exactly the silent loss these tests exist to prevent.
     expect(rows[0].company.length).toBe(200)
     expect(rows[0].blocker.length).toBe(8000)
+  })
+})
+
+// Release 8, M7 (SS-08): a third-party page could post a text/plain form with no preflight,
+// and the visitor's words reached the owner's channel unescaped.
+describe('POST /api/lead — cross-site and mention hardening', () => {
+  const SITE = 'https://origin-physical-ai.pages.dev/api/lead'
+  const raw = (headers: Record<string, string>, body: unknown = VALID) =>
+    onRequestPost({ request: new Request(SITE, { method: 'POST', headers, body: JSON.stringify(body) }), env: { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' } })
+
+  test('a text/plain POST is refused with 415 before any upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'text/plain;charset=UTF-8' })
+    expect(res.status).toBe(415)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('a POST from another origin is refused with 403 before any upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'application/json', origin: 'https://evil.example' })
+    expect(res.status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('mentions cannot ping: allowed_mentions parses nothing and <, > and & are escaped', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'application/json', origin: 'https://origin-physical-ai.pages.dev' },
+      { ...VALID, name: '@everyone <!channel>', blocker: 'Tom & Jerry <b>' })
+    expect((await res.json() as { ok: boolean }).ok).toBe(true)
+    const hook = fetchSpy.mock.calls.map(([url, init]) => ({ url: String(url), init: init as RequestInit })).find((c) => c.url === 'https://hooks.example/live')
+    const sent = JSON.parse(String(hook?.init.body)) as { text: string; content: string; allowed_mentions: { parse: unknown[] } }
+    expect(sent.allowed_mentions.parse).toEqual([])
+    for (const text of [sent.text, sent.content]) {
+      expect(text).not.toMatch(/<!channel>|@everyone|<b>/)
+      expect(text).toContain('&lt;!channel&gt;')
+      expect(text).toContain('Tom &amp; Jerry &lt;b&gt;')
+      // The validated address stays copyable.
+      expect(text).toContain('Email: dana@acme.example')
+    }
+  })
+
+  test('a same-origin JSON POST is still accepted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ id: 'row-4' }]), { status: 201 })))
+    const res = await raw({ 'content-type': 'application/json; charset=utf-8', origin: 'https://origin-physical-ai.pages.dev' })
+    expect(res.status).toBe(200)
+    expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
 })

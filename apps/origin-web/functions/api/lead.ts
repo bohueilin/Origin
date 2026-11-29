@@ -100,8 +100,21 @@ async function storeLead(row: Record<string, string>, env: LeadEnv): Promise<boo
   }
 }
 
+// Slack reads <!channel> and <@id> as mentions and & as an entity; a zero-width space after
+// @ stops "@everyone" pinging on Discord. Belt and braces with allowed_mentions below.
+const escapeMarkup = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escapeChat = (value: string): string => escapeMarkup(value).replace(/@/g, '@\u200b')
+
 export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Promise<Response> => {
   const { request, env } = ctx
+
+  // A plain HTML form on another site can post text/plain with no preflight; the site's own
+  // dialog always sends JSON. Browsers send Origin on every POST, so a different one is a
+  // cross-site post. Compared with the request's own origin so www and preview hosts work.
+  const type = (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+  if (type !== 'application/json') return json({ ok: false, error: 'unsupported_media_type' }, 415)
+  const origin = request.headers.get('origin')
+  if (origin !== null && origin !== new URL(request.url).origin) return json({ ok: false, error: 'forbidden_origin' }, 403)
 
   let data: Record<string, unknown> | null
   try {
@@ -134,20 +147,23 @@ export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Pr
 
   const intent = (field('intent') || 'demo').slice(0, 40)
   const clip = (k: string, n: number) => field(k).slice(0, n)
-  const text = [
-    `New Origin lead — ${intent}`,
-    `Name: ${name}`,
-    `Email: ${email}`,
-    `Company: ${clip('company', 200)}`,
-    `Role: ${clip('role', 100)}`,
-    `Agent: ${clip('agent', 400)}`,
-    `Touches: ${clip('touches', 300)}`,
-    `Blocker: ${clip('blocker', 600)}`,
-    `Signs off: ${clip('signoff', 200)}`,
-    `Workaround: ${clip('workaround', 200)}`,
-    `Urgency: ${clip('urgency', 200)}`,
-    `Source: ${clip('cta_source', 80)} · ${clip('page_path', 120)} · role_path=${clip('role_path', 40)} · ${clip('opened_at', 40)}`,
-  ].join('\n')
+  // Escaped for the chat webhook only; the Resend e-mail is plain text.
+  const lines = (chat: boolean) => { const esc = chat ? escapeChat : (v: string) => v; return [
+    `New Origin lead — ${esc(intent)}`,
+    `Name: ${esc(name)}`,
+    // The validated address keeps its @ so it can be copied; it holds no space or mention.
+    `Email: ${chat ? escapeMarkup(email) : email}`,
+    `Company: ${esc(clip('company', 200))}`,
+    `Role: ${esc(clip('role', 100))}`,
+    `Agent: ${esc(clip('agent', 400))}`,
+    `Touches: ${esc(clip('touches', 300))}`,
+    `Blocker: ${esc(clip('blocker', 600))}`,
+    `Signs off: ${esc(clip('signoff', 200))}`,
+    `Workaround: ${esc(clip('workaround', 200))}`,
+    `Urgency: ${esc(clip('urgency', 200))}`,
+    `Source: ${esc(clip('cta_source', 80))} · ${esc(clip('page_path', 120))} · role_path=${esc(clip('role_path', 40))} · ${esc(clip('opened_at', 40))}`,
+  ].join('\n') }
+  const text = lines(false)
 
   // Persist FIRST. The queue is the system of record; notification is a courtesy on
   // top of it, and a broken courtesy must not cost us the request.
@@ -168,11 +184,12 @@ export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Pr
   try {
     if (env.LEAD_WEBHOOK_URL) {
       // `text` is the Slack field, `content` is the Discord field — send both;
-      // each service ignores the key it doesn't use.
+      // each service ignores the key it doesn't use. Discord pings no one with parse [].
+      const chat = lines(true)
       const r = await fetch(env.LEAD_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, content: text }),
+        body: JSON.stringify({ text: chat, content: chat, allowed_mentions: { parse: [] } }),
       })
       delivered = r.ok
     } else if (env.RESEND_API_KEY && env.LEAD_TO_EMAIL) {

@@ -51,7 +51,7 @@
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
     <link rel="stylesheet" href="/home.css?v=795c3699" />
-    <link rel="stylesheet" href="/cinematic.css?v=8a6fcf31" />
+    <link rel="stylesheet" href="/cinematic.css?v=9bf6ce7a" />
     <style>
       /* #demo, section 01: one component. The tab rail is the stage strip: each tab names its
          stage, says what it does in one line and shows the record field it touches. Each panel
@@ -549,14 +549,17 @@
         <button type="button" class="modal__close" data-close-lead aria-label="Close">×</button>
         <h2 id="lead-title" class="modal__title">Book an Agent Evidence Review</h2>
         <p class="modal__sub" id="lead-sub"><span id="lead-sub-copy">Tell us about the agent that's stuck in review. We’ll follow up to understand the workflow and the evidence your reviewer needs.</span> Send nothing confidential: no data agreement is in place yet.</p>
+        <p class="modal__req">* required</p>
 
         <div class="field">
           <label for="lead-name">Name<span aria-hidden="true"> *</span></label>
-          <input id="lead-name" name="name" type="text" autocomplete="name" required />
+          <input id="lead-name" name="name" type="text" autocomplete="name" required aria-describedby="lead-name-error" />
+          <p class="field__error" id="lead-name-error" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="lead-email">Work email<span aria-hidden="true"> *</span></label>
-          <input id="lead-email" name="email" type="email" autocomplete="email" required pattern="[^@\s]+@[^@\s]+\.[^@\s]+" />
+          <input id="lead-email" name="email" type="email" autocomplete="email" required pattern="[^@\s]+@[^@\s]+\.[^@\s]+" aria-describedby="lead-email-error" />
+          <p class="field__error" id="lead-email-error" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="lead-company">Company</label>
@@ -578,20 +581,25 @@
         <!-- honeypot: hidden from humans; bots that fill it are silently dropped -->
         <input type="text" name="company_website" id="lead-hp" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
 
-        <p class="field__error" id="lead-error" role="alert" aria-live="assertive" hidden></p>
-
         <div class="modal__actions">
           <button type="submit" class="btn btn--primary" id="lead-submit">Request review</button>
           <button type="button" class="btn btn--ghost" data-close-lead>Cancel</button>
         </div>
+        <!-- After the buttons, on held lines (cinematic.css?v=9bf6ce7a), so a 429 message moves nothing. -->
+        <p class="field__error" id="lead-error" role="alert" aria-live="assertive" hidden></p>
         <p class="modal__note">Sent over TLS to Origin; see the <a href="/legal/privacy-policy.html" target="_blank" rel="noopener noreferrer">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>. No spam.</p>
 
         <div class="modal__success" id="lead-success" hidden>
           <p class="modal__success-mark" aria-hidden="true">✓</p>
-          <h3>Thanks, request received.</h3>
-          <p id="lead-success-msg">We'll follow up at the email you provided.</p>
-          <p class="modal__success-fallback" id="lead-success-fallback" hidden>We couldn't reach our server, so your email app will open so you can send it directly. Or email <a class="modal__success-mail" id="lead-success-mail" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">bohueilin@originphysicalai.com</a>.</p>
+          <h3 tabindex="-1">Thanks, request received.</h3>
+          <p>We’ve received your request and will be in touch at the email you provided.</p>
           <button type="button" class="btn btn--ghost" data-close-lead>Close</button>
+        </div>
+        <!-- Shown when /api/lead did not confirm the request (any error, no flag, or no answer in 10 s). -->
+        <div class="modal__unsent" id="lead-unsent" hidden>
+          <h3 tabindex="-1">Request not confirmed</h3>
+          <p>We could not confirm that your request reached Origin. Please email it instead:<br><a id="lead-unsent-addr" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">bohueilin@<wbr>originphysicalai.com</a><span data-copy-wrap hidden> <button type="button" class="linklike cin-text-link" data-copy="bohueilin@originphysicalai.com" aria-label="Copy address">Copy address</button></span><span class="sr-only" role="status" aria-live="polite" data-copy-status></span></p>
+          <div class="modal__actions"><a class="btn btn--primary" id="lead-unsent-mail" href="mailto:bohueilin@originphysicalai.com" data-analytics="lead_mailto_fallback">Open email</a><button type="button" class="btn btn--ghost" data-close-lead>Close</button></div>
         </div>
       </form>
     </dialog>

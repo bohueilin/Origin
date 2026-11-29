@@ -214,8 +214,15 @@ const subEl = document.getElementById('lead-sub-copy')
 const intentEl = document.getElementById('lead-intent') as HTMLInputElement | null
 const errorEl = document.getElementById('lead-error') as HTMLElement | null
 const successEl = document.getElementById('lead-success') as HTMLElement | null
+const unsentEl = document.getElementById('lead-unsent') as HTMLElement | null
 const submitEl = document.getElementById('lead-submit') as HTMLButtonElement | null
+// Everything that makes up the form view, hidden together once a request has an outcome.
+// Direct children only: the not-sent block has its own .modal__actions.
+const FORM_VIEW = ':scope > :is(.field, .modal__actions, .modal__note, .modal__sub, .modal__req, .modal__title)'
 let lastFocused: HTMLElement | null = null
+// One request at a time, and none once one is accepted in this opening of the dialog.
+let sending = false
+let accepted = false
 
 // Founder inbox, deliverable today. Swap to the company address once the custom
 // domain lands — never ship an address whose domain has no MX. The primary lead
@@ -236,14 +243,21 @@ function openLead(trigger: HTMLElement): void {
   lastFocused = trigger
   const intent = trigger.getAttribute('data-intent') || 'demo'
   const copy = INTENT_COPY[intent] || INTENT_COPY.demo
-  if (titleEl) titleEl.textContent = copy.title
-  if (subEl) subEl.textContent = copy.sub
-  if (intentEl) intentEl.value = intent
-  if (submitEl) submitEl.textContent = copy.cta
+  // While a request is in flight the dialog reopens as it stands, still "Sending…", so the
+  // outcome that follows belongs to the request shown.
+  if (!sending) {
+    if (titleEl) titleEl.textContent = copy.title
+    if (subEl) subEl.textContent = copy.sub
+    if (intentEl) intentEl.value = intent
+    if (submitEl) submitEl.textContent = copy.cta
+  }
   // reset to form view
   if (successEl) successEl.hidden = true
-  if (form) { form.querySelectorAll<HTMLElement>('.field, .modal__actions, .modal__note, .modal__sub, .modal__title').forEach((n) => (n.hidden = false)) }
+  if (unsentEl) unsentEl.hidden = true
+  accepted = false
+  if (form) { form.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = false)) }
   if (errorEl) errorEl.hidden = true
+  form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach(clearFieldError)
   // capture which CTA opened the form (hero, demo, evidence, offer, footer, etc.)
   const source = trigger.getAttribute('data-source') || trigger.getAttribute('data-analytics') || 'unknown'
   const srcEl = document.getElementById('lead-source') as HTMLInputElement | null
@@ -296,40 +310,52 @@ dialog?.addEventListener('keydown', (event) => {
 // return focus after native close (Escape)
 dialog?.addEventListener('close', () => lastFocused?.focus())
 
-function showFieldError(input: HTMLInputElement, msg: string): void {
-  input.setAttribute('aria-invalid', 'true')
-  if (errorEl) { errorEl.textContent = msg; errorEl.hidden = false }
-  input.focus()
+// Each required field has its own message under it (the input's aria-describedby).
+const fieldErrorOf = (input: HTMLInputElement) => document.getElementById(`${input.id}-error`)
+
+function clearFieldError(input: HTMLInputElement): void {
+  input.removeAttribute('aria-invalid')
+  const el = fieldErrorOf(input)
+  if (el) { el.textContent = ''; el.hidden = true }
 }
 
-function showSuccess(captured: boolean): void {
-  form?.querySelectorAll<HTMLElement>('.field, .modal__actions, .modal__note, .modal__sub, .modal__title').forEach((n) => (n.hidden = true))
-  const msg = document.getElementById('lead-success-msg')
-  const fb = document.getElementById('lead-success-fallback')
-  if (captured) {
-    if (msg) msg.textContent = 'We’ve received your request and will be in touch at the email you provided.'
-    if (fb) fb.hidden = true
-  } else {
-    if (msg) msg.textContent = 'Your email app should open with your details ready to send. If it doesn’t, reach us directly:'
-    if (fb) fb.hidden = false
-  }
-  if (successEl) {
-    successEl.hidden = false
-    const h = successEl.querySelector('h3') as HTMLElement | null
-    h?.setAttribute('tabindex', '-1')
-    h?.focus()
-  }
+function showFieldError(input: HTMLInputElement, msg: string): void {
+  input.setAttribute('aria-invalid', 'true')
+  const el = fieldErrorOf(input)
+  if (el) { el.textContent = msg; el.hidden = false }
+  // Bring the whole field, message included, into the dialog's view: focus alone scrolls only
+  // to the input, which left the message below the fold of a short dialog in WebKit.
+  input.focus({ preventScroll: true })
+  input.closest('.field')?.scrollIntoView({ block: 'nearest' })
+}
+
+// The message goes as soon as the visitor edits the field it names.
+form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach((input) => {
+  input.addEventListener('input', () => { if (input.hasAttribute('aria-invalid')) clearFieldError(input) })
+})
+
+// Two outcomes, two states: the tick and "received" only when the server said so.
+function showOutcome(received: boolean): void {
+  form?.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = true))
+  const shown = received ? successEl : unsentEl
+  if (!shown) return
+  shown.hidden = false
+  // Start the short outcome view at its top: focus alone kept the form's scroll position in
+  // Firefox and cut the heading, and in other engines scrolled the close button away.
+  if (dialog) dialog.scrollTop = 0
+  shown.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
 }
 
 form?.addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (sending || accepted) return
   // honeypot: a filled hidden field means a bot — show success, send nothing, track nothing.
   const hp = form.elements.namedItem('company_website') as HTMLInputElement | null
-  if (hp && hp.value.trim() !== '') return showSuccess(true)
+  if (hp && hp.value.trim() !== '') { accepted = true; return showOutcome(true) }
   const name = form.elements.namedItem('name') as HTMLInputElement
   const email = form.elements.namedItem('email') as HTMLInputElement
-  name?.removeAttribute('aria-invalid')
-  email?.removeAttribute('aria-invalid')
+  clearFieldError(name)
+  clearFieldError(email)
   if (errorEl) errorEl.hidden = true
 
   if (!name.value.trim()) return showFieldError(name, 'Please enter your name.')
@@ -355,9 +381,19 @@ form?.addEventListener('submit', async (e) => {
   let received = false
   let rateLimited = false
   const submitLabel = submitEl?.textContent ?? 'Request review'
-  if (submitEl) { submitEl.disabled = true; submitEl.setAttribute('aria-busy', 'true'); submitEl.textContent = 'Sending…' }
+  // aria-disabled, not disabled, so keyboard focus stays on the button; `sending` refuses
+  // a second submit. The held width keeps the shorter "Sending…" from moving Cancel.
+  sending = true
+  if (submitEl) {
+    submitEl.style.minWidth = `${submitEl.getBoundingClientRect().width}px`
+    submitEl.setAttribute('aria-disabled', 'true'); submitEl.setAttribute('aria-busy', 'true'); submitEl.textContent = 'Sending…'
+  }
+  // No answer in 10 s counts as not sent.
+  const timeout = new AbortController()
+  const timer = window.setTimeout(() => timeout.abort(), 10_000)
   try {
     const res = await fetch('/api/lead', {
+      signal: timeout.signal,
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -373,17 +409,23 @@ form?.addEventListener('submit', async (e) => {
       received = !!j.stored || !!j.delivered
     }
   } catch { received = false }
-  if (submitEl) { submitEl.disabled = false; submitEl.removeAttribute('aria-busy'); submitEl.textContent = submitLabel }
+  window.clearTimeout(timer)
+  sending = false
+  if (submitEl) {
+    submitEl.removeAttribute('aria-disabled'); submitEl.removeAttribute('aria-busy'); submitEl.textContent = submitLabel
+    submitEl.style.minWidth = ''
+  }
   if (rateLimited) {
     if (errorEl) { errorEl.textContent = 'Too many requests from this connection. Please wait up to 10 minutes and try again.'; errorEl.hidden = false }
     return
   }
 
-  showSuccess(received)
+  accepted = received
   if (received) {
     track('lead_form_submit_success', { intent })
   } else {
     track('lead_form_submit_error', { intent })
+    // The Open email button carries the details; nothing opens until the visitor asks.
     const subject = `Origin — ${intent} request`
     const body = [
       `Interest: ${intent}`,
@@ -392,8 +434,9 @@ form?.addEventListener('submit', async (e) => {
       `Company: ${val('company')}`,
       `Blocker: ${val('blocker')}`,
     ].join('\n')
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    document.getElementById('lead-unsent-mail')?.setAttribute('href', `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)
   }
+  showOutcome(received)
 })
 
 /* ---------- interactive 90-second demo (progressive enhancement) ---------- */

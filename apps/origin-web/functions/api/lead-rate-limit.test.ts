@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onRequestPost } from './lead.ts'
 
 const env = { INSFORGE_BASE_URL: 'https://test.insforge.app', INSFORGE_API_KEY: 'server-only-test-key', LEAD_WEBHOOK_URL: 'https://notify.example/hook' }
-const post = (headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.5' }, config = env) => onRequestPost({ env: config, request: new Request('https://origin.test/api/lead', { method: 'POST', headers, body: JSON.stringify({ name: 'Test', email: 'test@example.test' }) }) })
+const post = (headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.5' }, config = env) => onRequestPost({ env: config, request: new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ name: 'Test', email: 'test@example.test' }) }) })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('lead admission before persistence and notification', () => {

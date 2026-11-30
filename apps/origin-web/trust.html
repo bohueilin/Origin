@@ -151,6 +151,12 @@
       .gate-receipt__status { margin: 0; font-size: var(--fs-15); line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
       .gate-receipt__status a { color: var(--signal-ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; } /* release 8: "summary JSON" never breaks */
       .gate-receipt .nowrap { white-space: nowrap; }
+      /* Release 8, M17.8: the status holds the room of the loaded stamp (two lines, three on a
+         narrow phone) before the summary arrives, so the card does not grow when it does. The
+         stamp's commit code keeps the line box at the paragraph's own height. */
+      .gate-receipt__status { min-height: 2lh; }
+      .gate-receipt__status code { line-height: 1; }
+      @media (max-width: 479px) { .gate-receipt__status { min-height: 3lh; } }
       .gate-receipt__limit { margin: 12px 0 0; font-size: var(--fs-13); line-height: 1.5; color: var(--steel); }
       @media print { .gate-receipt { break-inside: avoid; margin-top: 18px; } }
 
@@ -256,7 +262,7 @@
             <script type="module">
         import { releaseStamp, suiteCount } from '/src/shared/gateStamp.ts'
         // Progressive enhancement: render the release-stamped gates-all scoreboard.
-        // Degrades to the static reproduce note above if the summary is absent.
+        // Without JavaScript the static note above stays; a failed fetch replaces it with a could-not-load line.
         try {
           const res = await fetch('/trust/gates-summary.json', { cache: 'no-store' })
           if (!res.ok) throw new Error('no summary')
@@ -264,7 +270,8 @@
           // Name and result share one cell: side by side when the row has room, the
           // result on its own line on a phone, so it never shrinks to one character.
           const nameCh = Math.max(...data.suites.map((s) => String(s.name).length))
-          const esc = (t) => t.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))
+          // Every summary string is escaped before it reaches innerHTML (Release 8, M17.8).
+          const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
           // Legacy stamps. scripts/gates-all.sh used to cut a detail with no "N passed"
           // summary at 70 characters, so the tracked snapshot and any release stamped
           // before this change end four verifier lines mid-phrase. Completion applies only
@@ -300,9 +307,9 @@
             const detail = finish(String(s.detail || ''))
             return `<tr><td style="color:${color};font-weight:600;padding-right:10px;vertical-align:top">${mark}</td>`
               + `<td><div style="display:flex;flex-wrap:wrap;column-gap:16px">`
-              + `<span style="flex:0 1 ${nameCh}ch;font-weight:600">${s.name}</span> <span class="gates-detail" style="flex:1 1 32ch">${detail}</span></div></td></tr>`
+              + `<span style="flex:0 1 ${nameCh}ch;font-weight:600">${esc(s.name)}</span> <span class="gates-detail" style="flex:1 1 32ch">${detail}</span></div></td></tr>`
           }).join('')
-          const when = (data.generated_at || '').slice(0, 10)
+          const when = esc(String(data.generated_at || '').slice(0, 10))
           const sha = /^[0-9a-f]{7,40}$/.test(data.commit || '') ? data.commit.slice(0, 7) : ''
           // A release build stamps source/commit/run_url (deploy-origin-web.yml); anything else is a local run.
           const release = data.source === 'release' && sha !== ''
@@ -335,7 +342,9 @@
             receipt.innerHTML = `<b>${suiteCount(data.suites, data.all_green)}</b> · ${stamp} · <a href="/trust/gates-summary.json">summary JSON</a>`
           }
         } catch {
-          /* keep the static reproduce note */
+          // A failed or unreadable summary says so; the no-JavaScript note would be untrue here.
+          document.getElementById('gates-scoreboard').innerHTML =
+            '<p class="gates-static">The gate summary could not be loaded just now. Open <a href="/trust/gates-summary.json">/trust/gates-summary.json</a> or run <code>make gates-all</code>.</p>'
         }
       </script>
       <section class="editorial-section" id="data" aria-labelledby="data-title"><div class="shell">
@@ -363,6 +372,7 @@
           <tr><td>Security checklist</td><td><span class="status status--request">By request</span></td><td>Current prototype controls and the integration work still required.</td></tr>
           <tr><td>Incident ownership</td><td><span class="status status--pilot">Pilot-specific</span></td><td>Named contacts, escalation, and deployment-specific responsibilities.</td></tr>
         </tbody></table></div>
+        <p class="editorial-caption" id="report-a-flaw">To report a security flaw in this site or its verifier code, email <a href="mailto:bohueilin@originphysicalai.com?subject=Security%20report">bohueilin@originphysicalai.com</a>; no bug bounty is offered.</p>
         <div class="editorial-closing"><div><h2>Bring one workflow. Start with its boundary.</h2><p>An Agent Evidence Review starts from one action your agent would take, as you describe it. Send nothing confidential: no data agreement is in place yet. You receive a short written report naming the cases your reviewer would need to see and the evidence still missing. No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED. <span style="white-space:nowrap">45-minute</span> review session · no charge.</p><p class="editorial-caption" style="margin-top:12px">Or email <a href="mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review">bohueilin@originphysicalai.com</a><span data-copy-wrap hidden> <button type="button" class="linklike" data-copy="bohueilin@originphysicalai.com" aria-label="Copy address">Copy address</button></span>. We reply within 2 working days.<span class="sr-only" role="status" aria-live="polite" data-copy-status></span></p></div><a class="btn btn--primary" href="/#offer">Book an Agent Evidence Review</a></div>
       </div></section>
     </main>

@@ -3,7 +3,7 @@ import { axe } from './axe'
 
 // Exercise the real auth provider and account components. Only their network boundary
 // is replaced: no session, customer record, or mutation leaves this browser test.
-const OWNER = { id: 'fixture-owner', email: 'bohueilin@gmail.com', name: 'Review operator' }
+const OWNER = { id: 'fixture-owner', email: 'owner@example.com', name: 'Review operator' }
 const LEAD = {
   id: 'fixture-lead', name: 'Sample reviewer', email: 'reviewer@example.com', company: 'Example team',
   blocker: 'Inspect an approval boundary.', intent: 'evidence_review', cta_source: 'fixture',
@@ -22,6 +22,8 @@ async function mockAccount(page: Page, options: {
   failRole?: boolean
 } = {}) {
   let roleUnavailable = options.failRole ?? false
+  // Lets a test hold the role answer, to look at the card while a lookup is in flight.
+  let roleHold: Promise<void> | undefined
   if (options.signedIn !== false) {
     await page.addInitScript(() => localStorage.setItem('origin.auth.session', '1'))
   }
@@ -40,6 +42,7 @@ async function mockAccount(page: Page, options: {
       const rpc = url.pathname.split('/rpc/')[1]
       if (rpc === 'ensure_my_role') {
         await options.roleGate
+        await roleHold
         if (roleUnavailable) return json({ message: 'Role lookup unavailable.' }, 503)
         return json(options.role ?? 'super_admin')
       }
@@ -56,7 +59,10 @@ async function mockAccount(page: Page, options: {
     }
     return route.continue()
   })
-  return { recoverRole: () => { roleUnavailable = false } }
+  return {
+    recoverRole: () => { roleUnavailable = false },
+    holdRole: () => { let release!: () => void; roleHold = new Promise((r) => { release = r }); return () => { roleHold = undefined; release() } },
+  }
 }
 
 test('paused pilot offers a review and sign-in without collecting unusable signup details', async ({ page }) => {
@@ -98,22 +104,68 @@ test('role remains explicitly unresolved until the role service answers', async 
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toBeVisible()
 })
 
+// Since Release 8, M17.7 the role is checked before the workspace chunk loads, so a failed
+// lookup is reported on the sign-in card and retried from there.
 test('a failed role lookup offers retry while keeping staff tools hidden', async ({ page }) => {
   const fixture = await mockAccount(page, { failRole: true })
   await page.goto('/admin')
-  const failure = page.locator('.cset-role-unknown')
+  const failure = page.locator('.ap-denied')
   await expect(failure).toContainText(/couldn.t confirm your role/i)
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveCount(0)
+  // The visitor is told they are signed in, so the card offers no sign-in link
+  // (/auth would forward straight back here).
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Return to Origin' })).toBeVisible()
+  // A retry that fails again keeps the card as it was: same height, focus still on Retry.
+  const card = page.locator('.ap-form-card')
+  const retry = failure.getByRole('button', { name: 'Retry' })
+  const height = await card.evaluate((el) => el.getBoundingClientRect().height)
+  const release = fixture.holdRole()
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect(failure.getByRole('status')).toHaveText('Checking…')
+  await expect(retry).toHaveAttribute('aria-disabled', 'true')
+  expect(await card.evaluate((el) => el.getBoundingClientRect().height)).toBe(height)
+  release()
+  await expect(failure.getByRole('status')).toHaveText('Still no answer.')
+  await expect(retry).toBeFocused()
+  await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+  expect(await card.evaluate((el) => el.getBoundingClientRect().height)).toBe(height)
   fixture.recoverRole()
-  await failure.getByRole('button', { name: 'Retry' }).click()
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toBeVisible()
   await expect(page.locator('.cset-role-badge')).toHaveText('Super Admin')
 })
 
+test('the role-failure Retry is at least 44 x 44 px at 360 px wide', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await mockAccount(page, { failRole: true })
+  await page.goto('/admin')
+  const box = await page.locator('.ap-denied').getByRole('button', { name: 'Retry' }).boundingBox()
+  // Rounded to 1/100 px: Firefox reports a 44 px min-height box as 43.99999 (float noise).
+  const px = (n = 0) => Math.round(n * 100) / 100
+  expect(px(box?.width)).toBeGreaterThanOrEqual(44)
+  expect(px(box?.height)).toBeGreaterThanOrEqual(44)
+})
+
+// A lazily loaded workspace that cannot be fetched (offline, or an old tab after a deploy)
+// says so on the card instead of leaving the page blank.
+test('a workspace chunk that fails to load leaves a notice, not a blank page', async ({ page }) => {
+  await mockAccount(page)
+  await page.route(/\/AccountSettings[^/]*$/, (route) => route.abort('failed'))
+  await page.goto('/admin')
+  await expect(page.locator('.ap-denied')).toHaveText('The console could not be loaded; reload the page.')
+  // Only an admitted, signed-in visitor reaches this notice: no sign-in link.
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0)
+})
+
+// Since Release 8, M17.4 the server's role answer is the owner gate: any answer but super_admin
+// is refused at sign-in, as a non-owner address used to be, and never reaches the workspace.
 test('a confirmed regular user never receives staff navigation', async ({ page }) => {
   await mockAccount(page, { role: 'user' })
   await page.goto('/admin')
-  await expect(page.locator('.cset-role-badge')).toHaveText('User')
+  await expect(page.locator('.ap-denied')).toContainText(OWNER.email)
+  await expect(page.locator('.cset-shell')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveCount(0)
   await expect(page.locator('.cset-subnav')).toHaveCount(0)
 })

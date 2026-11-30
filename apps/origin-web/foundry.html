@@ -52,7 +52,7 @@
       @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
       /* "How to read this page" without JavaScript. It sits inside .lab-fallback, which hides
          when the app mounts; FoundryApp renders the same frame after its own H1, so nothing
-         that was on screen moves. Links take .lab-fallback a (lab-shell.css). */
+         that was on screen moves. Links take .lab-fallback a (the Labs shell stylesheet). */
       .lab-frame { margin: 16px 0 8px; padding: 12px 16px 4px; background: #fff; border: 1px solid #dce3d4; border-radius: 12px; }
       .lab-frame h2 { margin: 0 0 4px; font-size: 12px; font-weight: 700; line-height: 1.5; letter-spacing: .06em; text-transform: uppercase; color: #59664f; }
       .lab-frame ul { margin: 0; padding-left: 18px; }
@@ -65,7 +65,7 @@
       .lab-frame__figure svg { display: block; width: 100%; max-width: 400px; height: auto; }
       .lab-frame__figure figcaption { margin-top: 6px; font-size: 13px; line-height: 1.5; color: #4e5b48; }
     </style>
-  <link rel="stylesheet" href="/lab-shell.css" />
+  <link rel="stylesheet" href="/lab-shell.css?v=3e41f90f" />
     <script>
       // Reserve the app while modules load, but leave failed scripts a compact fallback.
       document.documentElement.classList.add('lab-ready');

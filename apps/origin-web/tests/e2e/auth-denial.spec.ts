@@ -1,7 +1,7 @@
 // What a REFUSED account sees.
 //
-// Origin is owner-only while it is being built: AuthProvider.refresh() signs any other
-// account straight back out. That half worked. The other half — telling the person what
+// Origin is owner-only while it is being built: AuthProvider.refresh() signs any account the
+// server's role answer (ensure_my_role) does not call super_admin straight back out. That half worked. The other half — telling the person what
 // just happened — did not exist. A rejected visitor was handed the exact pixels an
 // anonymous visitor gets, down to a "Sign in →" link whose only possible outcome is the
 // same silent rejection, and a /auth page that opened in sign-up mode telling them to
@@ -16,9 +16,9 @@
 import { test, expect } from '@playwright/test'
 
 const DENIED = 'not-the-owner@example.com'
-// The owner address, duplicated here deliberately: a test that imported the constant
-// from the module under test could not catch that module changing it.
-const OWNER = 'bohueilin@gmail.com'
+// Since Release 8, M17.4 the role answer decides, not the address, so the owner fixture uses a
+// neutral one.
+const OWNER = 'owner@example.com'
 
 test.beforeEach(async ({ page }) => {
   // Keep auth tests local. Later stubSession routes take precedence over this guard.
@@ -40,7 +40,8 @@ async function seedDenial(page: import('@playwright/test').Page, email = DENIED)
 /**
  * Answer the InsForge session-refresh call with `user`, and count every auth call.
  * The browser SDK keeps no token in storage, so a restore always goes through
- * POST /api/auth/refresh — stubbing it is enough to hand the app a live session.
+ * POST /api/auth/refresh. The role lookup answers as the server would: super_admin for the
+ * owner, 'user' for anyone else.
  */
 async function stubSession(
   page: import('@playwright/test').Page,
@@ -48,6 +49,8 @@ async function stubSession(
   opts: { delayMs?: number } = {},
 ): Promise<string[]> {
   const calls: string[] = []
+  await page.route('**/api/database/rpc/ensure_my_role', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user?.email === OWNER ? 'super_admin' : 'user') }))
   await page.route('**/api/auth/**', async (route) => {
     const url = route.request().url()
     calls.push(url)
@@ -209,4 +212,15 @@ test('a refused OAuth return does not spin the retry loop', async ({ page }) => 
   const refreshes = calls.filter((u) => /\/api\/auth\/refresh/.test(u)).length
   // One restore per mount (StrictMode mounts twice in dev), never one per retry.
   expect(refreshes, calls.join('\n')).toBeLessThan(5)
+})
+
+test('a sign-in return whose role lookup fails forwards to /admin, which says so', async ({ page }) => {
+  // Since Release 8, M17.4 the role lookup follows sign-in. When it fails, /auth used to keep
+  // the visitor on the sign-in form with no word of what happened.
+  await stubSession(page, { id: 'fixture-owner', email: OWNER })
+  await page.route('**/api/database/rpc/ensure_my_role', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"unavailable"}' }))
+  await page.goto('/auth?insforge_code=stub')
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.locator('.ap-denied')).toContainText(/couldn.t confirm your role/i)
 })

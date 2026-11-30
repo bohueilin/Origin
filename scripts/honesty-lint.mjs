@@ -82,6 +82,8 @@ const MODULE_SRC = /<script[^>]*\btype=["']module["'][^>]*\bsrc=["']([^"']+)["']
 const IMPORT_FROM = /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s*['"]([^'"]+)['"]/g
 // Side-effect imports (`import './x'`) carry no `from`; follow them too, except stylesheets.
 const SIDE_EFFECT_IMPORT = /(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g
+// Lazy imports (`import('./x')`): a page's copy can sit in a chunk it loads later.
+const DYNAMIC_IMPORT = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 const CODE_EXT = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
 const resolveModule = (spec, fromFile) => {
@@ -116,7 +118,7 @@ const collectReactCopy = () => {
     seen.add(file)
     let src
     try { src = readFileSync(file, 'utf8') } catch { continue }
-    for (const m of [...src.matchAll(IMPORT_FROM), ...src.matchAll(SIDE_EFFECT_IMPORT)]) {
+    for (const m of [...src.matchAll(IMPORT_FROM), ...src.matchAll(SIDE_EFFECT_IMPORT), ...src.matchAll(DYNAMIC_IMPORT)]) {
       if (m[1].endsWith('.css')) continue
       const next = resolveModule(m[1], file)
       if (next && !seen.has(next)) queue.push(next)
@@ -160,6 +162,14 @@ for (const rel of EXTRA_PROSE) {
   const raw = readFileSync(path, 'utf8')
   const text = rel.endsWith('.html') ? visibleText(raw) : raw
   for (const { label, match } of checkText(text)) note(`${rel}: BANNED overclaim — ${label} (matched "${match}")`)
+}
+
+// Release 8, M17.5: every text file the build serves from public/ (.json, .md, .txt). Unlinked
+// data files used to carry claims no page made, and nothing read them.
+const textFiles = readdirSync(join(WEB, 'public'), { recursive: true })
+  .map(String).filter((f) => /\.(json|md|txt)$/i.test(f)).sort()
+for (const rel of textFiles) {
+  for (const { label, match } of checkText(readFileSync(join(WEB, 'public', rel), 'utf8'))) note(`public/${rel} (served text file): BANNED overclaim — ${label} (matched "${match}")`)
 }
 
 // React-rendered marketing copy (a curated set of demo-surface components).
@@ -847,7 +857,7 @@ for (const file of SERVED) {
 }
 
 if (violations === 0) {
-  console.log(`honesty-lint: clean — ${SERVED.length} served pages (prose + meta/title) + ${REACT_COPY_GLOBS.length} React copy files, ${CARDS.length} social cards + ${captions.length} caption files + cover template, ${BANNED.length} banned patterns, ${REQUIRED.length} required disclaimers, ${LAUNCH_CONTRACTS.length} launch contracts.`)
+  console.log(`honesty-lint: clean — ${SERVED.length} served pages (prose + meta/title) + ${REACT_COPY_GLOBS.length} React copy files, ${CARDS.length} social cards + ${captions.length} caption files + cover template, ${textFiles.length} served text files, ${BANNED.length} banned patterns, ${REQUIRED.length} required disclaimers, ${LAUNCH_CONTRACTS.length} launch contracts.`)
   process.exit(0)
 }
 console.log(`\nhonesty-lint: ${violations} violation(s). Keep claims scoped ("reproducible under this verifier," never "safe"/"correct").`)

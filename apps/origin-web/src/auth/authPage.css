@@ -124,3 +124,8 @@ a { color: inherit; }
   line-height: 1.65;
   max-inline-size: 75ch;
 }
+
+/* The role-check Retry inside the notice is a 44 x 44 px target on phones. */
+@media (max-width: 760px) { .ap-denied .ap-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; } }
+/* One line is always reserved for the Retry status, so writing it moves nothing. */
+.ap-retry-status { display: block; min-height: 1.65em; }

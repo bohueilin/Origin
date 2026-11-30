@@ -65,6 +65,8 @@
 .product-workspace :is(.sec-pill, .vfy-pill) { min-width: 40px; justify-content: center; border-radius: 6px; padding: 3px 7px; flex: none; }
 .product-workspace :is(.sec-peek, .workspace-details) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 30px; cursor: pointer; color: var(--signal-ink); font-size: 13px; font-weight: 600; }
+/* /verify: the browser's own words for an unexpected error, closed by default. */
+.product-workspace .vfy-error-detail code { display: block; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
 .product-workspace .sec-peek pre { max-width: 100%; max-height: 350px; background: #f1f4ed; color: #2b3d28; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
 
 /* Reference check: context beside policy, then one continuous evidence record. */

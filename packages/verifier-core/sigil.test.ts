@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { generateSigningKey, signSigil, verifySigil, keyThumbprint } from './sigil.mjs'
 
 // A stand-in for any Origin evidence artifact a page would want to sign + share.
@@ -25,7 +25,16 @@ describe('Sigil — shareable, browser-signed receipt (ECDSA P-256 / ES256)', ()
   })
 
   it('returns an exportable public key with a non-extractable private signing key', async () => {
+    // Release 8, M11.7: one generateKey call with extractable false; no PKCS#8 copy is ever exported.
+    const generate = vi.spyOn(crypto.subtle, 'generateKey')
+    const exportKey = vi.spyOn(crypto.subtle, 'exportKey')
     const key = await generateSigningKey()
+    expect(generate).toHaveBeenCalledTimes(1)
+    expect(generate.mock.calls[0][1]).toBe(false)
+    expect(exportKey.mock.calls.filter(([format]) => format === 'pkcs8')).toHaveLength(0)
+    generate.mockRestore()
+    exportKey.mockRestore()
+    expect(key.privateKey.extractable).toBe(false)
     expect(await crypto.subtle.exportKey('jwk', key.publicKey)).toMatchObject({ kty: 'EC', crv: 'P-256' })
     await expect(crypto.subtle.exportKey('pkcs8', key.privateKey)).rejects.toThrow()
   })

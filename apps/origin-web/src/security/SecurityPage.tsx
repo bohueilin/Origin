@@ -430,7 +430,7 @@ function ReferenceCheckPanel() {
     })
     setSteps((prev) => [
       ...prev,
-      info('baseline', 'the naive allow-all agent runs the same battery'),
+      info('baseline', 'the allow-all preset is graded on the same battery'),
       bad(
         `${r.catastrophic} catastrophic over-grants`,
         `allowed forbidden/tainted/high-sensitivity actions the oracle refuses. Over-caution is a miss; over-GRANTING is catastrophic.`,

@@ -9,7 +9,7 @@
 //
 // Detection is shape-based and conservative, most-specific first:
 //
-//   pubkey_jwk + signature + payload_digest         → Sigil               → verifySigil
+//   pubkey_jwk + signature + payload_digest         → Origin Attestation  → verifySigil
 //   credential_digest + config_digest               → Crucible credential → verifyCredential
 //   { credential: { credential_digest }, …bindings }→ credential + live bindings (same)
 //   beneficiary + receipt + proof{leaf,proof[]} + root → inclusion proof  → verifyReceiptInBatch
@@ -24,7 +24,7 @@
 
 import { canonical, sha256, verifyChain } from '@origin/evidence/env-evidence'
 import { ACTION_RUN_SCHEMA_VERSIONS, actionRunEvidenceDigest } from '@origin/evidence/action-run-evidence'
-import { verifySigil } from '@origin/verifier-core/sigil'
+import { keyThumbprint, verifySigil } from '@origin/verifier-core/sigil'
 import { verifyCredential } from '@origin/verifier-core/crucible'
 import { verifyReceiptInBatch } from '@origin/verifier-core/merkleBatch'
 import { verifyActionRunEvidence } from '@origin/verifier-core/action-run-evidence'
@@ -32,6 +32,20 @@ import { NOT_TESTED, replayPolicyEvaluation } from '@origin/verifier-core/policy
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const short = (d) => String(d).slice(0, 12) + '…'
+
+/**
+ * Thrown for a record this verifier cannot check. The message is one fixed sentence, the same in
+ * every browser; `detail` keeps the engine's own words, when there are any, for a closed disclosure.
+ */
+export class NotVerifiable extends Error {
+  constructor(message, detail = null) {
+    super(message)
+    this.name = 'NotVerifiable'
+    this.detail = detail
+  }
+}
+const malformed = (what) => new NotVerifiable(`Malformed for its detected format: ${what}. Nothing was verified.`)
+const UNEXPECTED = 'This record could not be checked: the verifier stopped on an unexpected error. Nothing was verified.'
 
 // ── report vocabulary (mirrors the /security log lines) ──────────────────────
 const ok = (label, text) => ({ tone: 'ok', label, text })
@@ -48,10 +62,26 @@ const FORMAT_SCOPE = {
   inclusion: "VALID means this receipt folds to this root; the root's signer is a separate check",
 }
 
-// A VOID result names the first check that failed and claims nothing else.
-const voidScope = (firstFailedCheck) =>
-  `Do not rely on this record: ${firstFailedCheck}. A VOID result establishes nothing about the policy, the requests or any agent.`
+// A VOID result names the first check that failed and claims nothing else. Only the formats that
+// describe a policy or an agent configuration are told about them.
+const voidScope = (firstFailedCheck, about = 'what this record states') =>
+  `Do not rely on this record: ${firstFailedCheck}. A VOID result establishes nothing about ${about}.`
+const ABOUT_POLICY = 'the policy, the requests or any agent'
 const firstBad = (lines) => lines.find((line) => line.tone === 'bad')?.text ?? 'a check failed'
+
+// "a", "a and b", "a, b and c".
+const listWords = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`)
+// A note naming the fields a check does not cover; the list follows the colon.
+const uncovered = (label, what, fields) => (fields.length ? [info(label, `${what}: ${listWords(fields)}`)] : [])
+
+// An Origin Attestation signs payload_digest (made from payload) with the key in pubkey_jwk, whose
+// thumbprint is made from four members. Every other field, and every other key member, is unsigned.
+const ATTESTATION_SIGNED = ['payload', 'payload_digest', 'pubkey_jwk', 'signature']
+const KEY_MEMBERS = ['crv', 'kty', 'x', 'y']
+const attestationLabels = (sigil, prefix = '') => [
+  ...Object.keys(sigil).filter((key) => !ATTESTATION_SIGNED.includes(key)),
+  ...(isObj(sigil.pubkey_jwk) ? Object.keys(sigil.pubkey_jwk).filter((key) => !KEY_MEMBERS.includes(key)).map((key) => `pubkey_jwk.${key}`) : []),
+].map((field) => prefix + field)
 
 /** Human names for the detected kinds (shared by the UI + selftest output). */
 export const KIND_LABELS = {
@@ -218,10 +248,17 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
   const noProviderEvidence = evidence?.provider_evidence?.provider === null && evidence?.provider_evidence?.receipt_digest === null
     && evidence?.provider_evidence?.readback_digest === null && evidence?.provider_evidence?.readback_at === null
   const digestLine = d.integrity ? ok('digest', 'the unsigned envelope content-address recomputes') : bad('digest', 'the unsigned envelope content-address does not recompute')
-  const signatureLine = d.signature_valid ? ok('signature', 'the signed Action/Run statement matches this envelope') : bad('signature', 'the signed Action/Run statement could not be verified')
+  // The verifier stops before the signature when the digest fails, so that check never ran.
+  const signatureLine = d.signature_valid ? ok('signature', 'the signed Action/Run statement matches this envelope')
+    : d.structure && d.semantics && !d.integrity ? info('signature', 'not checked: the digest failed first')
+      : bad('signature', 'the signed Action/Run statement could not be verified')
   const coverageLine = d.complete ? ok('coverage', 'selected-battery decision coverage is complete') : bad('coverage', 'selected-battery decision coverage is partial or invalid')
-  lines.push(digestLine, signatureLine)
-  lines.push(info('signature labels', 'issuer, kind, thumbprint and signed_at in the signature block are not covered by the signature'))
+  const digest = { stated: evidence.evidence_digest, recomputed: recomputedDigest(evidence) }
+  lines.push(digestLine)
+  // Both values in full, as the one-click check prints them: neither is a trusted reference.
+  if (!d.integrity) lines.push(info('stated digest', String(digest.stated)), info('recomputed digest', String(digest.recomputed ?? 'cannot be computed for this record')))
+  lines.push(signatureLine)
+  lines.push(...uncovered('signature labels', 'the signature block\'s labels are not covered by the signature', attestationLabels(evidence.signature.sigil, 'signature.sigil.')))
   lines.push(d.issuer_trusted
     ? ok('issuer pin', 'the signer matches a configured key_id/key_epoch thumbprint')
     : info('issuer pin', 'no trusted thumbprint was supplied for this key_id/key_epoch; signature integrity is not issuer trust'))
@@ -284,9 +321,9 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
     // The first failed check, and both digests as values: the one the record states and the one
     // recomputed here from its other fields. Equal on an intact record; neither is a trusted reference.
     failed: firstFailed,
-    digest: { stated: evidence.evidence_digest, recomputed: recomputedDigest(evidence) },
+    digest,
     scope: verdict === 'VOID'
-      ? voidScope(firstFailed.text)
+      ? voidScope(firstFailed.text, ABOUT_POLICY)
       : verdict === 'VALID'
         ? `Offline verification checks the deterministic envelope, coverage, freshness, and signature statement. ${ACTION_RUN_LIMITS}`
         : result?.status === 'reproduced'
@@ -309,21 +346,24 @@ export function parseArtifact(text) {
 // ── per-kind verifiers → one normalized report shape ─────────────────────────
 
 async function verifySigilArtifact(sigil, opts) {
-  const lines = [info('detected', 'Sigil (pubkey_jwk + signature + payload_digest) → verifySigil, offline')]
+  const lines = [info('detected', 'Origin Attestation (pubkey_jwk + signature + payload_digest) → verifySigil, offline')]
   const pin = opts?.expectedThumbprint ? { expectedThumbprint: opts.expectedThumbprint } : {}
   if (pin.expectedThumbprint) lines.push(info('issuer pin', `requiring signer thumbprint ${short(pin.expectedThumbprint)}`))
   const v = await verifySigil(sigil, pin)
-  lines.push(
-    v.ok
-      ? ok(`code ${v.code}`, `${v.reason} — content-address ${short(sigil.payload_digest)}, signer ${short(sigil.thumbprint ?? '(no thumbprint)')}`)
-      : bad(`code ${v.code}`, v.reason),
-  )
+  if (v.ok) {
+    // The signer is computed from the key that verified; the thumbprint field is an unsigned label.
+    const signer = await keyThumbprint(sigil.pubkey_jwk)
+    lines.push(ok(`code ${v.code}`, `${v.reason} — content-address ${short(sigil.payload_digest)}, signer ${short(signer)} (computed from the embedded key)`))
+    if ('thumbprint' in sigil && sigil.thumbprint !== signer)
+      lines.push(info('thumbprint', `the thumbprint field reads ${short(sigil.thumbprint)}, which is not the embedded key's thumbprint`))
+    lines.push(...uncovered('signature labels', 'not covered by the signature', attestationLabels(sigil)))
+  } else lines.push(bad(`code ${v.code}`, v.reason))
   return {
     kind: 'sigil',
     ok: v.ok,
     verdict: v.ok ? 'VALID' : 'VOID',
     code: v.code,
-    headline: v.ok ? 'Sigil verifies — content intact, signed by the embedded key.' : `Sigil is void — ${v.reason}.`,
+    headline: v.ok ? 'Origin Attestation verifies — content intact, signed by the embedded key.' : `Origin Attestation is void — ${v.reason}.`,
     lines,
     scope: v.ok
       ? 'Integrity + authenticity only: the payload is byte-intact and this key signed it. It does not prove the key belongs to a real-world identity (a PKI/attestation concern), nor that the payload describes a run that actually happened. Origin Attestation codes: 0 valid · 1 payload tampered · 2 signature invalid · 3 wrong signer · 4 malformed.'
@@ -348,6 +388,8 @@ function verifyCredentialArtifact(value) {
   ]
   const v = verifyCredential(args)
   for (const [status, msg] of v.checks) lines.push(status === 'PASS' ? ok('check', msg) : bad(`code ${v.code}`, msg))
+  const BUNDLE_KEYS = ['credential', 'liveConfig', 'envBundleDigest', 'versions']
+  if (bundled) lines.push(...uncovered('outside the credential', 'these fields sit beside the credential and are not checked', Object.keys(value).filter((key) => !BUNDLE_KEYS.includes(key))))
   const lastFail = v.checks.filter(([s]) => s === 'FAIL').map(([, m]) => m).pop()
   return {
     kind: 'credential',
@@ -360,8 +402,8 @@ function verifyCredentialArtifact(value) {
         : `Credential is void — ${lastFail ?? 'a check failed'}.`,
     lines,
     scope: v.code === 0
-      ? 'Offline, this recomputes the credential’s own content-address (its Sigil) and the embedded config binding — plus any live bindings you paste alongside it ({ credential, liveConfig, envBundleDigest, versions }). It does NOT re-run the Crucible battery or prove the original run happened: replaying the run needs the pinned environment bundle + episode traces under env:verify. Crucible credential codes: 0 valid · 3 tamper · 4 drift → VOID.'
-      : voidScope(firstBad(lines)),
+      ? 'Offline, this recomputes the credential’s own content-address and the embedded config binding — plus any live bindings you paste alongside it ({ credential, liveConfig, envBundleDigest, versions }). It does NOT re-run the Crucible battery or prove the original run happened: replaying the run needs the pinned environment bundle + episode traces under env:verify. Crucible credential codes: 0 valid · 3 tamper · 4 drift → VOID.'
+      : voidScope(firstBad(lines), ABOUT_POLICY),
   }
 }
 
@@ -413,7 +455,6 @@ function trA002Lines(trace, chainOk) {
   const unlabelled = events.findIndex((event) => event?.sandbox !== true)
   const live = events.findIndex((event) => event?.side_effect?.live_money === true)
   const seq = (i) => events[i]?.seq ?? i + 1
-  const fields = Object.keys(trace).filter((key) => !TR_A002_CHECKED.has(key))
   const inside = chainOk ? ok : info
   const published = trace.final_digest === TR_A002_FINAL_DIGEST
   return [
@@ -424,7 +465,7 @@ function trA002Lines(trace, chainOk) {
     published
       ? ok('published digest', `final_digest matches the published TR-A002 digest ${short(TR_A002_FINAL_DIGEST)}`)
       : bad('published digest', `this is not the published trace: final_digest ${short(trace.final_digest)} is not the published ${short(TR_A002_FINAL_DIGEST)}`),
-    n === events.length ? ok('event count', `event_count is ${n} and matches the events`) : bad('event count', `event_count (${n}) does not match the ${events.length} events`),
+    n === events.length ? inside('event count', `event_count is ${n} and matches the events`) : bad('event count', `event_count (${n}) does not match the ${events.length} events`),
     trace.sandbox === true
       ? ok('sandbox flag', 'the top-level field sandbox is true; it sits outside the chain and does not mean a sandbox ran')
       : bad('sandbox flag', 'the top-level field sandbox is not true'),
@@ -432,16 +473,39 @@ function trA002Lines(trace, chainOk) {
       ? inside('sandbox flags', 'every event carries the label sandbox: true (inside the chain); it does not mean a sandbox ran')
       : bad('sandbox flags', `event ${seq(unlabelled)} does not carry the label sandbox: true`),
     live < 0 ? inside('live money', 'no event claims live_money; inside the chain') : bad('live money', `event ${seq(live)} claims live_money`),
-    ...(fields.length > 0
-      ? [info('outside the chain', `these top-level fields are outside the chain and are not checked: ${fields.join(', ')}; changing them does not break it`)]
-      : []),
-  ]
+    outsideTheChain(trace, TR_A002_CHECKED),
+  ].filter(Boolean)
 }
 
+// The top-level fields no line checks, or null when there are none.
+function outsideTheChain(trace, checked) {
+  const fields = Object.keys(trace).filter((key) => !checked.has(key))
+  return fields.length > 0
+    ? info('outside the chain', `these top-level fields are outside the chain and are not checked: ${fields.join(', ')}; changing them does not break it`)
+    : null
+}
+
+// Any other trace: event_count, when stated, is compared with the events. It sits outside the chain,
+// so a mismatch is a note, not a failed check; on a broken chain a match is a note, not a pass.
+const TRACE_CHECKED = new Set(['events', 'final_digest', 'log_digest', 'event_count'])
+function traceLines(trace, chainOk) {
+  const n = trace.event_count
+  const count = !('event_count' in trace) ? null
+    : n === trace.events.length ? (chainOk ? ok : info)('event count', `event_count is ${n} and matches the events`)
+      : info('event count', `event_count (${n}) does not match the ${trace.events.length} events; event_count is outside the chain`)
+  return [count, outsideTheChain(trace, TRACE_CHECKED)].filter(Boolean)
+}
+
+// The position (from 1) of the first entry that is not a JSON object, or 0 when every one is.
+const firstNonObject = (list) => list.findIndex((entry) => !isObj(entry)) + 1
+
 function verifyTraceArtifact(trace) {
+  const at = firstNonObject(trace.events)
+  if (at) throw malformed(`event ${at} is not a JSON object`)
   const v = verifyChain(trace)
   // A failed TR-A002 line voids the trace with no code; code 2 stays reserved for a chain break.
-  const published = readsAsTrA002(trace.artifact) || trace.final_digest === TR_A002_FINAL_DIGEST ? trA002Lines(trace, v.ok) : []
+  const isTrA002 = readsAsTrA002(trace.artifact) || trace.final_digest === TR_A002_FINAL_DIGEST
+  const published = isTrA002 ? trA002Lines(trace, v.ok) : traceLines(trace, v.ok)
   const failed = published.find((line) => line.tone === 'bad')
   const lines = [info('detected', 'EpisodeTrace (events[] + final_digest) → verifyChain, offline')]
   if (v.ok) {
@@ -468,12 +532,14 @@ function verifyTraceArtifact(trace) {
     scope: valid
       ? 'A green chain means the event log is internally hash-linked and sealed — tamper-evident, not tamper-proof, and not by itself evidence that the events describe a real run.' +
         // TR-A002 has no score to re-run; every other trace keeps the env:verify limit.
-        (published.length ? '' : ' Re-scoring the recorded actions needs the pinned verifier via env:verify.')
+        (isTrA002 ? '' : ' Re-scoring the recorded actions needs the pinned verifier via env:verify.')
       : voidScope(firstBad(lines)),
   }
 }
 
 function verifyInclusionArtifact(value) {
+  const at = firstNonObject(value.proof.proof)
+  if (at) throw malformed(`proof step ${at} is not a JSON object`)
   const lines = [info('detected', 'Merkle inclusion proof (beneficiary + receipt + proof + root) → verifyReceiptInBatch, offline')]
   const v = verifyReceiptInBatch({ beneficiary: value.beneficiary, receipt: value.receipt }, value.proof, value.root)
   lines.push(
@@ -481,6 +547,12 @@ function verifyInclusionArtifact(value) {
       ? ok('included', `${v.reason} — ${value.proof.proof.length} sibling hash${value.proof.proof.length === 1 ? '' : 'es'} fold to root ${short(value.root)} (count-bound, ${value.proof.count} leaves)`)
       : bad('not included', v.reason),
   )
+  // The leaf binds the top-level beneficiary and receipt; the fold uses proof.leaf, proof.proof and proof.count.
+  const unchecked = [
+    ...Object.keys(value).filter((key) => !['beneficiary', 'receipt', 'proof', 'root'].includes(key)),
+    ...Object.keys(value.proof).filter((key) => !['leaf', 'proof', 'count'].includes(key)).map((key) => `proof.${key}`),
+  ]
+  if (v.ok) lines.push(...uncovered('not checked', 'these fields are not part of the leaf or the fold, and are not checked', unchecked))
   return {
     kind: 'inclusion',
     ok: v.ok,
@@ -491,7 +563,7 @@ function verifyInclusionArtifact(value) {
       : `Inclusion fails — ${v.reason}.`,
     lines,
     scope: v.ok
-      ? 'Proves this exact receipt + beneficiary sits inside the batch root, without revealing the other receipts. Whether the ROOT itself is authentic is a separate check: verify the Sigil that signed the root.'
+      ? 'Shows this receipt and beneficiary sit inside the batch root, without revealing the other receipts. Whether the ROOT itself is authentic is a separate check: verify the Origin Attestation that signed the root.'
       : voidScope(firstBad(lines)),
   }
 }
@@ -504,7 +576,7 @@ function unknownReport() {
     code: null,
     headline: 'This JSON does not match any Origin evidence artifact shape.',
     lines: [
-      info('expected one of', 'a Sigil (pubkey_jwk + signature + payload_digest)'),
+      info('expected one of', 'an Origin Attestation (pubkey_jwk + signature + payload_digest)'),
       info('…', 'a Crucible credential (credential_digest + config_digest), alone or as { credential, liveConfig, … }'),
       info('…', 'a ScoreReceipt (receipt_digest)'),
       info('…', 'an EpisodeTrace (events[] + final_digest)'),
@@ -524,7 +596,12 @@ function unknownReport() {
  * The report's formatScope is set beside VALID and UNTRUSTED only.
  */
 export async function verifyArtifact(value, opts = {}) {
-  const report = await verifyByKind(value, opts)
+  let report
+  try {
+    report = await verifyByKind(value, opts)
+  } catch (e) {
+    throw e instanceof NotVerifiable ? e : new NotVerifiable(UNEXPECTED, e instanceof Error ? e.message : String(e))
+  }
   const scoped = report.verdict === 'VALID' || report.verdict === 'UNTRUSTED'
   return { ...report, formatScope: scoped ? FORMAT_SCOPE[report.kind] ?? null : null }
 }

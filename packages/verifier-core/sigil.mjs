@@ -44,17 +44,17 @@ function b64ToBytes(b64) {
 }
 
 function requireSubtle() {
-  if (!SUBTLE) throw new Error('Web Crypto (crypto.subtle) unavailable — Sigil needs a secure context (Node ≥18 or a browser).')
+  if (!SUBTLE) throw new Error('Web Crypto (crypto.subtle) unavailable — signing and verifying need a secure context (Node ≥18 or a browser).')
   return SUBTLE
 }
 
-/** Generate a fresh ECDSA P-256 signing keypair. In the browser, keep the key non-extractable. */
+/**
+ * Generate a fresh ECDSA P-256 signing keypair. The private key is made non-extractable, so its
+ * bytes are never exported; Web Crypto always leaves the public key exportable for the JWK.
+ */
 export async function generateSigningKey() {
-  const subtle = requireSubtle()
-  const generated = await subtle.generateKey(KEY_ALG, true, ['sign', 'verify'])
-  const privatePkcs8 = await subtle.exportKey('pkcs8', generated.privateKey)
-  const privateKey = await subtle.importKey('pkcs8', privatePkcs8, KEY_ALG, false, ['sign'])
-  return { publicKey: generated.publicKey, privateKey }
+  const { publicKey, privateKey } = await requireSubtle().generateKey(KEY_ALG, false, ['sign', 'verify'])
+  return { publicKey, privateKey }
 }
 
 /**
@@ -105,7 +105,7 @@ export async function signSigil(payload, keyPair, opts = {}) {
  */
 export async function verifySigil(sigil, opts = {}) {
   if (!sigil || typeof sigil !== 'object' || !sigil.pubkey_jwk || !sigil.signature || typeof sigil.payload_digest !== 'string') {
-    return { ok: false, code: 4, reason: 'malformed Sigil (missing payload_digest, pubkey, or signature)' }
+    return { ok: false, code: 4, reason: 'malformed attestation (missing payload_digest, pubkey, or signature)' }
   }
   // 1) integrity — does the payload still hash to the digest that was signed?
   if (sha256(canonical(sigil.payload)) !== sigil.payload_digest) {
@@ -117,7 +117,7 @@ export async function verifySigil(sigil, opts = {}) {
   try {
     pub = await subtle.importKey('jwk', sigil.pubkey_jwk, KEY_ALG, true, ['verify'])
   } catch {
-    return { ok: false, code: 4, reason: 'malformed Sigil (public key is not a valid P-256 JWK)' }
+    return { ok: false, code: 4, reason: 'malformed attestation (public key is not a valid P-256 JWK)' }
   }
   const valid = await subtle.verify(SIGN_ALG, pub, b64ToBytes(sigil.signature), enc.encode(sigil.payload_digest))
   if (!valid) return { ok: false, code: 2, reason: 'signature is invalid for this payload + key' }

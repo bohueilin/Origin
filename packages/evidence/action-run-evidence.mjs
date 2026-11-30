@@ -248,7 +248,7 @@ export function validateActionRunEvidence(value, options = {}) {
       const signature = requireRecord(value.signature, 'signature', failures)
       if (signature) {
         exactKeys(signature, 'signature', ['key_id', 'key_epoch', 'sigil'], failures)
-        add(failures, nonEmptyString(signature.key_id) && Number.isSafeInteger(signature.key_epoch) && signature.key_epoch > 0 && isPlainRecord(signature.sigil), 'signature: invalid key metadata or Sigil')
+        add(failures, nonEmptyString(signature.key_id) && Number.isSafeInteger(signature.key_epoch) && signature.key_epoch > 0 && isPlainRecord(signature.sigil), 'signature: invalid key metadata or attestation')
       }
     }
     if (identity) {

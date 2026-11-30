@@ -205,6 +205,25 @@ for (const rel of REACT_COPY_GLOBS) {
   for (const { label, match } of checkText(src)) note(`${rel} (React copy): BANNED overclaim — ${label} (matched "${match}")`)
 }
 
+// Release 8, M11.5: what /verify prints comes from its detect module and the verifier-core package
+// (a bare import the walk above does not follow). Their strings meet the banned list, and they may
+// not call anything certified, say "proves" or name the format Sigil (its public name is Origin
+// Attestation; identifiers such as verifySigil do not match). Comments are stripped, as for React copy.
+// The evidence package's Action/Run checks also print their failures in the report.
+const VERIFIER_OUTPUT = [
+  'apps/origin-web/src/verify/detect.mjs',
+  'packages/evidence/action-run-evidence.mjs',
+  ...readdirSync(join(ROOT, 'packages/verifier-core')).filter((f) => f.endsWith('.mjs')).sort().map((f) => `packages/verifier-core/${f}`),
+]
+for (const rel of VERIFIER_OUTPUT) {
+  const src = codeCopy(readFileSync(join(ROOT, rel), 'utf8'))
+  for (const { label, match } of checkText(src)) note(`${rel} (verifier output): BANNED overclaim — ${label} (matched "${match}")`)
+  for (const [re, why] of [[/certified/i, 'a configuration or result called certified'], [/\bproves\b/i, '"proves" outside the settled maxim'], [/\bSigil\b/, 'the format named Sigil']]) {
+    const match = src.match(re)
+    if (match) note(`${rel} (verifier output): ${why} (matched "${match[0]}")`)
+  }
+}
+
 // Text that will be rasterized is linted from its reproducible source.
 const captionsDir = join(WEB, 'scripts/captions')
 const captions = existsSync(captionsDir) ? readdirSync(captionsDir).filter(file => file.endsWith('.json')).sort().map(file => ({

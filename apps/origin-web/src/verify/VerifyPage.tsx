@@ -18,7 +18,7 @@ import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
-import { KIND_LABELS, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
+import { KIND_LABELS, NotVerifiable, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
 import type { ArtifactKind, ReportLine, ReportResult, VerifyReport } from './detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 import type { PolicyEvaluation, PolicyEvaluationReplay, PolicyEvaluationSummary } from '@origin/verifier-core/policyEvaluation'
@@ -42,7 +42,8 @@ const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
 
 const liveKeyExamples = new Set<ExampleKind>(['sigil', 'factory'])
 
-// An opened file is read in this tab only; a larger one is refused before it is read.
+// An opened file is read in this tab only; a larger one is refused before it is read. Text in the
+// box is held to the same limit before it is verified.
 const MAX_FILE_BYTES = 256 * 1024
 
 // Each format as the detection table names it, in its order, with its verdict codes in plain words.
@@ -294,6 +295,8 @@ export function VerifyPage() {
   const [thumbprint, setThumbprint] = useState('')
   const [report, setReport] = useState<(VerifyReport & { score: Score | null }) | null>(null)
   const [error, setError] = useState<string | null>(SHARED.error)
+  // The browser's own words for an unexpected verifier error, kept out of the result sentence.
+  const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [notes, setNotes] = useState<string[]>(SHARED.notes)
   const [tampered, setTampered] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -322,6 +325,7 @@ export function VerifyPage() {
     setFeedback(0)
     setReport(null)
     setError(null)
+    setErrorDetail(null)
     setNotes([])
   }
 
@@ -335,6 +339,7 @@ export function VerifyPage() {
     setNotes(nextNotes)
     setReport(null)
     setError(null)
+    setErrorDetail(null)
   }
 
   const loadExample = async (kind: ExampleKind) => {
@@ -448,7 +453,15 @@ export function VerifyPage() {
     }
     setArrivalPress(fromArrival)
     setChecked(null)
+    setErrorDetail(null)
     const revision = inputRevision.current
+    const bytes = new TextEncoder().encode(source).length
+    if (bytes > MAX_FILE_BYTES) {
+      setReport(null)
+      setError(`the text to verify is ${Math.ceil(bytes / 1024)} KB; the limit is 256 KB, as for an opened file. Nothing was verified.`)
+      setFeedback(count => count + 1)
+      return
+    }
     setBusy(true)
     try {
       const parsed = parseArtifact(source)
@@ -469,7 +482,9 @@ export function VerifyPage() {
     } catch (e) {
       if (revision === inputRevision.current) {
         setReport(null)
-        setError(e instanceof Error ? e.message : String(e))
+        // verifyArtifact throws NotVerifiable only: one fixed sentence, the same in every browser.
+        setError(e instanceof NotVerifiable ? e.message : 'This record could not be checked. Nothing was verified.')
+        setErrorDetail(e instanceof NotVerifiable ? e.detail : e instanceof Error ? e.message : String(e))
       }
     } finally {
       if (revision === inputRevision.current) setFeedback(count => count + 1)
@@ -608,6 +623,12 @@ export function VerifyPage() {
                   <div className="vfy-verdict vfy-verdict--bad">
                     <b>NOT VERIFIABLE</b><span>{error}</span>
                   </div>
+                ) : null}
+                {error && errorDetail ? (
+                  <details className="workspace-details vfy-error-detail">
+                    <summary>The browser's message</summary>
+                    <code>{errorDetail}</code>
+                  </details>
                 ) : null}
                 {report && verdictTone ? (
                   <div className={`vfy-verdict vfy-verdict--${verdictTone}`}>

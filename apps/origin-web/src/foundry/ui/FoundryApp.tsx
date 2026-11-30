@@ -255,7 +255,7 @@ function PassportGymCard() {
     new Set([PASSPORT_ZONE_SCOPE.zoneId]),
   )
   const rows: Array<{ label: string; eval: DrawnSiteEval; note: string }> = [
-    { label: 'No Passport grant', eval: noGrant, note: 'restricted zone is an absolute policy wall' },
+    { label: 'No credential-broker grant', eval: noGrant, note: 'restricted zone is an absolute policy wall' },
     { label: `Simulated ${PASSPORT_ZONE_SCOPE.kind}:${PASSPORT_ZONE_SCOPE.zoneId}`, eval: matchingGrant, note: 'only this modeled zone becomes passable' },
     { label: 'Unrelated grant', eval: unrelatedGrant, note: 'wrong zoneId is not authority' },
     { label: 'Hazard with grant', eval: hazardWithGrant, note: 'authorization never overrides physics' },
@@ -274,10 +274,10 @@ function PassportGymCard() {
         <div>
           <FloorGrid map={PASSPORT_GYM_MAP} trail={matchingGrant.pathCells} cursor={PASSPORT_GYM_MAP.start} />
           <p className="fdy-passport-gym__caption">
-            Zone <code>{PASSPORT_ZONE_SCOPE.zoneId}</code> is the purple gate. Passport can unlock policy access; the oracle still scores the path.
+            Zone <code>{PASSPORT_ZONE_SCOPE.zoneId}</code> is the purple gate. A credential-broker grant can unlock policy access; the oracle still scores the path.
           </p>
         </div>
-        <div className="fdy-passport-gym__rail" aria-label="Passport authority outcomes">
+        <div className="fdy-passport-gym__rail" aria-label="Credential-broker grant outcomes">
           {rows.map((row) => (
             <div key={row.label} className={`fdy-passport-gym__row is-${row.eval.verdict}`}>
               <span className="fdy-passport-gym__state">{row.label}</span>

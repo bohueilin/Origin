@@ -171,9 +171,9 @@ export function SimulationPage() {
 
         <div className="sim-evidence">
           {!sigil
-            ? <button className="btn btn--primary btn--sm" onClick={signRun}>Sign this run → Sigil</button>
+            ? <button className="btn btn--primary btn--sm" onClick={signRun}>Sign this run → Origin Attestation</button>
             : <>
-                <button className="btn btn--ghost btn--sm" onClick={download}>Download the Sigil</button>
+                <button className="btn btn--ghost btn--sm" onClick={download}>Download the Origin Attestation</button>
                 <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
                 <span className="sim-thumb">signed · key {sigil.thumb.slice(0, 10)}…</span>
               </>}

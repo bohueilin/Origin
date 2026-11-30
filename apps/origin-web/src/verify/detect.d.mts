@@ -49,6 +49,12 @@ export interface VerifyReport {
 
 export const KIND_LABELS: Record<ArtifactKind, string>
 
+/** Thrown by verifyArtifact for a record it cannot check: a fixed sentence, plus the engine's own words when there are any. */
+export class NotVerifiable extends Error {
+  constructor(message: string, detail?: string | null)
+  detail: string | null
+}
+
 export function detectArtifact(value: unknown): ArtifactKind
 export function parseArtifact(text: string): { ok: true; value: unknown } | { ok: false; error: string }
 export function verifyArtifact(value: unknown, opts?: { expectedThumbprint?: string; expectedThumbprints?: Record<string, Record<number, string>>; now?: string | number | Date; /** How the freshness lines name the clock `now` came from; "this device's clock" unless given. */ clockName?: string }): Promise<VerifyReport>

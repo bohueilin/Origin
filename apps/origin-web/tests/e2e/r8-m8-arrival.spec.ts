@@ -273,7 +273,7 @@ test('M8.1: /verify with no link shows no arrival bar and no example label', asy
 
 for (const [route, sign, download] of [
   ['/proving-ground', 'Sign synthetic floor evidence', 'Download signed floor evidence'],
-  ['/simulation', 'Sign this run → Sigil', 'Download the Sigil'],
+  ['/simulation', 'Sign this run → Origin Attestation', 'Download the Origin Attestation'],
   ['/operations', 'Sign synthetic shift evidence', 'Download signed shift evidence'],
 ] as const) {
   test(`M8.2: the Re-verify link on ${route} carries the signed record to /verify`, async ({ page }) => {

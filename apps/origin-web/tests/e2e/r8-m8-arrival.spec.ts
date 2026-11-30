@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Request } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 import { readFile } from 'node:fs/promises'
 import { verifyArtifact } from '../../src/verify/detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
@@ -229,14 +229,12 @@ test('M8.1: a record past its freshness window reads VOID after the press', asyn
   await expect(page.locator('.vfy-verdict b')).toHaveText(expected.verdict)
 })
 
-test('M8.1: the arrival state passes axe, as /verify does at rest', async ({ page, browserName }) => {
-  // The suite runs Chromium; in the WebKit build used for manual checks axe-core stalls the page.
-  test.skip(browserName === 'webkit', 'axe-core stalls this page in WebKit under automation')
+test('M8.1: the arrival state passes axe, as /verify does at rest', async ({ page }) => {
   await (await referenceLink(page)).click()
   await page.waitForURL('**/verify')
   await firstScreen(page)
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
 
 test('M8.1: after an edit, the bar puts the link record back and checks it', async ({ page }) => {

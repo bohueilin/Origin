@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:fonts": "node scripts/e2e-fonts.mjs",
+    "test:e2e:engines": "node scripts/e2e-engines.mjs",
     "og:generate": "node scripts/generate-og-card.mjs",
     "og:cards": "node scripts/og-cards.mjs",
     "og:cards:check": "node scripts/og-cards.mjs --check",

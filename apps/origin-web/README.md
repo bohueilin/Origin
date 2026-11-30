@@ -79,6 +79,32 @@ npm --prefix apps/origin-web run test:e2e -- tests/e2e/smoke.spec.ts tests/e2e/i
 It runs public mode plus one isolated loopback-demo consent test. Foundry/provider requests
 are intercepted and must remain at zero in the covered flows.
 
+### Full local gate order
+
+Before a release commit, in this order. Run one Playwright suite at a time: the e2e suite and
+the engines check share dev-server ports 5290 and 5291, and the fallback-font check uses 5292
+and 5293.
+
+```bash
+make gates-all                                              # repository root
+node scripts/check-preserved-files.mjs                      # names gates-summary.json, which gates-all rewrites
+git checkout -- apps/origin-web/public/trust/gates-summary.json
+node scripts/check-preserved-files.mjs                      # now clean
+node scripts/honesty-lint.mjs
+cd apps/origin-web
+npm test
+npx eslint . --max-warnings=0
+node scripts/css-version-lint.mjs
+npm run gates
+npm run test:e2e
+npm run test:e2e:fonts                                      # Verdana and DejaVu Sans
+npm run test:e2e:engines                                    # core specs in WebKit, then Firefox
+cd ../.. && node scripts/check-preserved-files.mjs          # last
+```
+
+`test:e2e:engines` uses the WebKit and Firefox builds Playwright expects and downloads nothing;
+`playwright.engines.config.ts` says how to point it at a build already on the machine.
+
 ## Deployment
 
 Production release is human-dispatched, main-ref-bound, protected-Environment-gated, and

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Measured WCAG 2 A/AA accessibility gate. Fails the build on any serious or critical
 // violation — the real "page test validation" the product is held to.
@@ -46,7 +46,7 @@ for (const [name, path] of PAGES) {
         await page.screenshot({ path: testInfo.outputPath(`${name}-viewport.png`), fullPage: false })
       }
     }
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+    const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
     const bad = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
     const summary = bad.map((v) => `${v.id} (${v.impact}) x${v.nodes.length} — ${v.help}\n${v.nodes.map(n => `${n.target.join(', ')}: ${n.failureSummary}`).join('\n')}`).join('\n')
     expect(summary, summary || 'no serious/critical violations').toBe('')

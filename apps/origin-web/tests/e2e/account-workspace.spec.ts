@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Exercise the real auth provider and account components. Only their network boundary
 // is replaced: no session, customer record, or mutation leaves this browser test.
@@ -148,7 +148,7 @@ test('account overview remains accessible and fits the viewport', async ({ page 
   await expect(page.locator('.cset-loading')).toHaveCount(0)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   expect(overflow, 'the account workspace should fit without horizontal page scrolling').toBe(false)
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
   const failures = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(failures.map((v) => `${v.id}: ${v.help}`).join('\n')).toBe('')
   await page.screenshot({ path: testInfo.outputPath('account-overview.png'), fullPage: true })

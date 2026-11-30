@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Release 8, M3 — the /proving-ground tick readout, Step, "Back to tick 0" and "Reset view".
 //
@@ -842,7 +842,7 @@ test('M3: a readout sizer whose sentence changes with the tool or robot type is 
 
 test('M3: the playback stage passes axe in 2D and in 3D, with the new controls and the readout', async ({ page }) => {
   const scan = async (what: string) => {
-    const results = await new AxeBuilder({ page }).include('#pg-playback').withTags(['wcag2a', 'wcag2aa']).analyze()
+    const results = await axe(page).include('#pg-playback').withTags(['wcag2a', 'wcag2aa']).analyze()
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), what).toEqual([])
   }
   await open2D(page)

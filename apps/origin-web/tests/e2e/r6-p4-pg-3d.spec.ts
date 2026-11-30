@@ -487,7 +487,11 @@ test('the view holds still: 60 s paused with no frame drawn, 60 s of playing and
   }
   // The slab's box is a share of the canvas, so the canvas itself must not have changed size.
   const after = (await canvas.boundingBox())!
-  expect([after.width, after.height], 'the canvas kept its size').toEqual([size.width, size.height])
+  // Within 0.01 px, far below a visible change: Firefox's boundingBox() reports an unchanged
+  // 610 px canvas as 610.0000076 and later 610.0000153.
+  for (const side of ['width', 'height'] as const) {
+    expect(Math.abs(after[side] - size[side]), `the canvas kept its ${side} (px changed)`).toBeLessThan(0.01)
+  }
 })
 
 test('a page scroll across the canvas scrolls the page and leaves the view alone', async ({ page, isMobile }) => {

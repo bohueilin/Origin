@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Release 8, M2 — the one-click check on /verify and the preset matrix on /reference-check.
 //
@@ -71,7 +71,7 @@ const textSizes = (root: Locator) => root.evaluate((el) => {
   return sizes
 })
 async function expectNoSeriousViolations(page: Page, root: string, at: string) {
-  const results = await new AxeBuilder({ page }).include(root).withTags(['wcag2a', 'wcag2aa']).analyze()
+  const results = await axe(page).include(root).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.html}`), at).toEqual([])
 }
 

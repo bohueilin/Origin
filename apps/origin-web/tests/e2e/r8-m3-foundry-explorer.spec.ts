@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Release 8, M3 — the single-cell check on /foundry's sample floor.
 //
@@ -576,7 +576,7 @@ test('M3: without JavaScript the page shows the drawing and no single-cell check
 test('M3: the figure and the panel pass axe at rest and with a cell blocked', async ({ page }) => {
   await open(page)
   const scan = async (what: string) => {
-    const results = await new AxeBuilder({ page }).include('.fdy-read').withTags(['wcag2a', 'wcag2aa']).analyze()
+    const results = await axe(page).include('.fdy-read').withTags(['wcag2a', 'wcag2aa']).analyze()
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), what).toEqual([])
   }
   await scan('at rest')

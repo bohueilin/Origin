@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 import { createHash } from 'node:crypto'
 
 // Collect console errors + page errors so a "clean console" is a hard assertion, not a hope.
@@ -1009,8 +1009,8 @@ test('wave 5: an /operations shift with one counted collision event fails its ta
   await page.locator('.ops-wave').nth(1).click()
   await expect(page.locator('#ops-caption')).toHaveText(/^Wave 2 · escalate · \d+% utilization · 1 collision event$/)
   // The red L0 verdict and collision tile appear only in this state, so axe checks it here too.
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
 
 test('wave 5: /proving-ground shows no tier and signs a synthetic floor evaluation', async ({ page }) => {

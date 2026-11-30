@@ -108,6 +108,10 @@ for (const [label, answer] of FAILURES) {
 
 test('M7.1: no answer in 10 s leaves "Sending" for the not-sent state; Cancel never moves', async ({ page }, info) => {
   test.setTimeout(45_000)
+  // The deadline is read on the page's own clock. On the wall clock the old 1 s window had to
+  // absorb late engine timers (up to 446 ms measured in Firefox) and expect()'s poll interval
+  // (up to about 500 ms), and it failed once in Firefox under load.
+  await page.clock.install()
   await page.setViewportSize(sizeFor(info.project.name))
   await page.route('**/api/lead', () => { /* never answers */ })
   await openAndFill(page)
@@ -115,15 +119,20 @@ test('M7.1: no answer in 10 s leaves "Sending" for the not-sent state; Cancel ne
   const cancel = page.locator('#lead-form > .modal__actions [data-close-lead]')
   await submit.focus()
   const before = await cancel.boundingBox()
+  // From here the page's time moves only by runFor.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1_000)
   await page.keyboard.press('Enter')
-  const started = Date.now()
   await expect(submit).toHaveText('Sending…')
   // Busy, but still focused, and still where it was.
   await expect(submit).toBeFocused()
   await expect(submit).toHaveAttribute('aria-disabled', 'true')
   expect(await cancel.boundingBox()).toEqual(before)
-  await expect(page.locator('#lead-unsent h3')).toBeVisible({ timeout: 11_000 })
-  expect(Date.now() - started).toBeLessThan(11_000)
+  // 1 ms short of 10 s it is still sending; at 10 s it shows the not-sent state.
+  await page.clock.runFor(9_999)
+  await expect(submit).toHaveText('Sending…')
+  await expect(page.locator('#lead-unsent')).toBeHidden()
+  await page.clock.runFor(1)
+  await expect(page.locator('#lead-unsent h3')).toBeVisible()
   await expect(submit).not.toHaveText('Sending…')
   expect(await page.locator('#lead-modal').innerText()).not.toMatch(/received/i)
   expect(await inDialogView(page, '#lead-unsent-addr')).toBe(true)

@@ -810,6 +810,36 @@ for (const [width, height] of PHONES) test(`M3: at ${width} px the editor readou
   expect(spans.filter((s) => !/: (\d) to \1 lines, \1 at rest$/.test(s)).length, spans.join('\n')).toBeGreaterThan(0)
 })
 
+// Release 8 first cut. The readout's unseen sizers draw their sentence as generated content,
+// `content: attr(data-size)`. WebKit updated that content when the attribute was rewritten in
+// place but kept the old text's layout, so after a tool or robot-type change a five-line
+// sentence was held at four lines' height (the test above, in WebKit at 360 and 375 px). A
+// sizer whose sentence changes is now a new element. This holds that in any engine; the layout
+// itself is held by the test above, which sees the fault only when it runs in WebKit.
+test('M3: a readout sizer whose sentence changes with the tool or robot type is a new element, not a rewritten one', async ({ page }) => {
+  await open2D(page)
+  const mark = () => page.locator('.grid-readout-size').evaluateAll((spans) => spans.forEach((s) => {
+    (s as HTMLElement & { was?: string }).was = (s as HTMLElement).dataset.size
+  }))
+  const rewritten = () => page.locator('.grid-readout-size').evaluateAll((spans) => {
+    const now = spans as (HTMLElement & { was?: string })[]
+    return { rewritten: now.filter((s) => s.was !== undefined && s.was !== s.dataset.size).map((s) => s.dataset.size), fresh: now.filter((s) => s.was === undefined).length }
+  })
+  await mark()
+  await tool(page, 'Robot').click()
+  await expect(tool(page, 'Robot')).toHaveAttribute('aria-pressed', 'true')
+  const types = page.getByRole('group', { name: 'Robot type to place' }).getByRole('button')
+  for (let i = 0; i < await types.count(); i++) {
+    await types.nth(i).click()
+    await expect(types.nth(i)).toHaveAttribute('aria-pressed', 'true')
+    const seen = await rewritten()
+    expect(seen.rewritten, `robot type ${i + 1}: a sizer kept its element and changed its sentence`).toEqual([])
+    // The check is of something: the change gave some cells a new sentence.
+    if (i === 0) expect(seen.fresh, 'the Robot tool changed no sentence').toBeGreaterThan(0)
+    await mark()
+  }
+})
+
 test('M3: the playback stage passes axe in 2D and in 3D, with the new controls and the readout', async ({ page }) => {
   const scan = async (what: string) => {
     const results = await new AxeBuilder({ page }).include('#pg-playback').withTags(['wcag2a', 'wcag2aa']).analyze()

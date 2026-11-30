@@ -373,7 +373,10 @@ function GridReadout({ map, look, rest, tool, toolPhrase, activeFleet, paintType
     })
   }, [map, tool, toolPhrase, activeFleet, paintType, fallbackEmb])
   const sizes = useMemo(
-    () => [rest, ...cells].map((text, i) => <span key={i} className="grid-readout-size" aria-hidden="true" data-size={text} />),
+    // Keyed by the sentence, not only its place: a changed sentence mounts a new span. WebKit
+    // updates `content: attr(data-size)` when the attribute is rewritten but keeps the old
+    // generated text's layout (measured: a five-line sentence held at four lines' height).
+    () => [rest, ...cells].map((text, i) => <span key={`${i}:${text}`} className="grid-readout-size" aria-hidden="true" data-size={text} />),
     [rest, cells],
   )
   const shown = look && look.x < map.width && look.y < map.height ? cells[look.y * map.width + look.x] : rest

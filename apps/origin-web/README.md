@@ -19,7 +19,7 @@ The proposed controlled execution path (proposed architecture, not deployed) spl
 - A browser-only synthetic policy reference check over declared configuration and a
   deterministic checked-in battery. It does not contact or execute the named agent.
 - A browser-session-signed Action/Run evidence envelope. The session key is unpinned,
-  so intact demo evidence correctly verifies as untrusted by default and does not prove
+  so intact demo evidence verifies as untrusted by default and does not prove
   a provider or real-world effect.
 - Offline verification and tamper/config-drift demonstrations.
 - Deterministic simulation and route/map evaluators using route-summary and map-derived
@@ -28,8 +28,8 @@ The proposed controlled execution path (proposed architecture, not deployed) spl
   backend or provider request.
 
 The proposed runtime gate/proxy and proposed hosted verification API are design artifacts,
-not generally deployed public capabilities. Origin issues evidence; a customer's gate and
-risk owner retain release authority.
+not generally deployed public capabilities. Origin's checks produce evidence; a customer's gate
+and named risk owner keep the release decision.
 
 ## Foundry authority and data flow
 

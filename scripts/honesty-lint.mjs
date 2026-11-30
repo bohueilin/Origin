@@ -796,6 +796,17 @@ const LAUNCH_CONTRACTS = [
       [/Gemma\s+proposes[.,]\s+Origin\s+verifies/i, 'the RSI lab line presented as the site maxim'],
     ],
   })),
+  // Release 8, W1B (M14.5, ED-15): the repository front pages behind "Source on GitHub" use the
+  // site's wording, not phrases the site has retired. \s+ because Markdown wraps lines.
+  ...['README.md', 'PROJECT_OVERVIEW.md', 'apps/origin-web/README.md'].map((file) => ({
+    file,
+    forbid: [
+      [/independent\s+verification/i, 'an affirmative "independent" about Origin\'s own checks'],
+      [/Origin\s+issues\s+evidence/i, 'Origin-issued evidence (the public demo\'s evidence is not Origin-issued)'],
+      [/sandbox\s+trace/i, 'a sandbox trace (TR-A002 is a machine-emitted trace of a scripted scenario)'],
+      [/correctly\s+verifies/i, '"correctly", a word the site avoids'],
+    ],
+  })),
 ]
 
 for (const contract of LAUNCH_CONTRACTS) {
@@ -811,6 +822,15 @@ for (const contract of LAUNCH_CONTRACTS) {
   }
   for (const [re, why] of contract.require ?? []) {
     if (!re.test(text)) note(`${contract.file}: REQUIRED launch disclosure removed — ${why}`)
+  }
+}
+
+// Release 8, W1B (M14.6, SG-15): a root Markdown file that says "private-pilot" describes an
+// earlier state (no pilot exists), so it must open with a historical banner in its first five lines.
+for (const rel of readdirSync(ROOT).filter((f) => f.endsWith('.md')).sort()) {
+  const text = readFileSync(join(ROOT, rel), 'utf8')
+  if (/private-pilot/i.test(text) && !/historical/i.test(text.split('\n').slice(0, 5).join('\n'))) {
+    note(`${rel}: says "private-pilot" without a historical banner in its first five lines`)
   }
 }
 

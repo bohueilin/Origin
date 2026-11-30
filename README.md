@@ -9,8 +9,8 @@
 **A public trust layer, evidence format, and working demos for AI evidence review.**
 
 A capable agent and an authorized action are different things. Origin makes that boundary
-inspectable through deterministic policy evaluations, configuration-bound artifacts, and
-independent verification. Its Physical AI demos explore the same evidence questions in bounded
+inspectable through deterministic policy evaluations, configuration-bound artifacts, and checks
+a reviewer can re-run. Its Physical AI demos explore the same evidence questions in bounded
 simulations.
 
 > Model proposes. Environment verifies. Gate decides. Trace proves.
@@ -30,8 +30,8 @@ The proposed controlled execution path (proposed architecture, not deployed) spl
 |---|---|
 | [Agent Reference Check](https://originphysicalai.com/reference-check) | A selected policy evaluated against deterministic synthetic support and IAM tasks, with a configuration-bound demo artifact. |
 | [Artifact verifier](https://originphysicalai.com/verify) | Offline integrity, tamper, and configuration-drift checks for supported artifact formats. |
-| [Evidence traces](https://originphysicalai.com/proof) | Clearly separated authored specimens, a downloadable machine-emitted sandbox trace, and the external evidence that has not yet been earned. |
-| [Verifier demos](https://originphysicalai.com/security) | Browser demonstrations of deterministic policy and permission checks. |
+| [Evidence traces](https://originphysicalai.com/proof) | Clearly separated authored specimens, a downloadable machine-emitted trace of a scripted scenario, and the external evidence that has not yet been earned. |
+| [Run the verifiers](https://originphysicalai.com/security) | Browser demonstrations of deterministic policy and permission checks. |
 | [Physical AI labs](https://originphysicalai.com/labs) | Robot, warehouse, fleet, and spatial examples in bounded simulations. |
 | [Trust center](https://originphysicalai.com/trust) | Claim boundaries, provenance, verification records, and data-handling limits. |
 
@@ -59,8 +59,8 @@ does not make the domains equivalent.
   to deploy remain separate checks.
 - **Verifier hardening:** Cobra and Chronos explore reward-hack discovery, verifier patches, and
   held-out evaluation. A verifier result is bounded by the verifier and its inputs.
-- **Release authority:** Origin issues evidence. The customer's gate and named risk owner retain
-  the deployment decision.
+- **Release authority:** Origin's checks produce evidence; a customer's gate and named risk owner
+  keep the release decision.
 
 ## What is in this repository
 

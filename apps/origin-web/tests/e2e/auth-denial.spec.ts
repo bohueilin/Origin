@@ -210,3 +210,81 @@ test('a refused OAuth return does not spin the retry loop', async ({ page }) => 
   // One restore per mount (StrictMode mounts twice in dev), never one per retry.
   expect(refreshes, calls.join('\n')).toBeLessThan(5)
 })
+
+// ---------------------------------------------------------------------------
+// The forward destination (`next`)
+// ---------------------------------------------------------------------------
+
+// /auth forwards in three ways: on load with a restorable session, after a password
+// sign-in on the form, and after a Google return, which reads the destination stored
+// before leaving. In each, a destination off this origin or outside http(s) is replaced
+// by the default, and a path on this origin is still followed.
+const MARKER = 'next-marker'
+const FORWARDS: { name: string; offSite: string; arrive: (page: import('@playwright/test').Page, next: string) => Promise<void> }[] = [
+  {
+    name: 'on load with a restorable session',
+    offSite: '//offsite.example',
+    arrive: async (page, next) => {
+      await stubSession(page, { id: 'owner-1', email: OWNER })
+      await page.addInitScript(() => { window.localStorage.setItem('origin.auth.session', '1') })
+      await page.goto('/auth?next=' + encodeURIComponent(next))
+    },
+  },
+  {
+    name: 'after a password sign-in',
+    offSite: 'HtTpS://offsite.example',
+    arrive: async (page, next) => {
+      await stubSession(page, null)
+      await page.route('**/api/auth/sessions', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'stub-access-token', user: { id: 'owner-1', email: OWNER } }),
+      }))
+      await page.goto('/auth?next=' + encodeURIComponent(next))
+      await page.locator('.ap-alt .ap-link').click() // sign-ups are paused; switch to sign-in
+      await page.locator('input[type=email]').fill('fixture@example.test')
+      await page.locator('input[type=password]').fill('fixture-only-pass')
+      await page.locator('.ap-submit').click()
+    },
+  },
+  {
+    name: 'after a Google return (stored destination)',
+    offSite: '/\\offsite.example',
+    arrive: async (page, next) => {
+      await stubSession(page, { id: 'owner-1', email: OWNER })
+      await page.addInitScript((v) => { window.sessionStorage.setItem('origin.auth.next', v) }, next)
+      await page.goto('/auth?insforge_code=stub')
+    },
+  },
+]
+
+for (const f of FORWARDS) {
+  const cases: [string, string][] = [
+    ['an off-site value', f.offSite],
+    ['a non-http(s) scheme', `javascript:void(document.title='${MARKER}')`],
+  ]
+  for (const [kind, next] of cases) {
+    test(`forward ${f.name}: ${kind} is replaced by /admin`, async ({ page }) => {
+      const offSite: string[] = []
+      page.on('request', (r) => { if (new URL(r.url()).hostname === 'offsite.example') offSite.push(r.url()) })
+      await f.arrive(page, next)
+      await expect(page).toHaveURL(/\/admin$/)
+      expect(await page.title()).not.toBe(MARKER)
+      expect(offSite).toEqual([])
+    })
+  }
+
+  test(`forward ${f.name}: a path on this origin is followed`, async ({ page }) => {
+    await f.arrive(page, '/passport?x=1')
+    await expect(page).toHaveURL(/\/passport\?x=1$/)
+  })
+}
+
+test('a Google sign-in stores the default when the given destination is off this origin', async ({ page }) => {
+  // The value written before leaving for Google is the checked one, not the raw query.
+  await page.goto('/auth?next=' + encodeURIComponent('//offsite.example'))
+  await page.locator('.ap-alt .ap-link').click() // sign-ups are paused; switch to sign-in
+  await page.locator('.ap-google').click()
+  await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem('origin.auth.next')))
+    .toBe('/admin')
+})

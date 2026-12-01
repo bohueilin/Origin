@@ -569,7 +569,8 @@ test('wave 2: /verify loads the published TR-A002 trace byte for byte; a tamper 
 
   const verify = page.getByRole('button', { name: 'Verify', exact: true })
   const verdict = page.getByRole('status').locator('.vfy-verdict')
-  const log = page.locator('.vfy-log')
+  // Since Release 8, T2A.8 the lines sit in up to three lists (failed, Checked, notes) in the card.
+  const log = page.locator('.vfy-result')
   await verify.click()
   await expect(verdict.locator('b')).toHaveText(/^VALID$/)
   await expect(verdict).toContainText('code 0')

@@ -441,11 +441,18 @@ function verifyReceiptArtifact(receipt) {
 // Top-level TR-A002 fields that the chain or a line below checks; every other one is outside the chain.
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
-const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
-// A name that reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters (such as
-// U+200B), with every dash made "-" and upper-cased. Look-alike letters from other scripts are not folded.
+export const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
+// Origin's trace names are printable ASCII. A name with any other character (a letter from another
+// script, a fullwidth or math form, a dash other than "-", an invisible character) cannot be told
+// apart from TR-A002 by eye, so it is checked against the published digest as a TR-A002 claim. An
+// ASCII name reads as TR-A002 once trimmed and upper-cased, with the letter O read as zero.
 const readsAsTrA002 = (name) =>
-  typeof name === 'string' && name.trim().normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\p{Pd}/gu, '-').toUpperCase() === 'TR-A002'
+  typeof name === 'string' && (/[^\x20-\x7E]/.test(name) || name.trim().toUpperCase().replaceAll('O', '0') === 'TR-A002')
+// A name's code points as U+XXXX, at most 40, so a visitor can see what the name really is.
+const codePoints = (name) => {
+  const all = [...name].map((c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
+  return all.slice(0, 40).join(' ') + (all.length > 40 ? ' …' : '')
+}
 
 // The checks scripts/verify-tr-a002.mjs makes beyond the chain. The `sandbox` fields are labels the
 // generator writes: no line says or implies that a sandbox ran. On a broken chain, what the events
@@ -465,7 +472,7 @@ function trA002Lines(trace, chainOk) {
     published
       ? ok('published digest', `final_digest matches the published TR-A002 digest ${short(TR_A002_FINAL_DIGEST)}`)
       : bad('published digest', `this is not the published trace: final_digest ${short(trace.final_digest)} is not the published ${short(TR_A002_FINAL_DIGEST)}`),
-    n === events.length ? inside('event count', `event_count is ${n} and matches the events`) : bad('event count', `event_count (${n}) does not match the ${events.length} events`),
+    n === events.length ? inside('event count', `event_count is ${n} and matches the events`) : bad('event count', n === undefined ? `event_count is missing; the trace has ${events.length} events` : `event_count (${n}) does not match the ${events.length} events`),
     trace.sandbox === true
       ? ok('sandbox flag', 'the top-level field sandbox is true; it sits outside the chain and does not mean a sandbox ran')
       : bad('sandbox flag', 'the top-level field sandbox is not true'),
@@ -517,6 +524,7 @@ function verifyTraceArtifact(trace) {
     for (const f of v.failures) lines.push(bad('code 2', `chain break — ${f}`))
   }
   lines.push(...published)
+  if (typeof trace.artifact === 'string') lines.push(info('artifact name', `checked code points: ${codePoints(trace.artifact)}`))
   const valid = v.ok && !failed
   return {
     kind: 'trace',

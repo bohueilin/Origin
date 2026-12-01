@@ -8,7 +8,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, wri
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PROVING_GROUND_MAX_BYTES, PUBLIC_ROUTES, SHARED_STYLESHEETS, checkSurface } from './surface-check.mjs'
+import { PROVING_GROUND_MAX_BYTES, PUBLIC_ROUTES, SHARED_STYLESHEETS, checkSurface, unlinkedFiles } from './surface-check.mjs'
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..')
 const NOW = Date.parse('2026-11-30T12:00:00Z')
@@ -43,6 +43,35 @@ test('a personal address in a built script fails', () => {
   const dist = fixture()
   writeFileSync(join(dist, 'assets/auth-b2.js'), 'const OWNER = "someone@gmail.com"')
   assert.match(checkSurface(dist, NOW).join('\n'), /auth-b2\.js names a @gmail\.com address/)
+})
+
+// Release 8, T2A.13: every text file is read, and any common personal mail domain is caught as a
+// whole address; a bare token such as "@me" in bundled code is not an address.
+test('a personal address in a page or under another personal domain fails', () => {
+  let dist = fixture()
+  writeFileSync(join(dist, 'trust.html'), readFileSync(join(dist, 'trust.html'), 'utf8') + '<p>someone@gmail.com</p>')
+  assert.match(checkSurface(dist, NOW).join('\n'), /trust\.html names a @gmail\.com address/)
+  dist = fixture()
+  writeFileSync(join(dist, 'assets/page-a1.js'), 'const to = "someone@hotmail.com"')
+  assert.match(checkSurface(dist, NOW).join('\n'), /assets\/page-a1\.js names a @hotmail\.com address/)
+  dist = fixture()
+  writeFileSync(join(dist, 'data.json'), '{"contact":"a.b+c@proton.me"}')
+  assert.match(checkSurface(dist, NOW).join('\n'), /data\.json names a @proton\.me address/)
+})
+
+test('bundled tokens that are not addresses, and the site\'s own address, pass', () => {
+  const dist = fixture()
+  writeFileSync(join(dist, 'assets/page-a1.js'), 'x.on("@me");y["@live"];z="@media";w="security@originphysicalai.com"')
+  writeFileSync(join(dist, 'logo.png'), 'binary someone@gmail.com is skipped')
+  assert.deepEqual(checkSurface(dist, NOW), [])
+})
+
+test('a file no page, script or style names is listed as unlinked, as a warning only', () => {
+  const dist = fixture()
+  writeFileSync(join(dist, 'assets/orphan-z9.js'), 'console.log(1)')
+  assert.deepEqual(checkSurface(dist, NOW), [])
+  assert.ok(unlinkedFiles(dist).includes('assets/orphan-z9.js'))
+  assert.ok(!unlinkedFiles(dist).includes('assets/page-a1.js'))
 })
 
 test('a public route that preloads the sign-in SDK fails', () => {

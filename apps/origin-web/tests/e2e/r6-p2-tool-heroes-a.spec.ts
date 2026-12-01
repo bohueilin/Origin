@@ -277,6 +277,9 @@ test('release 6 phase 2: before anything is verified, the /verify result card pr
   await expect(verdict(page)).toContainText('Episode trace code 0: intact')
   await expect(result.locator('.vfy-preview')).toHaveCount(0)
   await expect(result.locator('.workspace-empty')).toHaveCount(0)
+  // Since Release 8, T2A.8 a VALID report's lines sit in closed groups: open the first, then its line shows.
+  await result.locator('.vfy-group > summary').first().click()
+  await expect(result.locator('.vfy-group').first()).toHaveAttribute('open', '')
   await expect(result.locator('.vfy-log li').first()).toBeVisible()
   // The preview's labels are the real report's own.
   await expect(result.locator('.vfy-note b').filter({ hasText: 'What this establishes' })).toHaveText('What this establishes:')

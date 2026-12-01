@@ -116,7 +116,7 @@ test('pass 2 phase 2: a reproduced 1.1.0 result reads as a scorecard with the st
 
   // The card stays above the headline and the log.
   const tops = await page.locator('.vfy-result').evaluate((result) =>
-    ['.vfy-score', '.section__lede', '.vfy-log'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
+    ['.vfy-score', '.section__lede', ':is(.vfy-log, .vfy-group)'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
   expect(tops[0]).toBeLessThan(tops[1])
   expect(tops[1]).toBeLessThan(tops[2])
   expect(await motion(card)).toEqual({ animations: 0, named: 0, smil: 0 })

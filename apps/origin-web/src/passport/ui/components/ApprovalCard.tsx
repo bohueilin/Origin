@@ -15,7 +15,7 @@ export function ApprovalCard({
 }) {
   const resolved = packet.status !== 'pending'
   return (
-    <div className={`pp-approval pp-approval-${packet.status} ${active ? 'pp-approval-active' : ''}`}>
+    <div className={`pp-approval pp-approval-${packet.status} ${active ? 'pp-approval-active' : ''}`} data-approval-id={packet.approval_id}>
       <div className="pp-approval-head">
         <span className="pp-approval-flag">⚠ Approval required</span>
         <span className="pp-approval-type">{packet.action_type}</span>

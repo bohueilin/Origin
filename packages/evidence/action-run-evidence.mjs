@@ -194,7 +194,10 @@ function validateCompleteness(completeness, now, capMs, failures) {
       const windowMs = capMs === undefined ? fresh.max_age_ms : Math.min(fresh.max_age_ms, capMs)
       const actual = nowMs <= observedMs + windowMs ? 'fresh' : 'stale'
       if (actual === fresh.status) return null
-      const failure = `freshness: declared ${fresh.status} but evaluates ${actual}`
+      // A deleted status is named as missing, not printed as "undefined".
+      const failure = fresh.status === undefined
+        ? `freshness.status is missing; the record's window evaluates ${actual}`
+        : `freshness: declared ${fresh.status} but evaluates ${actual}`
       // A record that declares itself stale while it is fresh contradicts itself: that is not
       // a clock failure, so it stays a semantic failure.
       if (actual === 'fresh') failures.push(failure)

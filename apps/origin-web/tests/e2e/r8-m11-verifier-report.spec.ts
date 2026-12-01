@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { LOOKALIKES, rechained } from '../../src/verify/fixtures/lookalikeNames.mjs'
 
 // Release 8, M11: the verifier reports only what it checked. The report text is read from the
 // rendered page after each press; the unit suite (src/verify/reportsWhatChecked.test.ts) runs the
@@ -105,7 +107,16 @@ test('M11.3: malformed input reads one fixed sentence; text over 256 KB is refus
   await expect(page.locator('.vfy-error-detail')).toHaveCount(0)
 
   const big = JSON.stringify({ events: [], final_digest: 'x', padding: 'a'.repeat(300 * 1024) })
-  expect(await check(big)).toBe(`the text to verify is ${Math.ceil(big.length / 1024)} KB; the limit is 256 KB, as for an opened file. Nothing was verified.`)
+  const refusal = (kb: number) => `The text is ${kb} KB; this page checks up to 256 KB. Nothing was verified. ` +
+    'A record made with a preset on /reference-check is under 6 KB: check that you pasted one record.'
+  expect(await check(big)).toBe(refusal(Math.ceil(big.length / 1024)))
+  // T2A.9: one byte over 256 KB is refused; exactly 256 KB is checked (here it is malformed, not too large).
+  const errors: Error[] = []
+  page.on('pageerror', (e) => errors.push(e))
+  const edge = (n: number) => '{"events":[null],"final_digest":"abc"}'.padEnd(n, ' ')
+  expect(await check(edge(256 * 1024 + 1))).toBe(refusal(257))
+  expect(await check(edge(256 * 1024))).toBe('Malformed for its detected format: event 1 is not a JSON object. Nothing was verified.')
+  expect(errors).toEqual([])
 })
 
 test('W13: a /verify verdict clears when the record text changes', async ({ page }) => {
@@ -166,4 +177,16 @@ test('M11.5: the /security experiment 04 log does not call the allow-all preset 
   await panel.getByRole('button', { name: 'Run the allow-all baseline' }).click()
   await expect(log).toContainText('the allow-all preset is graded on the same battery')
   expect(await log.innerText()).not.toMatch(/naive/i)
+})
+
+test('T2A.5: a re-chained TR-A002 under a Cyrillic look-alike name reads VOID and shows its code points', async ({ page }) => {
+  const published = JSON.parse(readFileSync(new URL('../../public/proof/tr-a002.json', import.meta.url), 'utf8'))
+  const name = LOOKALIKES[0] // Cyrillic capital Te, then "R-A002"
+  expect(name.codePointAt(0)).toBe(0x0422)
+  await openVerify(page)
+  await box(page).fill(JSON.stringify(rechained(published, name), null, 2))
+  await page.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(verdict(page).locator('.vfy-verdict b')).toHaveText('VOID')
+  await expect(card(page).locator('.vfy-log li', { hasText: 'checked code points:' }))
+    .toContainText('U+0422 U+0052 U+002D U+0041 U+0030 U+0030 U+0032')
 })

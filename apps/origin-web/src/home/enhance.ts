@@ -12,7 +12,7 @@ export {} // ensure this file is treated as a module (required for `declare glob
 
 import './cinematic'
 import './captionTray'
-import { releaseStamp } from '../shared/gateStamp'
+import { releaseStamp, stampDate } from '../shared/gateStamp'
 
 type Gtag = (...args: unknown[]) => void
 declare global {
@@ -670,7 +670,7 @@ if (chainRoot && window.crypto?.subtle) {
           source?: string
           run_url?: string
         }
-        const when = (data.generated_at ?? '').slice(0, 10)
+        const when = stampDate(data.generated_at)
         const sha = /^[0-9a-f]{7,40}$/.test(data.commit ?? '') ? (data.commit ?? '').slice(0, 7) : ''
         // A release build (deploy-origin-web.yml) runs gates-all at the deployed commit
         // and stamps source/commit/run_url. Anything else is a local run.

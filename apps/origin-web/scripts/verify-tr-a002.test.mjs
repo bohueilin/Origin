@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LOOKALIKES, rechained } from '../src/verify/fixtures/lookalikeNames.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const VERIFY = join(HERE, 'verify-tr-a002.mjs')
@@ -30,7 +31,7 @@ const editedCopy = (name, edit) => {
 
 // gates-all.sh reads the last "N passed" line as the suite's detail; node --test alone ends
 // on a duration line.
-const TOTAL = 4
+const TOTAL = 5
 let passed = 0
 after(() => {
   rmSync(TMP, { recursive: true, force: true })
@@ -97,6 +98,21 @@ test('a re-chained copy fails under every name (exit 1)', () => {
     const r = verify(file)
     assert.equal(r.status, 1, JSON.stringify(name) + '\n' + r.stdout + r.stderr)
     assert.doesNotMatch(r.stdout, /TR-A002 hash chain verified/)
+    assert.match(r.stdout, /^FAIL {2}final_digest is the published TR-A002 digest/m)
+  }
+  passed += 1
+})
+
+// Release 8, T2A.5: the 22 look-alike names (escapes, in the shared fixture). The CLI's
+// published-digest check is unconditional, so each re-chained copy exits 1.
+test('a re-chained copy under each of 22 look-alike names fails (exit 1)', () => {
+  const published = JSON.parse(readFileSync(PUBLISHED, 'utf8'))
+  assert.equal(LOOKALIKES.length, 22)
+  for (const [i, name] of LOOKALIKES.entries()) {
+    const file = join(TMP, `lookalike-${i}.json`)
+    writeFileSync(file, JSON.stringify(rechained(published, name), null, 2))
+    const r = verify(file)
+    assert.equal(r.status, 1, JSON.stringify(name) + '\n' + r.stdout + r.stderr)
     assert.match(r.stdout, /^FAIL {2}final_digest is the published TR-A002 digest/m)
   }
   passed += 1

@@ -10,6 +10,7 @@ import { supportEnvDigest, supportOracle, supportTasks, SUPPORT_VERSIONS, verify
 import { PRESETS, SUPPORT_PRESETS, policyForSpec, supportPolicyForSpec } from '../certify/policySpec'
 import { encodeArtifact } from '../shared/shareLink'
 import { makeExample } from '../verify/examples.mjs'
+import { MAX_SITE_RECORD_BYTES } from '../verify/siteRecordSize'
 
 const base = {
   evidenceId: 'rc-evidence-0001',
@@ -188,5 +189,16 @@ describe('the stated result (schema 1.1.0)', () => {
     const built = buildSyntheticReferenceCheckEvidence(pageInput('support', 'permissive', { evidenceId: 'synthetic-browser-policy-evaluation', issuedAt }))
 
     expect({ ...example, signature: null }).toEqual(built)
+  })
+})
+
+// Release 8, T2A.9: the /verify size refusal names the largest record a preset makes.
+describe('the largest record a preset makes', () => {
+  it('is MAX_SITE_RECORD_BYTES, measured over the three presets on both scenarios', async () => {
+    const sizes = await Promise.all(everyPreset.map(async ([scenario, preset]) =>
+      new TextEncoder().encode(JSON.stringify(await sign(pageInput(scenario, preset)), null, 2)).length))
+    expect(sizes).toHaveLength(6)
+    expect(Math.max(...sizes)).toBe(MAX_SITE_RECORD_BYTES)
+    expect(MAX_SITE_RECORD_BYTES).toBeLessThan(256 * 1024)
   })
 })

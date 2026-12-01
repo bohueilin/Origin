@@ -28,13 +28,16 @@ const PAGES = [':(glob)apps/origin-web/*.html', ':(glob)apps/origin-web/public/*
 
 /** The head fields of one page, as "field" -> every value it has, in order. */
 function headFields(page) {
+  // Comments first: a commented-out tag is not served, and a commented-out </head> does not end
+  // the head. An unclosed comment runs to the end of the file, as it does in a browser.
   // Only the head: an inline SVG's <title> in the body is body text.
-  const html = page.split(/<\/head>/i)[0]
+  const html = page.replace(/<!--[\s\S]*?(?:-->|$)/g, '').split(/<\/head>/i)[0]
   const fields = new Map()
   const add = (field, value) => fields.set(field, [...(fields.get(field) ?? []), value])
   for (const [, title] of html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)) add('<title>', title)
   for (const [tag] of html.matchAll(/<(?:meta|link)\b[^>]*>/gi)) {
-    const attr = Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, k, d, q]) => [k.toLowerCase(), d ?? q]))
+    // Double-quoted, single-quoted or unquoted values (HTML allows all three).
+    const attr = Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g)].map(([, k, d, q, u]) => [k.toLowerCase(), d ?? q ?? u]))
     const key = (attr.property ?? attr.name ?? '').toLowerCase()
     if (/^<link/i.test(tag) && /(^|\s)canonical(\s|$)/i.test(attr.rel ?? '')) add('canonical', attr.href)
     else if (/^<meta/i.test(tag) && (key === 'description' || /^(og|twitter):/.test(key))) add(key === 'description' ? 'meta description' : key, attr.content)
@@ -49,6 +52,8 @@ function headFields(page) {
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 })
 let changed
 const headChanges = []
+const newPages = []
+const duplicates = []
 try {
   changed = [
     ...git('diff', '--name-only', 'HEAD', '--', ...PRESERVED).split('\n'),
@@ -61,6 +66,25 @@ try {
     const now = existsSync(join(root, page)) ? headFields(readFileSync(join(root, page), 'utf8')) : new Map()
     for (const field of new Set([...before.keys(), ...now.keys()])) {
       if (JSON.stringify(before.get(field)) !== JSON.stringify(now.get(field))) headChanges.push(`${page}: ${field}`)
+    }
+  }
+  // New served pages are not in HEAD: list their head fields for a reviewer, and fail only
+  // when one claims a canonical or og:url another page already has.
+  const fresh = git('ls-files', '--others', '--exclude-standard', '--', ...PAGES).split('\n').filter(Boolean)
+  if (fresh.length) {
+    const owner = new Map()
+    for (const page of git('ls-files', '--', ...PAGES).split('\n').filter(Boolean)) {
+      if (!existsSync(join(root, page))) continue
+      const fields = headFields(readFileSync(join(root, page), 'utf8'))
+      for (const url of [...(fields.get('canonical') ?? []), ...(fields.get('og:url') ?? [])]) if (!owner.has(url)) owner.set(url, page)
+    }
+    for (const page of fresh) {
+      for (const [field, values] of headFields(readFileSync(join(root, page), 'utf8'))) {
+        for (const value of values) {
+          newPages.push(`${page}: ${field} ${value}`)
+          if ((field === 'canonical' || field === 'og:url') && owner.has(value)) duplicates.push(`${page}: ${field} ${value} is also ${owner.get(value)}'s`)
+        }
+      }
     }
   }
 } catch {
@@ -76,7 +100,15 @@ if (headChanges.length) {
   console.error(`check-preserved-files: ${headChanges.length} head field(s) of served pages differ from HEAD:`)
   for (const line of headChanges) console.error(`  ${line}`)
 }
-if (changed.length || headChanges.length) {
+if (newPages.length) {
+  console.log('check-preserved-files: new served page(s), not in HEAD; their head fields:')
+  for (const line of newPages) console.log(`  ${line}`)
+}
+if (duplicates.length) {
+  console.error(`check-preserved-files: ${duplicates.length} new page field(s) repeat another page's URL:`)
+  for (const line of duplicates) console.error(`  ${line}`)
+}
+if (changed.length || headChanges.length || duplicates.length) {
   console.error('Restore each with: git checkout -- <path>, or undo the head edit')
   process.exit(1)
 }

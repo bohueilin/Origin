@@ -103,7 +103,21 @@ cd ../.. && node scripts/check-preserved-files.mjs          # last
 ```
 
 `test:e2e:engines` uses the WebKit and Firefox builds Playwright expects and downloads nothing;
-`playwright.engines.config.ts` says how to point it at a build already on the machine.
+`playwright.engines.config.ts` says how to point it at a build already on the machine, through
+the variables `ORIGIN_WEBKIT_EXECUTABLE` and `ORIGIN_FIREFOX_EXECUTABLE`. With `-- --plus` it
+also runs the later specs (`CORE_PLUS` in `scripts/e2e-engines.mjs`) and prints any failure not in
+`tests/e2e/engines-known-failures.json` as new.
+
+The guard lists every head field of a new, untracked served page, and fails only when that page
+repeats another page's canonical or `og:url`.
+
+**An owner-approved head edit.** The guard has no waiver: an edit to a served page's head fails
+it until the edit is committed, and then it is the new baseline. So, before committing an edit
+the owner approved:
+1. run `node scripts/check-preserved-files.mjs`;
+2. confirm that it exits 1 and names exactly the approved fields, and nothing else;
+3. quote that output in the commit message and in the decision record;
+4. commit.
 
 ## Deployment
 

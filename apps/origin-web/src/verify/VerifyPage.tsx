@@ -15,7 +15,7 @@
 // =============================================================================
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { ReactNode } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
 import { KIND_LABELS, NotVerifiable, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
@@ -28,6 +28,8 @@ import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { loadPublishedTrace } from '../shared/publishedTrace'
 import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
+import { tooLargeMessage } from './siteRecordSize'
+import { GROUP_TITLES, groupReport } from './reportGroups.mjs'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
   { kind: 'reference', label: 'Synthetic sandbox reference check' },
@@ -84,6 +86,39 @@ function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
         )
       })}
     </ul>
+  )
+}
+
+// Toggle a group and keep its summary where it was pressed. From 961 px the card is sticky, and
+// a card pinned at the bottom of its row moves its top when it grows or shrinks; scrolling by
+// the measured shift (before any paint) holds the summary and the verdict still. Elsewhere the
+// shift is 0 and nothing scrolls. After a shrink the card can sit at its sticky top, which does
+// not move until the row's bottom reaches it, so the first pass also scrolls through that gap;
+// pinned again, the next pass is exact. The target is rounded to a whole pixel here: WebKit
+// floors a fractional scroll position, so a sub-pixel scrollBy lost up to 1 px per press.
+function holdSummary(e: ReactMouseEvent<HTMLElement>) {
+  e.preventDefault()
+  const summary = e.currentTarget
+  const before = summary.getBoundingClientRect().top
+  const details = summary.parentElement as HTMLDetailsElement
+  details.open = !details.open
+  const card = details.closest('.vfy-result')!
+  for (let i = 0; i < 3; i++) {
+    const shift = summary.getBoundingClientRect().top - before
+    if (Math.abs(shift) <= 0.5) break
+    const gap = i === 0 && shift > 0 ? card.parentElement!.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom : 0
+    window.scrollTo({ top: Math.round(window.scrollY + shift + gap), behavior: 'instant' })
+  }
+}
+
+// A folded group of report lines with its count; nothing when the group is empty.
+function ReportGroup({ title, lines, kind }: { title: string; lines: ReportLine[]; kind: ArtifactKind }) {
+  if (lines.length === 0) return null
+  return (
+    <details className="workspace-details vfy-group">
+      <summary onClick={holdSummary}>{title} ({lines.length})</summary>
+      <Log lines={lines} kind={kind} />
+    </details>
   )
 }
 
@@ -400,7 +435,7 @@ export function VerifyPage() {
     const revision = inputRevision.current
     const refuse = (message: string) => { setError(message); setFeedback(count => count + 1) }
     if (!/\.json$/i.test(file.name) && file.type !== 'application/json') return refuse(`${file.name} is not a .json file; open or paste JSON`)
-    if (file.size > MAX_FILE_BYTES) return refuse(`${file.name} is ${Math.ceil(file.size / 1024)} KB; the limit is 256 KB`)
+    if (file.size > MAX_FILE_BYTES) return refuse(tooLargeMessage(file.size))
     try {
       const opened = await file.text()
       if (revision !== inputRevision.current) return
@@ -458,7 +493,7 @@ export function VerifyPage() {
     const bytes = new TextEncoder().encode(source).length
     if (bytes > MAX_FILE_BYTES) {
       setReport(null)
-      setError(`the text to verify is ${Math.ceil(bytes / 1024)} KB; the limit is 256 KB, as for an opened file. Nothing was verified.`)
+      setError(tooLargeMessage(bytes))
       setFeedback(count => count + 1)
       return
     }
@@ -515,6 +550,7 @@ export function VerifyPage() {
         <button type="button" className="btn btn--primary" onClick={() => void runVerify(SHARED.text, true)}>Verify this record</button>
       </>
 
+  const groups = groupReport(report ?? { lines: [] })
   const verdictTone = report ? (report.ok ? 'ok' : report.verdict === 'UNRECOGNIZED' || report.verdict === 'UNTRUSTED' ? 'info' : 'bad') : null
 
   return (
@@ -620,7 +656,7 @@ export function VerifyPage() {
             <div ref={verdictRef} className="check-feedback">
               <div role="status" aria-live="polite" aria-label="Verification result">
                 {error ? (
-                  <div className="vfy-verdict vfy-verdict--bad">
+                  <div className="vfy-verdict vfy-verdict--info">
                     <b>NOT VERIFIABLE</b><span>{error}</span>
                   </div>
                 ) : null}
@@ -645,7 +681,10 @@ export function VerifyPage() {
                 {report.result && report.score ? <Scorecard result={report.result} score={report.score} verdict={report.verdict} />
                   : report.result ? <StatedResult result={report.result} /> : null}
                 <p className="section__lede" style={{ marginTop: 16 }}>{report.headline}</p>
-                <Log lines={report.lines} kind={report.kind} />
+                {/* Failed lines stay open (no empty list when none failed); the rest fold into two groups, all still in the DOM. */}
+                {groups.open.length ? <Log lines={groups.open} kind={report.kind} /> : null}
+                <ReportGroup title={GROUP_TITLES.checked} lines={groups.checked} kind={report.kind} />
+                <ReportGroup title={GROUP_TITLES.notes} lines={groups.notes} kind={report.kind} />
                 <p className="vfy-note"><b>What this establishes:</b> {report.scope}</p>
               </>
             ) : null}

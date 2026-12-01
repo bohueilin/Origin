@@ -174,7 +174,7 @@ test('wave 2: /verify opens a downloaded reference-check record from a file, sho
   await expect(stated).toContainText(/\b\d+ of 12 synthetic decisions match the oracle/)
   // The stated result comes first, above the headline and the integrity lines.
   const tops = await page.locator('.vfy-result').evaluate((result) =>
-    ['.vfy-stated', '.section__lede', '.vfy-log'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
+    ['.vfy-stated', '.section__lede', ':is(.vfy-log, .vfy-group)'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
   expect(tops[0]).toBeLessThan(tops[1])
   expect(tops[1]).toBeLessThan(tops[2])
 
@@ -192,11 +192,16 @@ test('wave 2: /verify refuses a file that is not JSON or is over 256 KB, and ver
   await expect(verdict).toContainText('notes.txt is not a .json file; open or paste JSON')
   await open.setInputFiles({ name: 'large.json', mimeType: 'application/json', buffer: Buffer.alloc(256 * 1024 + 1, ' ') })
   await expect(verdict.locator('b')).toHaveText('NOT VERIFIABLE')
-  await expect(verdict).toContainText('large.json is 257 KB; the limit is 256 KB')
+  await expect(verdict).toContainText('The text is 257 KB; this page checks up to 256 KB. Nothing was verified. A record made with a preset on /reference-check is under 6 KB: check that you pasted one record.')
+  await expect(verdict).not.toHaveClass(/vfy-verdict--bad/)
   await expect(page.getByLabel('Artifact JSON', { exact: true })).toHaveValue('')
   await expect(page.getByRole('button', { name: 'Verify', exact: true })).toBeDisabled()
   expect(sent.filter((request) => request.path.startsWith('/api/'))).toEqual([])
   expect(sent.filter((request) => request.wire.includes('wave-two-file-probe'))).toEqual([])
+  // Exactly 256 KB is opened, not refused for size.
+  const fits = '{"events":[]}'.padEnd(256 * 1024, ' ')
+  await open.setInputFiles({ name: 'fits.json', mimeType: 'application/json', buffer: Buffer.from(fits) })
+  await expect(page.getByLabel('Artifact JSON', { exact: true })).toHaveValue(fits)
 })
 
 test('wave 2: /verify reads a .json file dropped on the editor', async ({ page }) => {

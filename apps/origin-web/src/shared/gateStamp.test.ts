@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { releaseStamp, suiteCount } from './gateStamp'
+import { releaseStamp, stampDate, suiteCount } from './gateStamp'
 
 const pass = { result: 'PASS' }
 const fail = { result: 'FAIL' }
@@ -27,5 +27,17 @@ describe('gate stamp', () => {
 
   it('gives the counts when a suite failed', () => {
     expect(suiteCount([pass, fail], true)).toBe('1 of 2 suites succeeded; 1 did not')
+  })
+})
+
+// The home stamp writes the date into innerHTML, so only a plain YYYY-MM-DD gets through.
+describe('stampDate', () => {
+  it('keeps the date part of a well-formed timestamp', () => {
+    expect(stampDate('2026-11-20T00:00:00Z')).toBe('2026-11-20')
+  })
+  it('gives no date for markup, an empty value or a malformed date', () => {
+    // V8's Date.parse accepts "<p>2026-11-20", so that guard alone let markup through.
+    expect(Number.isFinite(Date.parse('<p>2026-11-20'))).toBe(true)
+    for (const raw of ['<p>2026-11-20', '', '2026-1-2', undefined]) expect(stampDate(raw)).toBe('')
   })
 })

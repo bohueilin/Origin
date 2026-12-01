@@ -47,6 +47,8 @@ export interface VerifyReport {
   scope: string
 }
 
+/** The published TR-A002 final_digest (also in public/proof/tr-a002-summary.json; a test keeps them equal). */
+export const TR_A002_FINAL_DIGEST: string
 export const KIND_LABELS: Record<ArtifactKind, string>
 
 /** Thrown by verifyArtifact for a record it cannot check: a fixed sentence, plus the engine's own words when there are any. */

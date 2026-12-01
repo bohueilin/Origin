@@ -272,6 +272,10 @@
          draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
       @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
       @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* The header's links and its menu button sit at the right edge, so each one parsed after a
+         paint would push the earlier ones left. They are drawn once the menu button, the header's
+         last part, has arrived. */
+      @media screen { .site-header__inner:not(:has(.site-header__burger)) :is(.site-nav, .site-header__cta) { visibility: hidden; } }
     </style>
   </head>
 

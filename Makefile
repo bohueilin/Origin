@@ -38,7 +38,7 @@ gates-all: ## run EVERYTHING (TS + Python + evidence-verify + honesty) → one s
 honesty: ## honesty-lint the served pages (overclaim tripwire)
 	node scripts/honesty-lint.mjs
 
-preserved: ## fail if a byte-preserved file (public/trust, proof, legal, robots, sitemap, insforge.toml) differs from HEAD
+preserved: ## fail if a byte-preserved file (public/trust, proof, legal, robots, sitemap, insforge.toml, OG images) or a served page's head fields differ from HEAD
 	node scripts/check-preserved-files.mjs
 
 functions-check: ## typecheck the deployed Deno edge functions (money path) — needs `deno`

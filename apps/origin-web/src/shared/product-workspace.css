@@ -24,7 +24,7 @@
 .product-workspace .section__lede { font-size: 15px; line-height: 1.65; max-width: 74ch; }
 .workspace-intro { padding: 24px 28px; border-radius: var(--radius); background: var(--paper-3); }
 .workspace-intro p { margin: 0; font-size: 15px; line-height: 1.7; max-width: 75ch; }
-.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
 .workspace-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .workspace-steps li { display: flex; align-items: center; gap: 12px; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-soft); }
 .workspace-steps li > span { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; color: var(--signal-ink); flex: none; }
@@ -63,8 +63,12 @@
 .product-workspace :is(.sec-log, .vfy-log) { gap: 12px; }
 .product-workspace :is(.sec-log li, .vfy-log li) { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-14); line-height: 1.65; overflow-wrap: anywhere; }
 .product-workspace :is(.sec-pill, .vfy-pill) { min-width: 40px; justify-content: center; border-radius: 6px; padding: 3px 7px; flex: none; }
+/* The pages' head rules size these pills at 11 px; this beats them by specificity (12 px floor). */
+.product-workspace :is(.vfy-pill, .sec-pill) { font-size: 12px; }
 .product-workspace :is(.sec-peek, .workspace-details) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 30px; cursor: pointer; color: var(--signal-ink); font-size: 13px; font-weight: 600; }
+/* /verify: a report group under a ruled line (an open list, or an open group) reuses that rule. */
+.product-workspace :is(.vfy-log, .vfy-group[open]) + .vfy-group { border-top: 0; margin-top: 0; }
 /* /verify: the browser's own words for an unexpected error, closed by default. */
 .product-workspace .vfy-error-detail code { display: block; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
 .product-workspace .sec-peek pre { max-width: 100%; max-height: 350px; background: #f1f4ed; color: #2b3d28; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
@@ -585,7 +589,8 @@ body.product-route--proving-ground { overflow-x: clip; }
 
 /* Release 6 follow-up (Gate 7): on phones every tap target is at least 44 x 44 CSS px. */
 @media screen and (max-width: 760px) {
-  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; display: flex; align-items: center; }
+  /* Padding, not flex: a flex summary loses its disclosure marker in every engine. */
+  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; padding-block: 11px; }
   .product-workspace :is(.vfy-file, .vfy-toggle) { min-height: 44px; box-sizing: border-box; }
 }
 
@@ -712,4 +717,11 @@ body.product-route--proving-ground { overflow-x: clip; }
   .product-workspace .rcm-table thead th { grid-row: span 2; }
   .product-workspace .rcm-table .rcm-cell { grid-row: 3 / span 3; }
   .product-workspace .rcm-col { display: block; font-size: var(--fs-12); color: var(--ink-soft); }
+}
+
+/* /verify report groups print open. The ::details-content rule does it in current engines; the
+   display rule is a fallback for an engine without ::details-content, and stands alone for it. */
+@media print {
+  .vfy-group::details-content { content-visibility: visible; display: contents; }
+  .vfy-group:not([open]) > :not(summary) { display: block; }
 }

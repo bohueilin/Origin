@@ -17,7 +17,7 @@ a { color: inherit; }
 .ap-logo { width: 42px; height: 42px; object-fit: cover; display: block; border-radius: 50%; }
 .ap-form-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 70px 0; }
 .ap-form-card { width: 100%; max-width: 444px; }
-.ap-kicker { display: flex; align-items: center; gap: 9px; margin: 0 0 24px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.ap-kicker { display: flex; align-items: center; gap: 9px; margin: 0 0 24px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .ap-kicker::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .ap-title { font-family: var(--display); font-weight: 500; font-size: clamp(38px, 4.3vw, 64px); line-height: 1.04; letter-spacing: -.058em; margin: 0; text-wrap: balance; }
 .ap-sub { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 22px 0 30px; max-width: 42ch; }

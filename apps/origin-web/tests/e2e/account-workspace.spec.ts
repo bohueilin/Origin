@@ -159,6 +159,19 @@ test('a workspace chunk that fails to load leaves a notice, not a blank page', a
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0)
 })
 
+// Release 8, T2A.11: the workspace's stylesheet failing leaves the same notice. A build names it
+// AccountSettings-<hash>.css and preloads it around the import, which is where it used to escape
+// (a blank page; shown on a local production build in three engines, recorded in the decision
+// record). The dev server serves it as the module src/auth/accountSettings.css; both are blocked.
+// This passes on the old shape too; src/auth/adminPortalLazy.test.ts is the test that fails on it.
+test('a workspace stylesheet that fails to load leaves a notice, not a blank page', async ({ page }) => {
+  await mockAccount(page)
+  await page.route((url) => /accountsettings[^/]*\.css$/i.test(url.pathname), (route) => route.abort('failed'))
+  await page.goto('/admin')
+  await expect(page.locator('.ap-denied')).toHaveText('The console could not be loaded; reload the page.')
+  expect(await page.locator('#admin-root').evaluate((el) => el.children.length)).toBeGreaterThan(0)
+})
+
 // Since Release 8, M17.4 the server's role answer is the owner gate: any answer but super_admin
 // is refused at sign-in, as a non-owner address used to be, and never reaches the workspace.
 test('a confirmed regular user never receives staff navigation', async ({ page }) => {
@@ -204,4 +217,25 @@ test('account overview remains accessible and fits the viewport', async ({ page 
   const failures = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(failures.map((v) => `${v.id}: ${v.help}`).join('\n')).toBe('')
   await page.screenshot({ path: testInfo.outputPath('account-overview.png'), fullPage: true })
+})
+
+// The hostile `next` values a crafted /auth link could carry. A failed role lookup forwards
+// from /auth (Release 8, M17.4), so it must take the same checked destination as an admitted session.
+const HOSTILE_NEXT = [
+  "javascript:void(document.title='MARK')",
+  '//evil.example',
+  'https://evil.example',
+  '/\\evil.example',
+]
+
+test('a failed role lookup on /auth never forwards off this origin or runs a script', async ({ page }) => {
+  await mockAccount(page, { failRole: true })
+  const offOrigin: string[] = []
+  page.on('request', (r) => { if (new URL(r.url()).hostname === 'evil.example') offOrigin.push(r.url()) })
+  for (const next of HOSTILE_NEXT) {
+    await page.goto('/auth?next=' + encodeURIComponent(next))
+    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/admin$/)
+    expect(await page.title(), next).not.toBe('MARK')
+  }
+  expect(offOrigin).toEqual([])
 })

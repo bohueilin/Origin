@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // surface-check — what a security reviewer reads in the built site, checked after `vite build`
 // (Release 8, M17). Fails when:
-//   - a built script names a personal mail address (@gmail.com);
+//   - a built text file (page, script, style, data) names an address at a common personal mail domain;
 //   - a public route loads or preloads a chunk holding the sign-in SDK (its /api/auth/ endpoints);
 //   - /proving-ground's initial scripts exceed PROVING_GROUND_MAX_BYTES;
 //   - a stylesheet from the public folder is linked without ?v= equal to its content hash;
 //   - _headers gives a shared stylesheet anything but one immutable Cache-Control, or SVG no 30-day rule;
 //   - /.well-known/security.txt lacks a field, or its Expires is within 30 days or over a year out;
 //   - the unlinked /factoryceo run and per-floor files are back.
+//
+// It also lists, as warnings only, files no page, script or style names (keeping or removing them
+// is the owner's call).
 //
 //   node scripts/surface-check.mjs [distDir]
 import { createHash } from 'node:crypto'
@@ -23,6 +26,21 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 export const PROVING_GROUND_MAX_BYTES = 1_077_383 - 190_000
 const DAY = 86_400_000
 const REMOVED = ['baseline', 'continual', 'run', 'rl_curve', 'hud_rl_curve', 'isaac_tasks'].map((n) => `factoryceo/${n}.json`)
+
+// Text files are read; images, fonts, video and other binaries are skipped.
+const TEXT = /\.(html|js|css|json|txt|xml|webmanifest)$/i
+// Whole addresses only, so bundled code with a bare "@me" or "@live" token does not match. The
+// local part is checked by one character before the @, which keeps the search linear on long files.
+const PERSONAL = /(?<=[A-Za-z0-9._%+-])@(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|mac|proton|protonmail|gmx|aol|yandex|qq|163)\.[a-z]{2,}\b/i
+const textFiles = (dist) => readdirSync(dist, { recursive: true }).map(String).filter((f) => TEXT.test(f) && statSync(join(dist, f)).isFile())
+
+/** Files under dist that no text file names (by file name), other than pages and host files. */
+export function unlinkedFiles(dist) {
+  const texts = textFiles(dist).map((f) => [f, readFileSync(join(dist, f), 'utf8')])
+  return readdirSync(dist, { recursive: true }).map(String)
+    .filter((f) => statSync(join(dist, f)).isFile() && !/\.html$/i.test(f) && !/^(_headers|_redirects|_routes\.json|robots\.txt|sitemap\.xml|\.well-known\/)/.test(f))
+    .filter((f) => { const name = f.split('/').pop(); return !texts.some(([g, text]) => g !== f && text.includes(name)) })
+}
 
 /** Cache-Control values _headers gives a path: Pages applies every matching rule, `*` matching anything. */
 export function cacheControl(headers, path) {
@@ -43,9 +61,10 @@ export function cacheControl(headers, path) {
 export function checkSurface(dist, now = Date.now()) {
   const problems = []
   const read = (rel) => readFileSync(join(dist, rel), 'utf8')
-  const scripts = existsSync(join(dist, 'assets')) ? readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js')) : []
-
-  for (const file of scripts) if (/@gmail\.com/i.test(read(`assets/${file}`))) problems.push(`assets/${file} names a @gmail.com address`)
+  for (const file of textFiles(dist)) {
+    const address = read(file).match(PERSONAL)
+    if (address) problems.push(`${file} names a ${address[0].toLowerCase()} address`)
+  }
 
   for (const route of PUBLIC_ROUTES) {
     if (!existsSync(join(dist, `${route}.html`))) { problems.push(`${route}.html is missing from the build`); continue }
@@ -102,6 +121,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error(`surface-check: FAIL — ${problems.length} problem(s):`)
     for (const p of problems) console.error(`  ✗ ${p}`)
     process.exit(1)
+  }
+  const unlinked = unlinkedFiles(dist)
+  if (unlinked.length) {
+    console.log(`surface-check: warning — ${unlinked.length} file(s) in the build that no page, script or style names:`)
+    for (const f of unlinked) console.log(`  ! ${f}`)
   }
   console.log(`surface-check: clean — ${PUBLIC_ROUTES.length} public routes, ${SHARED_STYLESHEETS.length} shared stylesheets, security.txt, no personal address or SDK on a public route`)
 }

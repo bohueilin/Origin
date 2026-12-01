@@ -6,10 +6,15 @@ import { useAuth } from './AuthProvider'
 // The workspace chunk names the admin RPCs and tables, so it is fetched only once the provider
 // has admitted the user, which needs the server's role answer to be super_admin. A chunk that
 // cannot load (offline, or an old tab after a deploy) says so instead of blanking the page.
-const AccountSettings = lazy(() => import('./AccountSettings').then(
-  (m) => ({ default: m.AccountSettings }),
-  () => ({ default: () => <SignInCard checking={false} loadFailed /> }),
-))
+// The try wraps the whole import: in a build, Vite preloads the chunk's stylesheet around the
+// import() call, so a failed stylesheet throws outside a .then() attached to import() itself.
+const AccountSettings = lazy(async () => {
+  try {
+    return { default: (await import('./AccountSettings')).AccountSettings }
+  } catch {
+    return { default: () => <SignInCard checking={false} loadFailed /> }
+  }
+})
 
 export function AdminPortal() {
   const auth = useAuth()

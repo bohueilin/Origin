@@ -2,6 +2,7 @@
 // Reuses the InsForge AuthProvider and its existing OAuth/session contracts.
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from './AuthProvider'
+import { safeNext } from './safeNext'
 
 // Account creation is closed; this console is owner-only. While this is
 // false, the create-account actions (Continue-with-Google in sign-up + the
@@ -34,20 +35,15 @@ type Step = 'details' | 'password' | 'verify'
 
 const NEXT_KEY = 'origin.auth.next'
 
-// Where signing in actually takes you. This was '/app.html' — a static page that
-// mounts no JS module at all, so a successful sign-in landed on a page with nothing
-// account-aware on it and looked like it had failed. The admin portal is the real
-// destination for the owner: accounts, review requests, support queue, audit log.
-const DEFAULT_NEXT = '/admin'
-
 export function AuthPage() {
   const auth = useAuth()
   // `next` survives the OAuth round trip in sessionStorage, because the redirect URL must
   // stay query-free to match insforge.toml's full-URL allowlist (see googleRedirect).
+  // Both sources pass through safeNext here, so every use below sees a path on this origin.
   const next = useMemo(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get('next')
-    if (fromUrl) return fromUrl
-    try { return sessionStorage.getItem(NEXT_KEY) || DEFAULT_NEXT } catch { return DEFAULT_NEXT }
+    let stored: string | null = null
+    try { stored = sessionStorage.getItem(NEXT_KEY) } catch { /* storage unavailable */ }
+    return safeNext(new URLSearchParams(window.location.search).get('next') || stored, window.location.origin)
   }, [])
 
   // Expose the computed destination so the reachability gate can assert it without a
@@ -126,7 +122,7 @@ export function AuthPage() {
     // straight to /passport, that page IS the destination — nothing ever reads the key, so
     // writing it would strand exactly the stale value the one-shot read above exists to kill.
     if (googleRedirect.endsWith('/auth')) {
-      try { sessionStorage.setItem(NEXT_KEY, next) } catch { /* private mode — falls back to DEFAULT_NEXT */ }
+      try { sessionStorage.setItem(NEXT_KEY, next) } catch { /* private mode — falls back to the default */ }
     }
     const { error } = await auth.signInWithGoogle({ redirectTo: googleRedirect })
     setBusy(false)

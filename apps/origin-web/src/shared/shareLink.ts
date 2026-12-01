@@ -36,6 +36,12 @@ export function decodeArtifact(fragment: string): unknown | null {
   }
 }
 
+/** The same-site /verify link that carries an artifact, or plain /verify when it will not fit. */
+export function verifyHref(artifact: unknown): string {
+  const encoded = encodeArtifact(artifact)
+  return encoded === null ? '/verify' : `/verify#a=${encoded}`
+}
+
 /** The `#a=…` an artifact should be shared as, or null when it will not fit. */
 export function shareUrl(artifact: unknown, origin: string): string | null {
   const encoded = encodeArtifact(artifact)

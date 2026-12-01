@@ -234,7 +234,8 @@ for (const [route, scope] of CONTACT_LINES) {
       await button.scrollIntoViewIfNeeded()
       const expectNoAnalytics = await watchAnalytics(page)
       await button.click()
-      await expect(button).toHaveText(FAILED)
+      // /proof shows a short label that fits the button's held width; the status says the rest.
+      await expect(button).toHaveText(route === '/proof' ? 'Copy failed' : FAILED)
       await expect(button).toHaveAccessibleName('Copy address')
       await expect(status).toHaveText(FAILED)
       await expect(status).not.toContainText(/copied/i)
@@ -250,17 +251,17 @@ for (const [route, scope] of CONTACT_LINES) {
 test('wave 4b: /proof binds its copy controls once, so Copy command still writes the command exactly once', async ({ page }) => {
   await mockClipboard(page, 'resolve')
   await page.goto('/proof')
-  const command = page.getByRole('button', { name: 'Copy the verify command' })
+  const command = page.getByRole('button', { name: 'Copy command (verify)' })
   // The page's own script marks every control it binds; enhance.ts skips marked controls.
   await expect(page.locator('[data-copy]:not([data-copy-bound])')).toHaveCount(0)
   await expect(command).toHaveAttribute('data-copy-bound', '')
   await command.click()
   await expect(command).toHaveText('Copied ✓')
   await expect(page.locator('#copy-status')).toHaveText('Copied ✓')
-  expect(await clipboardWrites(page)).toEqual(['npm run proof:verify'])
+  expect(await clipboardWrites(page)).toEqual(['node apps/origin-web/scripts/verify-tr-a002.mjs'])
   await page.getByRole('button', { name: 'Copy address' }).click()
   await expect(page.locator('#copy-status')).toHaveText('Address copied')
-  expect(await clipboardWrites(page)).toEqual(['npm run proof:verify', CONTACT])
+  expect(await clipboardWrites(page)).toEqual(['node apps/origin-web/scripts/verify-tr-a002.mjs', CONTACT])
 })
 
 test('wave 4b: on /proof the address control clears only its own status message', async ({ page }) => {
@@ -273,7 +274,7 @@ test('wave 4b: on /proof the address control clears only its own status message'
   await address.click()
   await expect(status).toHaveText('Address copied')
   await page.clock.runFor(1_000)
-  await page.getByRole('button', { name: 'Copy the verify command' }).click()
+  await page.getByRole('button', { name: 'Copy command (verify)' }).click()
   await expect(status).toHaveText('Copied ✓')
   await page.clock.runFor(3_000) // both labels have returned
   await expect(address).toHaveText('Copy address')

@@ -10,7 +10,7 @@
 // of them and the credential VOIDS — you cannot carry a cert earned by one config onto
 // another. It emits a content-addressed Sigil (credential_digest) into the evidence chain.
 //
-// Honesty rails: the verdict comes from the deterministic oracle only; "certified" means
+// Honesty rails: the verdict comes from the deterministic oracle only; a credential means
 // "reproducible readiness under this verifier + this config," never "safe" or "correct."
 // =============================================================================
 
@@ -46,7 +46,7 @@ export function mintCredential({
     subject: 'agent',
     agent_config: agentConfig, // model + tools + context + harness — the exact config
     config_digest: configDigest(agentConfig),
-    env_bundle_digest: envBundleDigest, // the environment it was certified against
+    env_bundle_digest: envBundleDigest, // the environment it was checked against
     verifier_version: versions.verifier_version,
     reward_model_version: versions.reward_model_version,
     rsl_level: rslLevel, // the readiness license earned (L0–L4)
@@ -78,7 +78,7 @@ export function verifyCredential({ credential, liveConfig, envBundleDigest, vers
   if (liveConfig) {
     if (configDigest(liveConfig) !== credential.config_digest)
       return bad(4, 'config drift — credential VOID (model/tools/context/harness changed)')
-    ok('agent config matches the certified configuration')
+    ok("the supplied agent config matches the credential's config_digest")
   } else if (configDigest(credential.agent_config) !== credential.config_digest) {
     return bad(4, 'config_digest inconsistent with the embedded agent_config')
   }

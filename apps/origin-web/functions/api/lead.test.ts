@@ -169,9 +169,9 @@ describe('POST /api/lead — validation still holds', () => {
   test('rejects declared and streamed oversized bodies before outbound work', async () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
-    const declared = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-length': String(MAX_LEAD_BODY_BYTES + 1) }, body: '{}' })
+    const declared = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(MAX_LEAD_BODY_BYTES + 1) }, body: '{}' })
     expect((await onRequestPost({ request: declared, env: DB_ENV })).status).toBe(413)
-    const streamed = new Request('https://origin.test/api/lead', { method: 'POST', body: JSON.stringify({ ...VALID, blocker: 'x'.repeat(MAX_LEAD_BODY_BYTES) }) })
+    const streamed = new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...VALID, blocker: 'x'.repeat(MAX_LEAD_BODY_BYTES) }) })
     expect((await onRequestPost({ request: streamed, env: DB_ENV })).status).toBe(413)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -215,3 +215,125 @@ describe('POST /api/lead — validation still holds', () => {
     expect(rows[0].blocker.length).toBe(8000)
   })
 })
+
+// Release 8, M7 (SS-08): a third-party page could post a text/plain form with no preflight,
+// and the visitor's words reached the owner's channel unescaped.
+describe('POST /api/lead — cross-site and mention hardening', () => {
+  const SITE = 'https://origin-physical-ai.pages.dev/api/lead'
+  const raw = (headers: Record<string, string>, body: unknown = VALID) =>
+    onRequestPost({ request: new Request(SITE, { method: 'POST', headers, body: JSON.stringify(body) }), env: { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' } })
+
+  test('a text/plain POST is refused with 415 before any upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'text/plain;charset=UTF-8' })
+    expect(res.status).toBe(415)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('a POST from another origin is refused with 403 before any upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'application/json', origin: 'https://evil.example' })
+    expect(res.status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('mentions cannot ping: allowed_mentions parses nothing and <, > and & are escaped', async () => {
+    const fetchSpy = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await raw({ 'content-type': 'application/json', origin: 'https://origin-physical-ai.pages.dev' },
+      { ...VALID, name: '@everyone <!channel>', blocker: 'Tom & Jerry <b>' })
+    expect((await res.json() as { ok: boolean }).ok).toBe(true)
+    const hook = fetchSpy.mock.calls.map(([url, init]) => ({ url: String(url), init: init as RequestInit })).find((c) => c.url === 'https://hooks.example/live')
+    const sent = JSON.parse(String(hook?.init.body)) as { text: string; content: string; allowed_mentions: { parse: unknown[] } }
+    expect(sent.allowed_mentions.parse).toEqual([])
+    for (const text of [sent.text, sent.content]) {
+      expect(text).not.toMatch(/<!channel>|@everyone|<b>/)
+      expect(text).toContain('&lt;!channel&gt;')
+      expect(text).toContain('Tom &amp; Jerry &lt;b&gt;')
+      // The validated address stays copyable.
+      expect(text).toContain('Email: dana@acme.example')
+    }
+  })
+
+  test('a same-origin JSON POST is still accepted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ id: 'row-4' }]), { status: 201 })))
+    const res = await raw({ 'content-type': 'application/json; charset=utf-8', origin: 'https://origin-physical-ai.pages.dev' })
+    expect(res.status).toBe(200)
+    expect((await res.json() as { ok: boolean }).ok).toBe(true)
+  })
+})
+
+// Release 8, M7 follow-up (W16): one 8 s deadline from handler entry, so the handler answers
+// before the dialog's 10 s limit. A hung upstream call counts as not stored or not delivered.
+// The mocks behave as fetch does: they reject at once on a signal that has already aborted, and
+// reject when it aborts later; a hung call never answers, any other answers at once.
+describe('POST /api/lead — one server-side deadline', () => {
+  const like = (init: RequestInit | undefined, answer?: () => Response) => new Promise<Response>((resolve, reject) => {
+    const signal = init?.signal
+    if (signal?.aborted) return reject(signal.reason)
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+    if (answer) resolve(answer())
+  })
+  const hang = (init?: RequestInit) => like(init)
+  afterEach(() => { vi.useRealTimers() })
+
+  // The store and the notification run side by side, so a hung store cannot use up the
+  // notification's time: the request still reaches a person.
+  test('a store call that never answers: stored false, delivered true, answered within 8.5 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) =>
+      String(url).includes('/api/database/records/') ? hang(init) : like(init, () => new Response('ok', { status: 200 }))))
+    const { body, elapsed } = await answered(post(VALID, { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' }))
+    expect(body).toEqual({ ok: true, stored: false, delivered: true })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+  })
+
+  test('a webhook call that never answers: delivered false, answered within 8.5 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) =>
+      String(url) === 'https://hooks.example/live' ? hang(init) : like(init, () => new Response(JSON.stringify([{ id: 'row-5' }]), { status: 201 }))))
+    const { body, elapsed } = await answered(post(VALID, { ...DB_ENV, LEAD_WEBHOOK_URL: 'https://hooks.example/live' }))
+    expect(body).toEqual({ ok: true, stored: true, delivered: false })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+  })
+})
+
+describe('POST /api/lead — the Origin header', () => {
+  const send = (headers: Record<string, string>) => onRequestPost({
+    request: new Request('https://origin-physical-ai.pages.dev/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(VALID) }),
+    env: DB_ENV,
+  })
+
+  test('no Origin header goes on to the other checks and is stored', async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify([{ id: 'row-6' }]), { status: 201 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await send({})
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, stored: true, delivered: false })
+    expect(dbCalls(fetchSpy)).toHaveLength(1)
+  })
+
+  test('Origin: null is refused with 403 and makes no upstream call', async () => {
+    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await send({ origin: 'null' })
+    expect(res.status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+/** Advance the fake clock in 100 ms steps, yielding to real work between steps, until the
+ *  handler answers; returns its body and the fake time it took. Gives up after 10 s. */
+async function answered(pending: Promise<Response>): Promise<{ body: unknown; elapsed: number }> {
+  const start = Date.now()
+  let res: Response | undefined
+  void pending.then((r) => { res = r })
+  for (let i = 0; i < 100 && !res; i++) {
+    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  if (!res) throw new Error('no answer within 10 s')
+  return { body: await res.json(), elapsed: Date.now() - start }
+}

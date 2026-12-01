@@ -46,7 +46,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
 
     <style>
       /* Local helpers for the live demo panels, layered on the shared design system. */
@@ -158,6 +158,10 @@
       .sec-index__list li.is-start { border-left-color: var(--signal); background: var(--signal-wash); }
       .sec-index__list li.is-start .sec-index__n { color: var(--signal-ink); }
       .sec-index__list li.is-start .sec-index__name { font-weight: 700; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   </head>
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onRequestPost } from './lead.ts'
 
 const env = { INSFORGE_BASE_URL: 'https://test.insforge.app', INSFORGE_API_KEY: 'server-only-test-key', LEAD_WEBHOOK_URL: 'https://notify.example/hook' }
-const post = (headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.5' }, config = env) => onRequestPost({ env: config, request: new Request('https://origin.test/api/lead', { method: 'POST', headers, body: JSON.stringify({ name: 'Test', email: 'test@example.test' }) }) })
+const post = (headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.5' }, config = env) => onRequestPost({ env: config, request: new Request('https://origin.test/api/lead', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ name: 'Test', email: 'test@example.test' }) }) })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('lead admission before persistence and notification', () => {
@@ -41,3 +41,54 @@ describe('lead admission before persistence and notification', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+// Release 8, M7 follow-up (W16): admission's own 5 s limit sits inside the handler's 8 s deadline.
+describe('lead admission inside the one 8 s deadline', () => {
+  afterEach(() => { vi.useRealTimers() })
+  it('an admission that takes 5 s, then a store that never answers: stored false, delivered true, within 8.5 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    // As fetch does: reject at once on an aborted signal or when it aborts later, else answer after `ms`.
+    const later = (ms: number, response: () => Response, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const signal = init?.signal
+      if (signal?.aborted) return reject(signal.reason)
+      if (ms < Infinity) setTimeout(() => resolve(response()), ms)
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes('/rpc/')) return later(5000, () => Response.json({ allowed: true, retry_after: 0 }), init)
+      if (String(url).includes('/records/')) return later(Infinity, () => Response.json([]), init)
+      return later(0, () => new Response('ok'), init)
+    }))
+    const { body, elapsed } = await answered(post())
+    expect(body).toEqual({ ok: true, stored: false, delivered: true })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+  })
+  it('a deadline that ends during admission answers as admission unavailable', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    // As fetch does: reject at once when the signal has already aborted. On a slow machine the
+    // fake 8 s can pass while the real key hashing before the call is still running.
+    const fetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      if (init?.signal?.aborted) return reject(init.signal.reason)
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+    }))
+    vi.stubGlobal('fetch', fetch)
+    const { body, elapsed } = await answered(post())
+    expect(body).toEqual({ ok: false, error: 'admission_unavailable' })
+    expect(elapsed).toBeLessThanOrEqual(8500)
+    // Nothing after admission ran.
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+// The same fake-clock helper as in lead.test.ts (a test file is not imported from another).
+async function answered(pending: Promise<Response>): Promise<{ body: unknown; elapsed: number }> {
+  const start = Date.now()
+  let res: Response | undefined
+  void pending.then((r) => { res = r })
+  for (let i = 0; i < 100 && !res; i++) {
+    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  if (!res) throw new Error('no answer within 10 s')
+  return { body: await res.json(), elapsed: Date.now() - start }
+}

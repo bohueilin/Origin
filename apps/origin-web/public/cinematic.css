@@ -87,6 +87,8 @@
 .cin-labs__copy .section__lede { font-size: var(--fs-16); }
 .cin-labs__copy .cin-small { margin: 20px 0 28px; }
 .cin-contact { text-align: center; }
+/* Release 8: 48 px from "We reply within 2 working days." to the divider below it (was 115-132 px). */
+.section.cin-contact { padding-bottom: 48px; }
 .cin-contact h2, .cin-contact .section__lede { margin-inline: auto; }
 .cin-contact .section__lede { max-width: 530px; }
 .cin-contact .cta-row { justify-content: center; margin-top: 32px; }
@@ -101,6 +103,13 @@
   .cin-intro__links { flex-direction: column; align-items: flex-start; gap: 4px; }
   .cin-labs__copy { padding: 44px 30px; }
   .cin-trust-grid { gap: 24px; }
+}
+/* Release 8: from 681 to 860 px the two-column labs card gave the photo a tall, narrow cell
+   (317 x 704 at 681 px) that cut the robot's wheels off; the card stacks up to 860 px, so the
+   photo keeps a landscape crop with the robot whole above its caption. */
+@media (max-width: 860px) {
+  .cin-labs__grid { grid-template-columns: 1fr; gap: 0; }
+  .cin-labs .cin-image { min-height: 400px; } /* tall enough that the robot's wheels clear the caption */
 }
 @media (max-width: 680px) {
   .cin-hero { padding: 32px 0 0; }
@@ -136,7 +145,7 @@
   .cin-review-card { padding: 28px; }
   .cin-labs { padding: 12px; }
   .cin-labs__grid { gap: 0; }
-  .cin-labs .cin-image { min-height: 320px; }
+  .cin-labs .cin-image { min-height: 400px; }
   .cin-labs__copy { padding: 36px 26px; }
   .cin-contact .btn { white-space: normal; line-height: 1.3; }
 }
@@ -159,3 +168,31 @@
   .lab-index > a + a { border-left: 0; border-top: 0; }
   .lab-index__meta { margin-bottom: 14px; }
 }
+
+/* Review-request dialog (Release 8, M7). Here, not in home.css, whose version line the legal
+   pages carry. home.css's .field{display:grid} and .modal__actions{display:flex} beat the
+   browser's [hidden] rule, which left the form on screen after a submit. */
+#lead-form [hidden] { display: none; }
+.modal__req { margin-top: 8px; font-size: var(--fs-14); color: var(--steel); }
+/* A field's message keeps its line while hidden, so nothing below moves when it appears. */
+#lead-form .field > .field__error { margin-top: 0; min-height: 1.45em; line-height: 1.45; }
+#lead-form .field > .field__error[hidden] { display: block; visibility: hidden; }
+/* The rate-limit message holds three lines (its length at 320-360 px; two from 375 px up) under
+   the buttons while they are shown, so nothing moves when it appears; an outcome view hides both. */
+#lead-form > #lead-error { margin-top: 10px; min-height: 4.35em; line-height: 1.45; }
+#lead-form > .modal__actions:not([hidden]) + #lead-error[hidden] { display: block; visibility: hidden; }
+/* An invalid field stays red while focused (the focus rule otherwise wins). */
+#lead-form .field input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(178,58,48,.15); }
+.modal__unsent { padding: 8px 0 0; }
+.modal__unsent h3 { font-size: var(--fs-19); margin-bottom: 8px; padding-right: 30px; }
+.modal__unsent p { color: var(--ink-soft); }
+/* Three buttons on a phone: they wrap to a second row rather than squeeze their labels. */
+#lead-unsent .modal__actions { flex-wrap: wrap; }
+/* Try again holds both its labels in one cell, so "Sending…" moves nothing beside it. */
+#lead-retry { display: inline-grid; place-items: center; }
+#lead-retry > span { grid-area: 1 / 1; }
+#lead-retry:not([aria-busy="true"]) > span + span, #lead-retry[aria-busy="true"] > span:first-child { visibility: hidden; }
+/* home.css gives a busy .btn pointer-events: none; that ends the hover lift under a resting mouse
+   (a 1 px drop) and sends a second press to the row behind, taking focus off the button. The
+   submit handler already ignores a press while sending. (home.css is not edited: the legal pages load it.) */
+#lead-modal .btn[aria-busy="true"] { pointer-events: auto; }

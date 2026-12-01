@@ -222,8 +222,8 @@ test('trust scoreboard names a local run and its commit, not CI enforcement', as
 })
 
 // A release build (deploy-origin-web.yml) runs gates-all at the deployed commit and
-// stamps source/commit/built_at/run_url. Both surfaces then name the release and link
-// the Actions run; after 14 days the amber note says the results are that release's.
+// stamps source/commit/built_at/run_url. Both surfaces then name the build and link the
+// Actions run. Release 8 (M9, OQ5): the stamp describes that build whatever its age, so it does not decay.
 const RELEASE_SHA = 'def5678'
 const RUN_URL = 'https://github.com/bohueilin/Origin/actions/runs/123456789'
 function releaseFixture(ageDays: number, runUrl = RUN_URL) {
@@ -235,23 +235,22 @@ test('home gates strip names the release commit and its Actions run when stamped
   await page.route('**/trust/gates-summary.json', (route) => route.fulfill({ json: releaseFixture(0) }))
   await page.goto('/')
   const strip = page.locator('#gates-freshness')
-  await expect(strip).toContainText(`Gates passed at release ${RELEASE_SHA} on`)
-  await expect(strip).toContainText('2/2 suites green')
+  await expect(strip).toContainText(new RegExp(`Built from commit ${RELEASE_SHA} on \\d{4}-\\d{2}-\\d{2}; release gates passed at build time\\.`))
   await expect(strip.getByRole('link', { name: /Actions run/ })).toHaveAttribute('href', RUN_URL)
   await expect(strip).not.toContainText('Local gate run')
 
   await page.unroute('**/trust/gates-summary.json')
   await page.route('**/trust/gates-summary.json', (route) => route.fulfill({ json: releaseFixture(20) }))
   await page.reload()
-  await expect(strip).toContainText(/gate results are from the \d{4}-\d{2}-\d{2} release; not re-run since/)
-  await expect(strip).not.toContainText('suites green')
+  await expect(strip).toContainText(`Built from commit ${RELEASE_SHA} on`)
+  await expect(strip).not.toContainText('not re-run since')
 })
 
 test('trust scoreboard names the release commit and its Actions run when stamped at release', async ({ page }) => {
   await page.route('**/trust/gates-summary.json', (route) => route.fulfill({ json: releaseFixture(0) }))
   await page.goto('/trust')
   const board = page.locator('#gates-scoreboard')
-  await expect(board).toContainText(`Gates passed at release ${RELEASE_SHA} on`)
+  await expect(board).toContainText(new RegExp(`Built from commit ${RELEASE_SHA} on \\d{4}-\\d{2}-\\d{2}; release gates passed at build time\\.`))
   await expect(board.getByRole('link', { name: /Actions run/ })).toHaveAttribute('href', RUN_URL)
   await expect(board).not.toContainText('local run')
 
@@ -259,7 +258,8 @@ test('trust scoreboard names the release commit and its Actions run when stamped
   await page.unroute('**/trust/gates-summary.json')
   await page.route('**/trust/gates-summary.json', (route) => route.fulfill({ json: releaseFixture(20, 'javascript:alert(1)') }))
   await page.reload()
-  await expect(board).toContainText(/Gate results are from the \d{4}-\d{2}-\d{2} release; not re-run since/)
+  await expect(board).toContainText(`Built from commit ${RELEASE_SHA} on`)
+  await expect(board).not.toContainText('not re-run since')
   await expect(board.getByRole('link', { name: /Actions run/ })).toHaveCount(0)
 })
 

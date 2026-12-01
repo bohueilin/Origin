@@ -53,6 +53,11 @@
 .product-workspace :is(.rc-field input, .rc-toggle--select select, .field input, .field textarea) {
   min-width: 0; max-width: 100%; width: 100%; border: 1px solid #bfc9b7; border-radius: 10px; background: var(--paper-2); color: var(--ink); padding: 12px 14px; font-size: 14px;
 }
+/* Release 8, T2C1: every text field, select and textarea has a steel boundary (3:1 or more on white,
+   paper and tint) and the 3 px focus ring. The weight of the :not() chain beats the page-head rules
+   and the shared .field rule that sets outline: none. */
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not([aria-invalid="true"]) { border-color: var(--steel); }
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):focus-visible { outline: 3px solid var(--signal); outline-offset: 4px; }
 .product-workspace .field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .product-workspace :is(.rc-actions, .vfy-actions, .sec-actions, .pg-evidence) { gap: 10px; margin-top: 22px; }
 .product-workspace :is(.rc-scroll, .vfy-scroll) { border: 1px solid var(--line); border-radius: 15px; }
@@ -65,6 +70,10 @@
 .product-workspace :is(.vfy-verdict--info, .sec-pill--info, .vfy-pill--info) { color: #4b5744; background: var(--status-neutral-surface); }
 .product-workspace :is(.rc-hint--warn, .rc-hint--warn b, .rc-error) { color: var(--danger); }
 .product-workspace :is(.sec-log, .vfy-log) { gap: 12px; }
+/* The log stays mounted (empty) before a run so its first result is announced. Empty, it is a plain
+   block with no margin, so the margins around it still collapse through it (a flex list stops them)
+   and it takes no room. */
+.product-workspace .sec-log:empty { display: block; margin: 0; }
 .product-workspace :is(.sec-log li, .vfy-log li) { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-14); line-height: 1.65; overflow-wrap: anywhere; }
 .product-workspace :is(.sec-pill, .vfy-pill) { min-width: 40px; justify-content: center; border-radius: 6px; padding: 3px 7px; flex: none; }
 /* The pages' head rules size these pills at 11 px; this beats them by specificity (12 px floor). */

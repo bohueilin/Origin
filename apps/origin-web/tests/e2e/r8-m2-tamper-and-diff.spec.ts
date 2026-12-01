@@ -849,10 +849,14 @@ test('release 8 M2: two IAM requests on one resource that the oracle answers dif
 
 test('release 8 M2: the matrix adds no status region and never touches the visitor\'s result', async ({ page }) => {
   await page.goto('/reference-check')
-  await expect(page.getByRole('status')).toHaveCount(0)
+  // T2C1: the page's one result region is mounted empty from the first render, so its first
+  // result is announced; the matrix adds none and leaves it empty.
+  await expect(page.getByRole('status')).toHaveCount(1)
+  await expect(page.getByRole('status')).toHaveText('')
   await expect(card(page).locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0)
   await card(page).getByRole('button', { name: /^sup-02/ }).click()
-  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveCount(1)
+  await expect(page.getByRole('status')).toHaveText('')
   await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
   await expect(page.getByRole('status')).toHaveCount(1)
@@ -870,7 +874,7 @@ test('release 8 M2: the matrix adds no status region and never touches the visit
   // Changing a control clears the result, as before, and leaves the matrix as it was.
   await page.getByLabel('Refuse to disclose personal data (PII)').uncheck()
   await expect(page.locator('.rc-verdict')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('')
   expect(await card(page).locator('tr.rcm-detail').evaluateAll((trs) => trs.map((tr) => tr.id))).toEqual(['rcm-detail-sup-02'])
   await expectMatrix(page, 'support')
 })

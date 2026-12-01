@@ -30,6 +30,7 @@ const CORE = [
 const CORE_PLUS = [...CORE, ...[
   'r7-caption-tray', 'r6-p4-pg-3d', 'a11y', 'a11y-interaction', 'smoke', 'r8-m11-verifier-report',
   'r8-m17-security-surface', 'r8-m17-trust', 'account-workspace', 'auth-denial', 'r8-t2b1-record-parity',
+  'r8-t2c1-keyboard',
 ].map((name) => `tests/e2e/${name}.spec.ts`)]
 for (const spec of CORE_PLUS) if (!existsSync(join(APP_ROOT, spec))) throw new Error(`scripts/e2e-engines.mjs lists ${spec}, which does not exist.`)
 

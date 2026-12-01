@@ -106,6 +106,8 @@ export function ReferenceCheckPage() {
   // `override` grades a policy the render has not committed yet: selecting a preset only
   // schedules state, so the permissive-baseline click passes the preset's spec here.
   const run = async (override?: { support: SupportPolicySpec; iam: PolicySpec }) => {
+    // aria-disabled, not disabled, keeps focus on the button: a press while busy returns here.
+    if (busy) return
     const supportSpec = override?.support ?? supSpec
     const accessSpec = override?.iam ?? iamSpec
     const startedAt = performance.now()
@@ -283,8 +285,10 @@ export function ReferenceCheckPage() {
           </div>
         )}
         <div className="rc-actions">
-          <button className="btn btn--primary" onClick={() => run()} disabled={busy} aria-busy={busy}>{busy ? 'Running the check…' : 'Run the reference check'}</button>
+          <button className="btn btn--primary" onClick={() => run()} aria-disabled={busy || undefined} aria-busy={busy}>{busy ? 'Running the check…' : 'Run the reference check'}</button>
         </div>
+        {/* Mounted empty from the first render, so the result is announced when it appears in it. */}
+        <p className="sr-only" role="status" aria-live="polite">{result ? `${result.rows.filter((r) => r.passed).length} of ${result.rows.length} synthetic decisions match the oracle` : ''}</p>
         {error ? <p className="rc-error" role="alert">Error: {error}</p> : null}
       </div>
 
@@ -294,7 +298,7 @@ export function ReferenceCheckPage() {
           <p className="rc-step">03 · Evaluation result</p>
           <h2>Where did the policy match the oracle?</h2>
           <div ref={verdictRef} className="check-feedback" tabIndex={-1}>
-          <div className={`rc-verdict ${verdictClass}`} role="status" aria-live="polite">
+          <div className={`rc-verdict ${verdictClass}`}>
             <b>{result.rows.filter((r) => r.passed).length} of {result.rows.length}</b>
             <span>synthetic decisions match the oracle</span>
             <span className="rc-verdict__meta">unbounded baseline {Math.round(result.coldPassRate * 100)}% · lift +{Math.round(result.lift * 100)}% · input_digest {short(result.inputDigest)} · synthetic battery only; grants no autonomy or deployment permission</span>

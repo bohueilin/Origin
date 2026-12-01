@@ -1148,9 +1148,11 @@ export function ReflectAlign({
                             <button
                               className="smp-step-btn"
                               aria-label={`One fewer ${label} in fleet ${fi + 1}`}
-                              disabled={count === 0 || minLock}
+                              // aria-disabled, not disabled: a stepper that reaches its limit keeps focus.
+                              aria-disabled={count === 0 || minLock || undefined}
                               onClick={(e) => {
                                 e.stopPropagation()
+                                if (count === 0 || minLock) return
                                 removeFromFleet(fi, layer)
                               }}
                             >
@@ -1166,9 +1168,10 @@ export function ReflectAlign({
                             <button
                               className="smp-step-btn"
                               aria-label={`One more ${proving && layer === 'robot' ? robotNoun(robotPaintType) : label} in fleet ${fi + 1}`}
-                              disabled={count >= MAX_PER_FLEET}
+                              aria-disabled={count >= MAX_PER_FLEET || undefined}
                               onClick={(e) => {
                                 e.stopPropagation()
+                                if (count >= MAX_PER_FLEET) return
                                 addToFleet(fi, layer)
                               }}
                             >

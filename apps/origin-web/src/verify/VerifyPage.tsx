@@ -369,6 +369,7 @@ export function VerifyPage() {
   }
 
   const loadExample = async (kind: ExampleKind) => {
+    if (busy) return // aria-disabled keeps focus on the button; a press while busy ends here
     invalidateReport()
     const revision = inputRevision.current
     setBusy(true)
@@ -400,6 +401,7 @@ export function VerifyPage() {
 
   // The published TR-A002 file, byte for byte. A failed load verifies nothing (NOT VERIFIABLE, never VALID).
   const loadPublished = async () => {
+    if (busy) return // aria-disabled keeps focus on the button; a press while busy ends here
     invalidateReport()
     const revision = inputRevision.current
     setBusy(true)
@@ -562,8 +564,10 @@ export function VerifyPage() {
         </div>
         <div className="vfy-examples">
           <span id="vfy-examples-label">Load a synthetic example:</span>
+          {/* While one loads: aria-disabled keeps focus on the pressed button, and aria-busy keeps the
+              resting look (a muted look for a few milliseconds flashes in Firefox and WebKit). */}
           {EXAMPLES.map((ex) => (
-            <button key={ex.kind} className="btn btn--ghost btn--sm" onClick={() => void loadExample(ex.kind)} disabled={busy}
+            <button key={ex.kind} className="btn btn--ghost btn--sm" onClick={() => void loadExample(ex.kind)} aria-disabled={busy || undefined} aria-busy={busy || undefined}
               aria-describedby="vfy-examples-label" aria-pressed={selectedExample === ex.kind}>
               {ex.label}
             </button>
@@ -571,7 +575,7 @@ export function VerifyPage() {
         </div>
         <div className="vfy-published">
           <span id="vfy-published-label">Published evidence:</span>
-          <button className="btn btn--ghost btn--sm" onClick={() => void loadPublished()} disabled={busy}
+          <button className="btn btn--ghost btn--sm" onClick={() => void loadPublished()} aria-disabled={busy || undefined} aria-busy={busy || undefined}
             aria-describedby="vfy-published-label" aria-pressed={selectedExample === 'tr-a002'}>
             Load the published TR-A002 trace
           </button>

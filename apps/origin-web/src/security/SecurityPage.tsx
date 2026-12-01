@@ -92,6 +92,7 @@ function SigilPanel() {
   const [busy, setBusy] = useState(false)
 
   const signAndVerify = async () => {
+    if (busy) return // aria-disabled keeps focus on the button; a press while busy ends here
     setBusy(true)
     try {
       const key = await generateSigningKey()
@@ -151,7 +152,7 @@ function SigilPanel() {
       shows="Changing the receipt without re-signing, corrupting the signature, or signing with a key other than the pinned one (the check is given the expected key's thumbprint) fails. It does not show whose key it is."
     >
       <div className="sec-actions">
-        <button className="btn btn--primary btn--sm" onClick={() => void signAndVerify()} disabled={busy}>
+        <button className="btn btn--primary btn--sm" onClick={() => void signAndVerify()} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
           Sign + verify
         </button>
         <button className="btn btn--ghost btn--sm" onClick={() => void tamper()} disabled={!sigil}>

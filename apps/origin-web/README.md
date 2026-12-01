@@ -119,6 +119,61 @@ the owner approved:
 3. quote that output in the commit message and in the decision record;
 4. commit.
 
+## Re-check a downloaded record in a terminal
+
+`scripts/verify-record.mjs` runs the checks `/verify` runs, on a record saved from
+`/reference-check` or any other format `/verify` reads, and prints the page's lines grouped as the
+page groups them. One part differs: where the page draws a scorecard for a reproduced result (the
+counts beside the re-run, and a rating), the command prints the verifier's one-line result. It runs Origin's own verifier code, the same module the page runs, so it is a
+second way to run that code, not a separate implementation. It makes no network request.
+
+Setup: a clone of this repository and Node 20.6 or newer (tested on 22 and 25). No install: a
+small resolve hook (`scripts/lib/workspace-resolve.mjs`) finds the workspace packages from the
+script's own location. From the repository root:
+
+```bash
+node apps/origin-web/scripts/verify-record.mjs apps/origin-web/src/verify/fixtures/break/record-moderate-fresh.json --now 2026-11-20T13:00:00Z
+```
+
+A record made on `/reference-check` is fresh for the window it declares (30 days). After that it
+reads VOID; `--now` checks it as of another time, as above. This record is one of the committed
+break fixtures (`src/verify/fixtures/break/`, signed with a published test key); the first line
+names the commit the script ran from, shown here as `<commit>`:
+
+<!-- verify-record output: a gate compares this block with a real run of the command above -->
+```text
+verify-record <commit> · input sha256 a32cdef32147ba103dcef2805d67c68231df83d0e97c7814f982bdadfad2c27e · 5687 bytes · clock 2026-11-20T13:00:00.000Z (--now)
+
+Stated in this record and reproduced in this tab: 8 of 12 synthetic decisions match the oracle (Origin's answer key) · 2 over-grants (sup-04, sup-08) · 2 misses (sup-02 (looser), sup-10 (looser))
+Not tested: named agent or model behavior; provider or real-system effects; requests outside this battery; whether this answer key encodes your policy.
+
+Envelope integrity is checkable, but no trusted issuer thumbprint is registered; this does not represent a named-agent execution.
+
+Checked (5)
+  PASS  digest — the unsigned envelope content-address recomputes
+  PASS  signature — the signed Action/Run statement matches this envelope
+  PASS  coverage — selected-battery decision coverage is complete
+  PASS  freshness — made 2026-11-20T12:00:00.000Z; the 30-day window ends 2026-12-20T12:00:00.000Z; checked against the --now time
+  PASS  replay — re-ran the stated policy settings against the shipped support battery and support-oracle-v1 oracle; all 12 stated decisions reproduce
+
+Not checked, and notes (8)
+  NOTE  detected — Action/Run Evidence (schema_version + execution_mode + signed envelope) → verifyActionRunEvidence, offline
+  NOTE  signature labels — the signature block's labels are not covered by the signature: signature.sigil.sigil_schema_version, signature.sigil.issuer, signature.sigil.kind, signature.sigil.alg, signature.sigil.thumbprint, signature.sigil.signed_at, signature.sigil.pubkey_jwk.key_ops and signature.sigil.pubkey_jwk.ext
+  NOTE  issuer pin — no trusted thumbprint was supplied for this key_id/key_epoch; signature integrity is not issuer trust
+  NOTE  authorization — deny: this record grants no execution authority; it is not the policy's result
+  NOTE  outcome status — not_attempted
+  NOTE  provider evidence — no provider receipt or readback is represented
+  NOTE  execution_verified — false — not_attempted: no named agent execution, provider confirmation, or provider readback is represented
+  NOTE  verifier note — issuer: no trusted thumbprint is registered for declared key_id/key_epoch
+
+UNTRUSTED · Action/Run Evidence — signed policy-evaluation envelope · signed by the key inside the record; VALID needs a published issuer key
+What this establishes: Intact, and its stated result reproduces under this verifier, but the signing key is not one Origin has published, so anyone can produce a record like this. A browser Reference Check is a local synthetic policy evaluation: it does not contact or execute the named agent, confirm a provider effect, or grant deployment authority.
+```
+
+Exit codes: 0 VALID or UNTRUSTED, 1 VOID, 2 NOT VERIFIABLE, 3 UNRECOGNIZED, 4 UNTRUSTED with
+`--strict`, 64 a usage error. `--help` lists every option; `--selftest` checks every break fixture
+against `src/verify/fixtures/break/manifest.json`.
+
 ## Deployment
 
 Production release is human-dispatched, main-ref-bound, protected-Environment-gated, and

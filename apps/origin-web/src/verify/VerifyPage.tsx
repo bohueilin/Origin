@@ -28,8 +28,8 @@ import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { loadPublishedTrace } from '../shared/publishedTrace'
 import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
-import { tooLargeMessage } from './siteRecordSize'
-import { GROUP_TITLES, groupReport } from './reportGroups.mjs'
+import { MAX_VERIFY_BYTES, tooLargeMessage } from './siteRecordSize.mjs'
+import { FORMAT_NAMES, GROUP_TITLES, VERDICT_CODES, codeWords, groupReport, lineLabel } from './reportGroups.mjs'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
   { kind: 'reference', label: 'Synthetic sandbox reference check' },
@@ -44,27 +44,16 @@ const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
 
 const liveKeyExamples = new Set<ExampleKind>(['sigil', 'factory'])
 
-// An opened file is read in this tab only; a larger one is refused before it is read. Text in the
-// box is held to the same limit before it is verified.
-const MAX_FILE_BYTES = 256 * 1024
-
 // Each format as the detection table names it, in its order, with its verdict codes in plain words.
 // The codes are the ones detect.mjs and @origin/verifier-core return; Action/Run and the inclusion proof have none.
-const FORMATS: Array<{ kind: ArtifactKind; name: string; unsigned?: true; what: string; codes: Array<[number, string]> }> = [
-  { kind: 'action_run_evidence', name: 'Action/Run Evidence', what: 'the signed record a reference check downloads. UNTRUSTED when intact, because Origin has not published a signing key; VALID would need one. VOID when a check or the replay of its stated result fails. No numeric code.', codes: [] },
-  { kind: 'sigil', name: 'Origin Attestation', what: 'a payload signed by the key inside it. VALID: intact and signed by that key, which does not say who holds the key. VOID: changed, wrongly signed or malformed.', codes: [[0, 'valid'], [1, 'payload tampered'], [2, 'signature invalid'], [3, 'wrong signer'], [4, 'malformed']] },
-  { kind: 'credential', name: 'Crucible credential', unsigned: true, what: 'the legacy configuration-bound reference check. VALID: its digests recompute, and anyone can make one. VOID: a field changed or a bound configuration drifted.', codes: [[0, 'valid'], [3, 'tamper'], [4, 'drift']] },
-  { kind: 'receipt', name: 'ScoreReceipt', unsigned: true, what: 'a sealed score record. VALID: the sealed digest matches, and anyone can make one. VOID: a field changed after sealing.', codes: [[0, 'self-consistent'], [3, 'tampered']] },
-  { kind: 'trace', name: 'Episode trace', unsigned: true, what: 'a hash-chained event log. VALID: the chain re-derives, and anyone can make one. VOID: a link breaks, or another check on the published TR-A002 trace fails (then with no code).', codes: [[0, 'intact'], [2, 'chain tamper']] },
-  { kind: 'inclusion', name: 'Merkle inclusion proof', what: "shows one receipt sits inside a batch root. VALID: it folds to this root; the root's signer is a separate check. VOID: it does not fold. No numeric code; the log reads included or not included.", codes: [] },
+const FORMATS: Array<{ kind: Exclude<ArtifactKind, 'unknown'>; unsigned?: true; what: string }> = [
+  { kind: 'action_run_evidence', what: 'the signed record a reference check downloads. UNTRUSTED when intact, because Origin has not published a signing key; VALID would need one. VOID when a check or the replay of its stated result fails. No numeric code.' },
+  { kind: 'sigil', what: 'a payload signed by the key inside it. VALID: intact and signed by that key, which does not say who holds the key. VOID: changed, wrongly signed or malformed.' },
+  { kind: 'credential', unsigned: true, what: 'the legacy configuration-bound reference check. VALID: its digests recompute, and anyone can make one. VOID: a field changed or a bound configuration drifted.' },
+  { kind: 'receipt', unsigned: true, what: 'a sealed score record. VALID: the sealed digest matches, and anyone can make one. VOID: a field changed after sealing.' },
+  { kind: 'trace', unsigned: true, what: 'a hash-chained event log. VALID: the chain re-derives, and anyone can make one. VOID: a link breaks, or another check on the published TR-A002 trace fails (then with no code).' },
+  { kind: 'inclusion', what: "shows one receipt sits inside a batch root. VALID: it folds to this root; the root's signer is a separate check. VOID: it does not fold. No numeric code; the log reads included or not included." },
 ]
-
-// A code read beside its format, as "Origin Attestation code 1: payload tampered".
-function codeWords(kind: ArtifactKind, code: number) {
-  const format = FORMATS.find((f) => f.kind === kind)
-  const word = format?.codes.find(([n]) => n === code)?.[1]
-  return `${format?.name ?? KIND_LABELS[kind]} code ${code}${word ? `: ${word}` : ''}`
-}
 
 // Joins short phrases so a line breaks only between them, never inside an id or a code.
 const unbroken = (parts: string[], separator = ', ') =>
@@ -74,17 +63,14 @@ function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
   if (lines.length === 0) return null
   return (
     <ul className="vfy-log">
-      {lines.map((l, i) => {
-        const code = l.label.match(/^code (\d+)$/)
-        return (
-          <li key={i}>
-            <Pill tone={l.tone} />
-            <span>
-              <b>{code ? codeWords(kind, Number(code[1])) : l.label}</b> — {l.text}
-            </span>
-          </li>
-        )
-      })}
+      {lines.map((l, i) => (
+        <li key={i}>
+          <Pill tone={l.tone} />
+          <span>
+            <b>{lineLabel(kind, l.label)}</b> — {l.text}
+          </span>
+        </li>
+      ))}
     </ul>
   )
 }
@@ -178,12 +164,15 @@ function VerdictGuide() {
         <div><dt>VOID</dt><dd>A check failed, and the log names it. A VOID artifact establishes nothing.</dd></div>
       </dl>
       <ul className="vfy-guide__formats">
-        {FORMATS.map((f) => (
-          <li key={f.kind}>
-            <b>{f.name}</b>{f.unsigned ? ' (unsigned)' : ''}: {f.what}
-            {f.codes.length ? <span className="vfy-guide__codes">Codes: {unbroken(f.codes.map(([n, word]) => `${n} ${word}`), ' · ')}</span> : null}
-          </li>
-        ))}
+        {FORMATS.map((f) => {
+          const codes = VERDICT_CODES[f.kind] ?? []
+          return (
+            <li key={f.kind}>
+              <b>{FORMAT_NAMES[f.kind]}</b>{f.unsigned ? ' (unsigned)' : ''}: {f.what}
+              {codes.length ? <span className="vfy-guide__codes">Codes: {unbroken(codes.map(([n, word]) => `${n} ${word}`), ' · ')}</span> : null}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
@@ -435,7 +424,7 @@ export function VerifyPage() {
     const revision = inputRevision.current
     const refuse = (message: string) => { setError(message); setFeedback(count => count + 1) }
     if (!/\.json$/i.test(file.name) && file.type !== 'application/json') return refuse(`${file.name} is not a .json file; open or paste JSON`)
-    if (file.size > MAX_FILE_BYTES) return refuse(tooLargeMessage(file.size))
+    if (file.size > MAX_VERIFY_BYTES) return refuse(tooLargeMessage(file.size))
     try {
       const opened = await file.text()
       if (revision !== inputRevision.current) return
@@ -491,7 +480,7 @@ export function VerifyPage() {
     setErrorDetail(null)
     const revision = inputRevision.current
     const bytes = new TextEncoder().encode(source).length
-    if (bytes > MAX_FILE_BYTES) {
+    if (bytes > MAX_VERIFY_BYTES) {
       setReport(null)
       setError(tooLargeMessage(bytes))
       setFeedback(count => count + 1)

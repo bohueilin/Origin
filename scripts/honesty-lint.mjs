@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path'
 import { visibleText, jsonLdText } from './lib/visible-text.mjs'
 import { BANNED, checkText } from './lib/banned.mjs'
 import { checkMediaCopy } from './lib/media-copy.mjs'
+import { cliMentionFailures } from './lib/cli-mention.mjs'
 import { CARDS } from '../apps/origin-web/scripts/og-cards.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -233,6 +234,17 @@ for (const rel of VERIFIER_OUTPUT) {
     if (match) note(`${rel} (verifier output): ${why} (matched "${match[0]}")`)
   }
 }
+
+// Release 8, T2B1.5: terminal re-check wording only once the command exists, and never without
+// the sentence that it runs Origin's own verifier code (scripts/lib/cli-mention.mjs).
+const cliSurfaces = [
+  ...SERVED.filter((file) => existsSync(join(WEB, file))).map((file) => {
+    const raw = readFileSync(join(WEB, file), 'utf8')
+    return { name: file, text: `${visibleText(raw)} ${metaAndTitleText(raw)}` }
+  }),
+  ...REACT_COPY_GLOBS.filter((rel) => existsSync(join(WEB, rel))).map((rel) => ({ name: `${rel} (React copy)`, text: codeCopy(readFileSync(join(WEB, rel), 'utf8')) })),
+]
+for (const failure of cliMentionFailures(cliSurfaces, existsSync(join(WEB, 'scripts/verify-record.mjs')))) note(failure)
 
 // Text that will be rasterized is linted from its reproducible source.
 const captionsDir = join(WEB, 'scripts/captions')

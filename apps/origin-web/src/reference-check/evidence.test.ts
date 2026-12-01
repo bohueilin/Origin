@@ -10,7 +10,7 @@ import { supportEnvDigest, supportOracle, supportTasks, SUPPORT_VERSIONS, verify
 import { PRESETS, SUPPORT_PRESETS, policyForSpec, supportPolicyForSpec } from '../certify/policySpec'
 import { encodeArtifact } from '../shared/shareLink'
 import { makeExample } from '../verify/examples.mjs'
-import { MAX_SITE_RECORD_BYTES } from '../verify/siteRecordSize'
+import { MAX_SITE_RECORD_BYTES } from '../verify/siteRecordSize.mjs'
 
 const base = {
   evidenceId: 'rc-evidence-0001',

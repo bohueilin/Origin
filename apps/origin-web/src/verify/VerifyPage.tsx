@@ -18,6 +18,8 @@ import { createPortal } from 'react-dom'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
+import { CopyControl } from '../shared/CopyControl'
+import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint } from '../shared/recheck'
 import { KIND_LABELS, NotVerifiable, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
 import type { ArtifactKind, ReportLine, ReportResult, VerifyReport } from './detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
@@ -675,12 +677,24 @@ export function VerifyPage() {
                 <ReportGroup title={GROUP_TITLES.checked} lines={groups.checked} kind={report.kind} />
                 <ReportGroup title={GROUP_TITLES.notes} lines={groups.notes} kind={report.kind} />
                 <p className="vfy-note"><b>What this establishes:</b> {report.scope}</p>
+                {report.kind === 'action_run_evidence' ? (
+                  <>
+                    {/* The box holds the record as it was checked: an edit clears the report. */}
+                    <div className="vfy-actions">
+                      {/* "record", not "signed record": the checked input may be VOID. */}
+                      <CopyControl label="Copy the record" text={text} />
+                      {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
+                    </div>
+                    {RECHECK_BUILD.cli ? <p className="vfy-note">{recheckHint('this record saved to a file')}</p> : null}
+                  </>
+                ) : null}
               </>
             ) : null}
           </div>
         </div>
       </article>
       <VerdictGuide />
+      <p className="vfy-note"><a href={RECORD_FORMAT_URL}>Record format</a>: the fields, digests and check order of a reference-check record, on GitHub.</p>
       <details className="product-panel vfy-detection workspace-details">
         <summary>Which artifacts can I verify? See formats, checks, and verdict codes.</summary>
         <DetectionTable />

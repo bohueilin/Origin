@@ -725,3 +725,12 @@ body.product-route--proving-ground { overflow-x: clip; }
   .vfy-group::details-content { content-visibility: visible; display: contents; }
   .vfy-group:not([open]) > :not(summary) { display: block; }
 }
+
+/* Copy controls (src/shared/CopyControl.tsx). Both labels sit in one grid cell, so the button
+   keeps one width when "Copied ✓" shows; the fallback field takes a row of its own. */
+.product-workspace .copy-control { display: inline-grid; place-items: center; }
+.product-workspace .copy-control > span { grid-area: 1 / 1; }
+.product-workspace .copy-control > .is-off { visibility: hidden; }
+/* order: 1 puts every open field after all the buttons in its row, so no other button wraps. */
+.product-workspace .copy-fallback { display: grid; gap: 6px; order: 1; flex-basis: 100%; width: 100%; font-size: 14px; color: var(--ink-soft); }
+.product-workspace .copy-fallback textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--steel); border-radius: 10px; background: #fff; color: var(--ink); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; overflow-wrap: anywhere; }

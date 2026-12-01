@@ -25,6 +25,7 @@ import { BANNED, checkText } from './lib/banned.mjs'
 import { checkMediaCopy } from './lib/media-copy.mjs'
 import { cliMentionFailures } from './lib/cli-mention.mjs'
 import { CARDS } from '../apps/origin-web/scripts/og-cards.mjs'
+import { regenerate } from './record-format-fields.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'apps', 'origin-web')
@@ -820,7 +821,8 @@ const LAUNCH_CONTRACTS = [
   })),
   // Release 8, W1B (M14.5, ED-15): the repository front pages behind "Source on GitHub" use the
   // site's wording, not phrases the site has retired. \s+ because Markdown wraps lines.
-  ...['README.md', 'PROJECT_OVERVIEW.md', 'apps/origin-web/README.md'].map((file) => ({
+  // T2B2 adds the record format page, which /verify and /reference-check link to.
+  ...['README.md', 'PROJECT_OVERVIEW.md', 'apps/origin-web/README.md', 'docs/RECORD_FORMAT.md'].map((file) => ({
     file,
     forbid: [
       [/independent\s+verification/i, 'an affirmative "independent" about Origin\'s own checks'],
@@ -830,6 +832,15 @@ const LAUNCH_CONTRACTS = [
     ],
   })),
 ]
+
+// The record format page is linked from served pages, so the banned overclaims apply to it too.
+for (const { label, match } of checkText(readFileSync(join(ROOT, 'docs/RECORD_FORMAT.md'), 'utf8'))) note(`docs/RECORD_FORMAT.md: BANNED overclaim — ${label} (matched "${match}")`)
+// CI's honesty job runs this file with no install, so the format page's generated tables are
+// checked here too (record-format.test.mjs, which needs the workspace, runs in make gates-all).
+{
+  const page = readFileSync(join(ROOT, 'docs/RECORD_FORMAT.md'), 'utf8')
+  if (regenerate(page) !== page) note('docs/RECORD_FORMAT.md: generated tables differ from the code; run node scripts/record-format-fields.mjs')
+}
 
 for (const contract of LAUNCH_CONTRACTS) {
   const path = join(ROOT, contract.file)

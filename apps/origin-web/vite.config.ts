@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -84,6 +84,18 @@ function devCleanUrls(): Plugin {
   }
 }
 
+// Build-time facts for "Copy the re-check command" (src/shared/recheck.ts): whether this tree has
+// the record command, and the commit a release build was stamped at, read from the same gate
+// summary the home and /trust stamps read. A local run's summary names no release commit.
+function recheckBuild(): { cli: boolean; commit: string | null } {
+  let commit: string | null = null
+  try {
+    const summary = JSON.parse(readFileSync(resolve(__dirname, 'public/trust/gates-summary.json'), 'utf8'))
+    if (summary.source === 'release' && /^[0-9a-f]{7,40}$/.test(summary.commit ?? '')) commit = summary.commit
+  } catch { /* no summary, no commit */ }
+  return { cli: existsSync(resolve(__dirname, 'scripts/verify-record.mjs')), commit }
+}
+
 // https://vite.dev/config/
 //
 // The backend is the standalone Hono server (`server/main.ts`, `npm run server`).
@@ -97,6 +109,7 @@ export default defineConfig(() => {
 
   return {
     plugins: [react(), devCleanUrls(), evidenceDiagrams(), delegationDiagram(), siteUrlRewrite()],
+    define: { __ORIGIN_RECHECK__: JSON.stringify(recheckBuild()) },
     build: {
       // Entries: marketing home (index.html), evidence console (app.html), capture preview (capture.html), auth (auth.html), admin portal (admin.html).
       rollupOptions: {

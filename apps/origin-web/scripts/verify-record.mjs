@@ -10,6 +10,7 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { OTHER_EXITS, VERDICTS } from '../src/verify/verdictTerms.mjs'
 
 const USAGE = 64
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -48,10 +49,11 @@ After that it reads VOID; pass --now to check it as of another time.
   --strict             exit 4 when the verdict is UNTRUSTED
   --max-bytes N        raise the 262,144-byte limit /verify applies
 
-Exit codes: 0 VALID or UNTRUSTED · 1 VOID · 2 NOT VERIFIABLE · 3 UNRECOGNIZED ·
-4 UNTRUSTED with --strict · 64 usage error, or Node older than 20.6.`
+Exit codes and verdicts (src/verify/verdictTerms.mjs):
+${VERDICTS.map((v) => `  ${String(v.exit).padEnd(3)} ${v.verdict}: ${v.meaning}`).join('\n')}
+${OTHER_EXITS.map((o) => `  ${String(o.exit).padEnd(3)} ${o.when}`).join('\n')}`
 
-const EXIT = { VALID: 0, UNTRUSTED: 0, VOID: 1, 'NOT VERIFIABLE': 2, UNRECOGNIZED: 3 }
+const EXIT = Object.fromEntries(VERDICTS.map((v) => [v.verdict, v.exit]))
 const TONE = { ok: 'PASS', bad: 'FAIL', info: 'NOTE' }
 
 export function commit() {

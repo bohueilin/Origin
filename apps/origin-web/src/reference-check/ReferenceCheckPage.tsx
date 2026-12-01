@@ -24,6 +24,8 @@ import { PresetMatrixCard } from './PresetMatrixCard'
 import { iamRequest, supportRequest, type Scenario } from './presetMatrix'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { verifyHref } from '../shared/shareLink'
+import { CopyControl } from '../shared/CopyControl'
+import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint, recordText } from '../shared/recheck'
 import {
   PRESETS, policyForSpec, type PolicySpec, type Decision, type Classification,
   SUPPORT_PRESETS, supportPolicyForSpec, type SupportPolicySpec,
@@ -188,7 +190,7 @@ export function ReferenceCheckPage() {
   }
 
   const download = (obj: unknown, name: string) => {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })
+    const blob = new Blob([recordText(obj)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
   }
@@ -350,6 +352,17 @@ export function ReferenceCheckPage() {
               ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it."
               : 'This record is too long for a link. Download it and paste it into /verify.'}
           </p>
+          <p className="rc-hint">
+            {RECHECK_BUILD.cli ? `${recheckHint('the file you downloaded')} ` : null}
+            <a href={RECORD_FORMAT_URL}>Record format</a>: the fields, digests and check order of this record, on GitHub.
+          </p>
+          {/* Wrapped: this row's hint is the paragraph above it, not the one below. */}
+          <div>
+            <div className="rc-actions">
+              <CopyControl label="Copy the signed record" text={recordText(result.evidence)} />
+              {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
+            </div>
+          </div>
           {result.driftCode != null ? (
             <p className={`rc-hint ${result.driftCode === 0 ? '' : 'rc-hint--warn'}`} role="alert">
               {result.driftCode === 4

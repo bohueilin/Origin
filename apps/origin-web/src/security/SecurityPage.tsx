@@ -62,6 +62,7 @@ import type { OverGrantCorpus } from '@origin/verifier-core/overGrant'
 import { computeLicenseFromVerdicts } from '../license'
 import { PRESETS, policyForSpec } from '../certify/policySpec'
 import { shareUrl } from '../shared/shareLink'
+import { CopyControl } from '../shared/CopyControl'
 import { CommandText } from '../shared/CommandText'
 import type { LicenseVerdict } from '../license'
 
@@ -359,7 +360,6 @@ const LP_IAM = (() => {
 function ReferenceCheckPanel() {
   const [steps, setSteps] = useState<Step[]>([])
   const [result, setResult] = useState<IamReferenceCheck | null>(null)
-  const [copied, setCopied] = useState(false)
 
   // Hand the reader the artifact itself. A reviewer who can re-verify it offline, or
   // forward it to someone who will, is doing the diligence the page is arguing for.
@@ -374,14 +374,8 @@ function ReferenceCheckPanel() {
     URL.revokeObjectURL(url)
   }
 
-  const share = async () => {
-    if (!result) return
-    const link = shareUrl(result.credential, window.location.origin)
-    if (link === null) return
-    await navigator.clipboard.writeText(link).catch(() => {})
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
+  // null when there is no credential yet, or it is too long for a link.
+  const link = result ? shareUrl(result.credential, window.location.origin) : null
 
   const runHarnessed = () => {
     // Grade the recommended preset, not the oracle's own answers.
@@ -477,9 +471,7 @@ function ReferenceCheckPanel() {
         <button className="btn btn--ghost btn--sm" onClick={download} disabled={!result}>
           Download the credential
         </button>
-        <button className="btn btn--ghost btn--sm" onClick={() => void share()} disabled={!result}>
-          {copied ? 'Link copied' : 'Copy a /verify link'}
-        </button>
+        <CopyControl label="Copy a /verify link" copiedLabel="Link copied" text={link ?? ''} disabled={link === null} />
       </div>
       {result ? (
         <div className="sec-badge-row">

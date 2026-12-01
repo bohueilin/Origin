@@ -44,6 +44,10 @@
 .workspace-scope dt { color: var(--steel); font-size: 11px; letter-spacing: .04em; margin-bottom: 6px; }
 .workspace-scope dd { color: var(--ink); font-size: var(--fs-14); font-weight: 600; margin: 0; line-height: 1.45; }
 .product-workspace :is(.rc-hint, .vfy-note, .sec-note, .pg-note) { max-inline-size: 75ch; font-size: 14px; line-height: 1.65; color: var(--ink-soft); }
+/* The /docs handoff line: on /reference-check it follows a button row, which ends with no margin of
+   its own; the link's two words stay together on phones. */
+.product-workspace .rc-hint.docs-handoff { margin-top: 10px; }
+.product-workspace .docs-handoff a { white-space: nowrap; }
 /* Eyebrows on /reference-check and /proving-ground: at the 12 px floor for text a visitor reads. */
 .product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .product-workspace :is(.rc-field input, .rc-toggle--select select, .field input, .field textarea) {

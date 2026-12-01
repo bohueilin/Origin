@@ -69,7 +69,7 @@ function siteUrlRewrite(): Plugin {
 // `${origin}/app` 404s locally and the `insforge_code` is never exchanged — i.e. "Continue
 // with Google" appears to do nothing in local dev.
 function devCleanUrls(): Plugin {
-  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html' }
+  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html', '/docs': '/docs.html' }
   return {
     name: 'dev-clean-urls',
     configureServer(server) {
@@ -135,6 +135,7 @@ export default defineConfig(() => {
           operations: resolve(__dirname, 'operations.html'),
           labs: resolve(__dirname, 'labs.html'),
           provingGround: resolve(__dirname, 'proving-ground.html'),
+          docs: resolve(__dirname, 'docs.html'),
         },
       },
     },

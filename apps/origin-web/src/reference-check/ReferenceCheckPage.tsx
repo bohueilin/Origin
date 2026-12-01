@@ -363,6 +363,7 @@ export function ReferenceCheckPage() {
               {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
             </div>
           </div>
+          {RECHECK_BUILD.cli ? <p className="rc-hint docs-handoff">Re-check this record in a terminal: <a href="/docs#terminal">Evaluator guide</a></p> : null}
           {result.driftCode != null ? (
             <p className={`rc-hint ${result.driftCode === 0 ? '' : 'rc-hint--warn'}`} role="alert">
               {result.driftCode === 4

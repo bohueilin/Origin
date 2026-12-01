@@ -3,10 +3,11 @@
 //              lists in packages/evidence/action-run-evidence.mjs (the validator), typed from the
 //              1.1.0 JSON Schema, signed or not from signingStatement() in verifier-core;
 //   verdicts — the verdicts and exit codes in apps/origin-web/src/verify/verdictTerms.mjs.
-// scripts/record-format.test.mjs re-runs it and fails on any difference with the committed page.
+// It also writes the same verdict list as an HTML table into /docs (apps/origin-web/docs.html).
+// scripts/record-format.test.mjs and honesty-lint re-run it and fail on any difference.
 //
-//   node scripts/record-format-fields.mjs           rewrite the page
-//   node scripts/record-format-fields.mjs --check   exit 1 if the page is not what this writes
+//   node scripts/record-format-fields.mjs           rewrite both pages
+//   node scripts/record-format-fields.mjs --check   exit 1 if either page is not what this writes
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +15,7 @@ import { OTHER_EXITS, VERDICTS } from '../apps/origin-web/src/verify/verdictTerm
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PAGE = join(ROOT, 'docs/RECORD_FORMAT.md')
+export const DOCS = join(ROOT, 'apps/origin-web/docs.html')
 export const SCHEMA = join(ROOT, 'apps/origin-web/docs/schemas/action-run-evidence-1.1.0.schema.json')
 const VALIDATOR = join(ROOT, 'packages/evidence/action-run-evidence.mjs')
 const SIGNER = join(ROOT, 'packages/verifier-core/action-run-evidence.mjs')
@@ -100,12 +102,32 @@ export function regenerate(text) {
   return out
 }
 
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** The verdict list as /docs shows it: one row per verdict, then the other exit codes. */
+export const renderVerdictsHtml = () => [
+  '<table class="dx-table"><thead><tr><th scope="col">Verdict</th><th scope="col">Exit</th><th scope="col">Meaning</th></tr></thead><tbody>',
+  ...VERDICTS.map((v) => `<tr><td>${v.verdict}</td><td>${v.exit}</td><td>${escapeHtml(v.meaning)}</td></tr>`),
+  ...OTHER_EXITS.map((o) => `<tr><td></td><td>${o.exit}</td><td>${escapeHtml(o.when)}</td></tr>`),
+  '</tbody></table>',
+].join('\n')
+
+/** docs.html with its generated verdict table rewritten. */
+export function regenerateDocs(html) {
+  const re = /(<!-- generated:verdicts start[^>]*-->\n)[\s\S]*?(\n?<!-- generated:verdicts end -->)/
+  if (!re.test(html)) throw new Error('apps/origin-web/docs.html has no generated:verdicts markers')
+  return html.replace(re, (_, start) => `${start}${renderVerdictsHtml()}\n<!-- generated:verdicts end -->`)
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const before = readFileSync(PAGE, 'utf8')
-  const after = regenerate(before)
-  if (process.argv.includes('--check')) {
-    console.log(after === before ? 'docs/RECORD_FORMAT.md: generated tables are current' : 'docs/RECORD_FORMAT.md: generated tables differ; run node scripts/record-format-fields.mjs')
-    process.exit(after === before ? 0 : 1)
+  let stale = 0
+  for (const [file, name, write] of [[PAGE, 'docs/RECORD_FORMAT.md', regenerate], [DOCS, 'apps/origin-web/docs.html', regenerateDocs]]) {
+    const before = readFileSync(file, 'utf8')
+    const after = write(before)
+    if (process.argv.includes('--check')) {
+      console.log(after === before ? `${name}: generated tables are current` : `${name}: generated tables differ; run node scripts/record-format-fields.mjs`)
+      if (after !== before) stale++
+    } else if (after !== before) writeFileSync(file, after)
   }
-  if (after !== before) writeFileSync(PAGE, after)
+  if (stale) process.exit(1)
 }

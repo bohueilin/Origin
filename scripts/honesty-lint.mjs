@@ -25,7 +25,7 @@ import { BANNED, checkText } from './lib/banned.mjs'
 import { checkMediaCopy } from './lib/media-copy.mjs'
 import { cliMentionFailures } from './lib/cli-mention.mjs'
 import { CARDS } from '../apps/origin-web/scripts/og-cards.mjs'
-import { regenerate } from './record-format-fields.mjs'
+import { regenerate, regenerateDocs } from './record-format-fields.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'apps', 'origin-web')
@@ -840,6 +840,11 @@ for (const { label, match } of checkText(readFileSync(join(ROOT, 'docs/RECORD_FO
 {
   const page = readFileSync(join(ROOT, 'docs/RECORD_FORMAT.md'), 'utf8')
   if (regenerate(page) !== page) note('docs/RECORD_FORMAT.md: generated tables differ from the code; run node scripts/record-format-fields.mjs')
+}
+// /docs carries the same verdict list (Release 8, T2B3), generated from the same module.
+{
+  const docs = readFileSync(join(WEB, 'docs.html'), 'utf8')
+  if (regenerateDocs(docs) !== docs) note('apps/origin-web/docs.html: generated verdict table differs from the code; run node scripts/record-format-fields.mjs')
 }
 
 for (const contract of LAUNCH_CONTRACTS) {

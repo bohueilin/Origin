@@ -685,7 +685,12 @@ export function VerifyPage() {
                       <CopyControl label="Copy the record" text={text} />
                       {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
                     </div>
-                    {RECHECK_BUILD.cli ? <p className="vfy-note">{recheckHint('this record saved to a file')}</p> : null}
+                    {RECHECK_BUILD.cli ? (
+                      <>
+                        <p className="vfy-note">{recheckHint('this record saved to a file')}</p>
+                        <p className="vfy-note docs-handoff">Re-check this record in a terminal: <a href="/docs#terminal">Evaluator guide</a></p>
+                      </>
+                    ) : null}
                   </>
                 ) : null}
               </>

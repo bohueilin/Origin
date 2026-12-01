@@ -108,10 +108,14 @@ if (typeof navigator.clipboard?.writeText === 'function') {
         if (status) status.textContent = ''
       }, 2000)
     }
-    const failed = 'Copy unavailable — select the address'
+    // A control that copies something other than the address names its own strings, as on
+    // /proof: data-copy-done is what the status says on success, data-copy-fail is shown and
+    // said on failure. Without them, the address wording.
+    const failed = btn.getAttribute('data-copy-fail') ?? 'Copy unavailable — select the address'
+    const done = btn.getAttribute('data-copy-done') ?? 'Address copied'
     // Started inside a promise, so a synchronous throw also reports the failure text.
     Promise.resolve().then(() => navigator.clipboard.writeText(btn.getAttribute('data-copy') ?? ''))
-      .then(() => report('Copied ✓', 'Address copied'), () => report(failed, failed))
+      .then(() => report('Copied ✓', done), () => report(failed, failed))
   })
 }
 

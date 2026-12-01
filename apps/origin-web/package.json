@@ -16,7 +16,7 @@
     "proof:verify": "node scripts/verify-tr-a002.mjs",
     "proof:verify:test": "node --test scripts/verify-tr-a002.test.mjs",
     "record:verify": "node scripts/verify-record.mjs",
-    "record:check": "node --test scripts/verify-record.test.mjs && node scripts/record-parity.mjs",
+    "record:check": "node --test scripts/verify-record.test.mjs scripts/docs-commands.test.mjs && node scripts/record-parity.mjs",
     "env:generate": "node scripts/gen-env-evidence.mjs",
     "env:verify": "node scripts/env-verify.mjs",
     "env:rollout": "node scripts/env-rollout.mjs",

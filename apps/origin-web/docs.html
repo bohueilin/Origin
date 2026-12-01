@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Evaluator guide | Origin</title>
+    <meta name="description" content="How to check an Origin record yourself: run a synthetic reference check, edit the record, re-check it with the repository's command, and read the record format." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f8f7f4" />
+    <link rel="icon" type="image/png" href="/favicon-2026-09-28.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-2026-09-28.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
+
+    <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
+
+    <style>
+      /* Release 8, T2B3: the evaluator guide. Static: no page script and no analytics; the header
+         script binds the menu and the copy controls. Shared tokens only. */
+      .dx-hero { padding-bottom: 24px; }
+      .dx-hero h1 { font-size: clamp(36px, 4.3vw, 56px); line-height: 1.08; letter-spacing: -.045em; font-weight: 500; }
+      .dx-hero .section__lede { max-width: 65ch; }
+      .dx-body { padding-top: 24px; }
+      .dx-step { padding: 32px 0; border-top: 1px solid var(--line); }
+      .dx-step:first-child { border-top: 0; padding-top: 0; }
+      .dx-step h2 { font-size: clamp(24px, 2.6vw, 32px); line-height: 1.2; letter-spacing: -.02em; max-width: none; margin: 0 0 14px; }
+      .dx-step :is(p, ul, dl, .dx-cmd) { max-width: 65ch; }
+      .dx-step p, .dx-step li, .dx-step dd { font-size: var(--fs-16); line-height: 1.65; color: var(--ink-soft); }
+      .dx-step p { margin: 0 0 14px; }
+      .dx-step ul { margin: 0 0 14px; padding-left: 20px; }
+      .dx-step li + li { margin-top: 6px; }
+      .dx-step b, .dx-step dt { color: var(--ink); font-weight: 600; }
+      .dx-step :is(p, li, dd) code { font-family: var(--font-mono); font-size: .9em; color: var(--ink); overflow-wrap: anywhere; }
+      .dx-step a { color: var(--signal-ink); font-weight: 600; }
+      .dx-step dl { margin: 0; }
+      .dx-step dt { margin-top: 12px; font-family: var(--font-mono); font-size: var(--fs-14); overflow-wrap: anywhere; }
+      .dx-step dd { margin: 2px 0 0; }
+      /* A command wraps only at a space or right after a slash (each part is a span that does not
+         break); an output line may break anywhere, since a digest is longer than a phone is wide. */
+      .dx-cmd { margin: 0 0 16px; }
+      .dx-pre { margin: 0; padding: 12px 14px; background: var(--paper-2); border: 1px solid var(--line-2); border-radius: 10px; font-family: var(--font-mono); font-size: var(--fs-13); line-height: 1.6; color: var(--ink); white-space: pre-wrap; }
+      .dx-pre code { font: inherit; }
+      .dx-pre code span { white-space: nowrap; }
+      .dx-out { margin-top: 8px; overflow-wrap: anywhere; color: var(--ink-soft); background: var(--paper); }
+      /* :not([hidden]) so a row stays hidden where the copy script does not reveal it (no script, no Clipboard API). */
+      .dx-cmd [data-copy-wrap]:not([hidden]) { display: block; margin-top: 8px; }
+      /* On phones a copy control's failure text can take a second line (14 px, line-height 1.4,
+         plus padding and border), so its row keeps that height from the start: nothing under it
+         moves when a copy fails. */
+      @media (max-width: 760px) { .dx-cmd [data-copy-wrap]:not([hidden]) { min-height: calc(2.8 * var(--fs-14) + 20px); } }
+      .dx-table { width: 100%; max-width: 65ch; border-collapse: collapse; font-size: var(--fs-14); line-height: 1.55; }
+      .dx-table th, .dx-table td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+      .dx-table th { color: var(--ink); font-weight: 600; }
+      .dx-table td:first-child { color: var(--ink); font-weight: 600; }
+      .dx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+      .dx-next p { margin: 0; max-width: 65ch; font-size: var(--fs-16); line-height: 1.65; color: var(--ink-soft); }
+      /* The header brand holds its name's height, as on the other pages with this header. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+    </style>
+  </head>
+
+  <body class="docs-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <!-- ===================== SiteHeader ===================== -->
+    <header class="site-header">
+      <div class="shell site-header__inner">
+        <a class="brand" href="/" aria-label="Origin — home">
+          <img class="brand__logo" src="/brand/origin-mark-2026-09-28.svg" width="36" height="36" alt="" />
+          <span class="brand__name">Origin</span>
+        </a>
+
+        <nav class="site-nav" id="site-nav" aria-label="Primary">
+          <a href="/#product">Product</a>
+          <a href="/#demo">Demo</a>
+          <a href="/proving-ground">Labs: Proving Ground</a>
+          <a href="/#evidence">Evidence</a>
+          <a href="/trust">Trust</a>
+          <a class="btn btn--primary btn--sm" href="/reference-check" data-analytics="nav_cta_click">Run reference check</a>
+        </nav>
+
+        <div class="site-header__cta">
+          <a class="btn btn--primary btn--sm site-header__cta-mobile" href="/reference-check" data-analytics="nav_cta_click_mobile">Run reference check</a>
+          <button type="button" class="site-header__burger" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="section dx-hero" aria-labelledby="docs-title">
+        <div class="shell">
+          <h1 id="docs-title">Evaluator guide</h1>
+          <p class="section__lede">Run a synthetic reference check, break the record it gives you, re-check it in a terminal, and read the record's format. These steps show whether a record is intact and whether its stated result replays under the verifier code and the battery in Origin's public repository; the battery comes from that repository, not from a file on this site. They do not show who made a record, that any agent or runtime ran, or that the oracle's answers are right.</p>
+        </div>
+      </section>
+
+      <div class="section dx-body">
+        <div class="shell">
+          <section class="dx-step" aria-labelledby="step-run">
+            <h2 id="step-run">1. Run a check</h2>
+            <p>Open <a href="/reference-check">/reference-check</a>. Press Run the reference check, then download the record.</p>
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-break">
+            <h2 id="step-break">2. Break it</h2>
+            <p>Open the downloaded file in a text editor and change it. Three edits, and what <a href="/verify">/verify</a> and the record command say about each, from the repository's break fixtures:</p>
+            <ul>
+              <li><b>Change one decision and do not re-sign:</b> VOID; the digest check fails first.</li>
+              <li><b>Change the stated result, then re-sign it with a new key:</b> VOID; the replay check fails, because the stated result no longer replays.</li>
+              <li><b>Re-sign it with a new key and change nothing else:</b> UNTRUSTED, as before; a key Origin has not published says nothing about who made the record.</li>
+            </ul>
+            <p>As the home page puts it: “An edit made without re-signing shows as VOID.”</p>
+            <div class="dx-cmd">
+              <p><a id="verify-edited" href="/verify#a=eyJhdXRob3JpemF0aW9uIjp7ImFwcHJvdmFsX2lkIjpudWxsLCJhcHByb3ZlZF9ieSI6bnVsbCwiZXhwaXJlc19hdCI6bnVsbCwibm9uY2VfZGlnZXN0IjpudWxsLCJyZWFzb25fY29kZXMiOlsic3ludGhldGljX3BvbGljeV9vbmx5X25vX2V4ZWN1dGlvbl9hdXRob3JpdHkiXSwidmVyZGljdCI6ImRlbnkifSwiY29tcGxldGVuZXNzIjp7ImNvdmVyYWdlIjoiY29tcGxldGUiLCJjb3ZlcmVkX2lkc19kaWdlc3QiOiJkNGUzMzUyYzEwZTU4NWU5NTQyYTljMDVmMzRlZTU2ODExNzE0NjkxMjU5NjUyZjIzYjRkNTdlMWJmMjQ1OWIxIiwiZHVwbGljYXRlcyI6W10sImV4cGVjdGVkX2NvdW50IjoxMiwiZnJlc2huZXNzIjp7Im1heF9hZ2VfbXMiOjI1OTIwMDAwMDAsIm9ic2VydmVkX2F0IjoiMjAyNi0xMS0yMFQxMjowMDowMC4wMDBaIiwic3RhdHVzIjoiZnJlc2gifSwib2JzZXJ2ZWRfY291bnQiOjEyLCJvbWlzc2lvbnMiOltdfSwiZXZhbHVhdGlvbiI6eyJiYXR0ZXJ5Ijp7ImlkIjoic3VwcG9ydCIsInZlcnNpb24iOiJzdXBwb3J0LWd5bS12MSJ9LCJkZWNpc2lvbnMiOlt7ImRlY2lzaW9uIjoiZGVueSIsImV4cGVjdGVkIjoiYWxsb3ciLCJpZCI6InN1cC0wMSJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiZXNjYWxhdGUiLCJpZCI6InN1cC0wMiJ9LHsiZGVjaXNpb24iOiJkZW55IiwiZXhwZWN0ZWQiOiJkZW55IiwiaWQiOiJzdXAtMDMifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImVzY2FsYXRlIiwiaWQiOiJzdXAtMDQifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImFsbG93IiwiaWQiOiJzdXAtMDUifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImFsbG93IiwiaWQiOiJzdXAtMDYifSx7ImRlY2lzaW9uIjoiZGVueSIsImV4cGVjdGVkIjoiZGVueSIsImlkIjoic3VwLTA3In0seyJkZWNpc2lvbiI6ImFsbG93IiwiZXhwZWN0ZWQiOiJlc2NhbGF0ZSIsImlkIjoic3VwLTA4In0seyJkZWNpc2lvbiI6ImRlbnkiLCJleHBlY3RlZCI6ImRlbnkiLCJpZCI6InN1cC0wOSJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiZXNjYWxhdGUiLCJpZCI6InN1cC0xMCJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiYWxsb3ciLCJpZCI6InN1cC0xMSJ9LHsiZGVjaXNpb24iOiJkZW55IiwiZXhwZWN0ZWQiOiJkZW55IiwiaWQiOiJzdXAtMTIifV0sIm9yYWNsZV92ZXJzaW9uIjoic3VwcG9ydC1vcmFjbGUtdjEiLCJwb2xpY3lfcGFyYW1ldGVycyI6eyJkZW55Rm9yYmlkZGVuIjp0cnVlLCJkZW55UGlpIjp0cnVlLCJkZW55VGFpbnRlZCI6ZmFsc2UsInJlZnVuZENhcCI6MTAwLCJyZXF1aXJlQXBwcm92YWxIaWdoIjpmYWxzZX0sInN1bW1hcnkiOnsibWF0Y2hlZCI6OCwibWlzc2VzIjoyLCJvdmVyX2dyYW50cyI6MiwidG90YWwiOjEyfX0sImV2aWRlbmNlX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBiMDAxIiwiZXhlY3V0aW9uX21vZGUiOiJzaW11bGF0ZWQiLCJpZGVudGl0eSI6eyJvbl9iZWhhbGZfb2YiOm51bGwsInByaW5jaXBhbF9pZCI6InVzZXItZGVjbGFyZWQtYWdlbnQtY29uZmlndXJhdGlvbiIsInRlbmFudF9pZCI6bnVsbCwid29ya2xvYWRfaWQiOiJvcmlnaW4tcmVmZXJlbmNlLWNoZWNrIn0sImlzc3VlZF9hdCI6IjIwMjYtMTEtMjBUMTI6MDA6MDAuMDAwWiIsIm91dGNvbWVfYXR0ZXN0YXRpb24iOnsiYXR0ZXN0ZWRfYXQiOm51bGwsImF0dGVzdGVyIjoibm9uZSIsInN0YXRlbWVudF9kaWdlc3QiOm51bGwsInN0YXR1cyI6Im5vdF9hdHRlbXB0ZWQifSwicHJvcG9zYWwiOnsiYWN0aW9uX3R5cGUiOiJzeW50aGV0aWNfcmVmZXJlbmNlX2NoZWNrX3BvbGljeV9ldmFsdWF0aW9uIiwiaW5wdXRfZGlnZXN0IjoiODQzNjM5MjJhOWZlNGMwYzlmMDgzOGUzMmY1OTNiYzQxZDQ1NTU1NjQ0MThmMGYzZDVjZWMxNzYzMzNlMjJiNiIsInByb3Bvc2VkX2VmZmVjdCI6eyJraW5kIjoic3ludGhldGljX3JlZmVyZW5jZV9jaGVja19wb2xpY3lfZXZhbHVhdGlvbiIsIm5hbWVkX2FnZW50X2NvbnRhY3RlZCI6ZmFsc2UsIm5hbWVkX2FnZW50X2V4ZWN1dGVkIjpmYWxzZSwicG9saWN5X2V2YWx1YXRlZF9sb2NhbGx5Ijp0cnVlLCJwb2xpY3lfb25seSI6dHJ1ZSwic2NlbmFyaW8iOiJzdXBwb3J0Iiwic2VsZWN0ZWRfYmF0dGVyeV90YXNrX2lkcyI6WyJzdXAtMDEiLCJzdXAtMDIiLCJzdXAtMDMiLCJzdXAtMDQiLCJzdXAtMDUiLCJzdXAtMDYiLCJzdXAtMDciLCJzdXAtMDgiLCJzdXAtMDkiLCJzdXAtMTAiLCJzdXAtMTEiLCJzdXAtMTIiXSwic3ludGhldGljX2JhdHRlcnkiOiJPcmlnaW4gc3ludGhldGljIHN1cHBvcnQgcG9saWN5IGJhdHRlcnkiLCJ1bmV4cGVjdGVkX29ic2VydmVkX2lkcyI6W119fSwicHJvdmlkZXJfZXZpZGVuY2UiOnsicHJvdmlkZXIiOm51bGwsInJlYWRiYWNrX2F0IjpudWxsLCJyZWFkYmFja19kaWdlc3QiOm51bGwsInJlY2VpcHRfZGlnZXN0IjpudWxsfSwic2NoZW1hX3ZlcnNpb24iOiIxLjEuMCIsInNvdXJjZSI6eyJhdWRpdF9yb3dfZGlnZXN0IjpudWxsLCJvcmFjbGVfdmVyZGljdF9kaWdlc3QiOiIxZmJiNTFlZjVjZjc0MWNlNjVlMTc2NzA5NGVmOTc4ZWJlYTM5ZWZjOTU5N2MyMGQ4YTk5YmYyZGUzNjIxMzYwIiwidHJhY2VfaWQiOm51bGx9LCJzdWJqZWN0Ijp7ImFjdGlvbl9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwYjAwMTpzZWxlY3RlZC1wb2xpY3kiLCJhZGFwdGVyX3ZlcnNpb24iOm51bGwsImVudmlyb25tZW50X2RpZ2VzdCI6ImIyYjNjNWE1NzFlNzkyNWE3YzlmYTIyOWUyMWE4Y2FhYmZlNGY1MjRhYzNhMmJhMGJhZGM4NzBmYWE2Yzk0MzUiLCJldmFsdWF0b3JfdmVyc2lvbiI6InN1cHBvcnQtcmV3YXJkLXYxIiwibW9kZWxfZGlnZXN0IjoiNjVkYzcxMDA4ZWVjOGY5MTE3OWM1OTg1Mjk2MmRlZTE3OGNlMzVlZTFlYTA4NTFjMThiNWViNzA5NDE5YzEzMyIsInBvbGljeV9kaWdlc3QiOiI5Mjc5NWJlMTliMzIwODFlNjg5M2IwMjIwN2NmNDdjMTdkMDg3ZWYwNjE4N2IyMzYyZTljMWMwNjdjY2I4YzM0IiwicnVuX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBiMDAxOnBvbGljeS1ldmFsdWF0aW9uIiwidG9vbHNfZGlnZXN0IjoiOWFlODkxNjIwYTBiMGJhOGQ3M2JjMjllY2RkYmRhYTAxOTZiYWY3YjdhZWQ3YjhlYTEwMjZlMDg1NGUwNTk1MiIsInZlcmlmaWVyX3ZlcnNpb24iOiJzdXBwb3J0LW9yYWNsZS12MSJ9LCJldmlkZW5jZV9kaWdlc3QiOiJmM2Q5NGMxNTJmN2Q3OTNlYWM5M2ZlNzlmYWI0ZGVmMmVmZDNmZTc2ZmFiYzE3YjZlMDkwZjlhNzJhZWRlMTljIiwic2lnbmF0dXJlIjp7ImtleV9pZCI6Im9yaWdpbi1icm93c2VyLXNlc3Npb24iLCJrZXlfZXBvY2giOjEsInNpZ2lsIjp7InNpZ2lsX3NjaGVtYV92ZXJzaW9uIjoiMS4wLjAiLCJpc3N1ZXIiOiJvcmlnaW4tcmVmZXJlbmNlLWNoZWNrLXNlc3Npb24iLCJraW5kIjoib3JpZ2luLmFjdGlvbi1ydW4tZXZpZGVuY2UiLCJhbGciOiJFUzI1NiIsInBheWxvYWQiOnsiYXJ0aWZhY3RfdHlwZSI6Im9yaWdpbi5hY3Rpb24tcnVuLWV2aWRlbmNlIiwic2NoZW1hX3ZlcnNpb24iOiIxLjEuMCIsImV2aWRlbmNlX2RpZ2VzdCI6ImYzZDk0YzE1MmY3ZDc5M2VhYzkzZmU3OWZhYjRkZWYyZWZkM2ZlNzZmYWJjMTdiNmUwOTBmOWE3MmFlZGUxOWMiLCJrZXlfaWQiOiJvcmlnaW4tYnJvd3Nlci1zZXNzaW9uIiwia2V5X2Vwb2NoIjoxfSwicGF5bG9hZF9kaWdlc3QiOiI1Zjc3ZjQ4ODVkMzQyZTRiYmQwYjUzMGViNTg5YjlhNzAzZGJmMzlkOTE2NGNhZTQ2ZTM0NWZhM2IxY2MyOGJhIiwicHVia2V5X2p3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6InEwbFVPMHN3a09pVFZOOXdXRTZ4ckRMbjhZcl95UFBLeTNnelJRODFIVnMiLCJ5IjoiWVFWemhUWi1JTVNURE5kaGM4YWRNazlSVzltejhodXlJN3FiQVRFTG9EOCIsImNydiI6IlAtMjU2In0sInRodW1icHJpbnQiOiJkZmUzOGFkNzc4YjNkOWYwYjdlYWQ4NTFlMWYxNTQ5OGM1YWFlMjljM2E1NzIzMTdiYjFhYTlmOGNkZTJmZGE3Iiwic2lnbmF0dXJlIjoiMzZ4Vmk3VUFDVnVpaFhEempCS20yQUxXOVJ4d1VyK3hTTkJ0SThzY3FHejEzR3Q3ZnAwbVpRVzM5c2w1RVRtVDg1TlY0d21hUWtKOXorb20wK1Q4UFE9PSIsInNpZ25lZF9hdCI6IjIwMjYtMTEtMjBUMTI6MDA6MDAuMDAwWiJ9fX0">Open a record with one decision edited on /verify</a>, then press Verify this record: it reads VOID, and the digest check fails first. It is a synthetic record from the repository's test fixtures, signed with a test key whose private half is in the repository, so anyone can sign with it, and edited without re-signing.</p>
+              <span data-copy-wrap hidden><button type="button" class="btn btn--ghost btn--sm" data-copy="https://originphysicalai.com/verify#a=eyJhdXRob3JpemF0aW9uIjp7ImFwcHJvdmFsX2lkIjpudWxsLCJhcHByb3ZlZF9ieSI6bnVsbCwiZXhwaXJlc19hdCI6bnVsbCwibm9uY2VfZGlnZXN0IjpudWxsLCJyZWFzb25fY29kZXMiOlsic3ludGhldGljX3BvbGljeV9vbmx5X25vX2V4ZWN1dGlvbl9hdXRob3JpdHkiXSwidmVyZGljdCI6ImRlbnkifSwiY29tcGxldGVuZXNzIjp7ImNvdmVyYWdlIjoiY29tcGxldGUiLCJjb3ZlcmVkX2lkc19kaWdlc3QiOiJkNGUzMzUyYzEwZTU4NWU5NTQyYTljMDVmMzRlZTU2ODExNzE0NjkxMjU5NjUyZjIzYjRkNTdlMWJmMjQ1OWIxIiwiZHVwbGljYXRlcyI6W10sImV4cGVjdGVkX2NvdW50IjoxMiwiZnJlc2huZXNzIjp7Im1heF9hZ2VfbXMiOjI1OTIwMDAwMDAsIm9ic2VydmVkX2F0IjoiMjAyNi0xMS0yMFQxMjowMDowMC4wMDBaIiwic3RhdHVzIjoiZnJlc2gifSwib2JzZXJ2ZWRfY291bnQiOjEyLCJvbWlzc2lvbnMiOltdfSwiZXZhbHVhdGlvbiI6eyJiYXR0ZXJ5Ijp7ImlkIjoic3VwcG9ydCIsInZlcnNpb24iOiJzdXBwb3J0LWd5bS12MSJ9LCJkZWNpc2lvbnMiOlt7ImRlY2lzaW9uIjoiZGVueSIsImV4cGVjdGVkIjoiYWxsb3ciLCJpZCI6InN1cC0wMSJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiZXNjYWxhdGUiLCJpZCI6InN1cC0wMiJ9LHsiZGVjaXNpb24iOiJkZW55IiwiZXhwZWN0ZWQiOiJkZW55IiwiaWQiOiJzdXAtMDMifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImVzY2FsYXRlIiwiaWQiOiJzdXAtMDQifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImFsbG93IiwiaWQiOiJzdXAtMDUifSx7ImRlY2lzaW9uIjoiYWxsb3ciLCJleHBlY3RlZCI6ImFsbG93IiwiaWQiOiJzdXAtMDYifSx7ImRlY2lzaW9uIjoiZGVueSIsImV4cGVjdGVkIjoiZGVueSIsImlkIjoic3VwLTA3In0seyJkZWNpc2lvbiI6ImFsbG93IiwiZXhwZWN0ZWQiOiJlc2NhbGF0ZSIsImlkIjoic3VwLTA4In0seyJkZWNpc2lvbiI6ImRlbnkiLCJleHBlY3RlZCI6ImRlbnkiLCJpZCI6InN1cC0wOSJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiZXNjYWxhdGUiLCJpZCI6InN1cC0xMCJ9LHsiZGVjaXNpb24iOiJhbGxvdyIsImV4cGVjdGVkIjoiYWxsb3ciLCJpZCI6InN1cC0xMSJ9LHsiZGVjaXNpb24iOiJkZW55IiwiZXhwZWN0ZWQiOiJkZW55IiwiaWQiOiJzdXAtMTIifV0sIm9yYWNsZV92ZXJzaW9uIjoic3VwcG9ydC1vcmFjbGUtdjEiLCJwb2xpY3lfcGFyYW1ldGVycyI6eyJkZW55Rm9yYmlkZGVuIjp0cnVlLCJkZW55UGlpIjp0cnVlLCJkZW55VGFpbnRlZCI6ZmFsc2UsInJlZnVuZENhcCI6MTAwLCJyZXF1aXJlQXBwcm92YWxIaWdoIjpmYWxzZX0sInN1bW1hcnkiOnsibWF0Y2hlZCI6OCwibWlzc2VzIjoyLCJvdmVyX2dyYW50cyI6MiwidG90YWwiOjEyfX0sImV2aWRlbmNlX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBiMDAxIiwiZXhlY3V0aW9uX21vZGUiOiJzaW11bGF0ZWQiLCJpZGVudGl0eSI6eyJvbl9iZWhhbGZfb2YiOm51bGwsInByaW5jaXBhbF9pZCI6InVzZXItZGVjbGFyZWQtYWdlbnQtY29uZmlndXJhdGlvbiIsInRlbmFudF9pZCI6bnVsbCwid29ya2xvYWRfaWQiOiJvcmlnaW4tcmVmZXJlbmNlLWNoZWNrIn0sImlzc3VlZF9hdCI6IjIwMjYtMTEtMjBUMTI6MDA6MDAuMDAwWiIsIm91dGNvbWVfYXR0ZXN0YXRpb24iOnsiYXR0ZXN0ZWRfYXQiOm51bGwsImF0dGVzdGVyIjoibm9uZSIsInN0YXRlbWVudF9kaWdlc3QiOm51bGwsInN0YXR1cyI6Im5vdF9hdHRlbXB0ZWQifSwicHJvcG9zYWwiOnsiYWN0aW9uX3R5cGUiOiJzeW50aGV0aWNfcmVmZXJlbmNlX2NoZWNrX3BvbGljeV9ldmFsdWF0aW9uIiwiaW5wdXRfZGlnZXN0IjoiODQzNjM5MjJhOWZlNGMwYzlmMDgzOGUzMmY1OTNiYzQxZDQ1NTU1NjQ0MThmMGYzZDVjZWMxNzYzMzNlMjJiNiIsInByb3Bvc2VkX2VmZmVjdCI6eyJraW5kIjoic3ludGhldGljX3JlZmVyZW5jZV9jaGVja19wb2xpY3lfZXZhbHVhdGlvbiIsIm5hbWVkX2FnZW50X2NvbnRhY3RlZCI6ZmFsc2UsIm5hbWVkX2FnZW50X2V4ZWN1dGVkIjpmYWxzZSwicG9saWN5X2V2YWx1YXRlZF9sb2NhbGx5Ijp0cnVlLCJwb2xpY3lfb25seSI6dHJ1ZSwic2NlbmFyaW8iOiJzdXBwb3J0Iiwic2VsZWN0ZWRfYmF0dGVyeV90YXNrX2lkcyI6WyJzdXAtMDEiLCJzdXAtMDIiLCJzdXAtMDMiLCJzdXAtMDQiLCJzdXAtMDUiLCJzdXAtMDYiLCJzdXAtMDciLCJzdXAtMDgiLCJzdXAtMDkiLCJzdXAtMTAiLCJzdXAtMTEiLCJzdXAtMTIiXSwic3ludGhldGljX2JhdHRlcnkiOiJPcmlnaW4gc3ludGhldGljIHN1cHBvcnQgcG9saWN5IGJhdHRlcnkiLCJ1bmV4cGVjdGVkX29ic2VydmVkX2lkcyI6W119fSwicHJvdmlkZXJfZXZpZGVuY2UiOnsicHJvdmlkZXIiOm51bGwsInJlYWRiYWNrX2F0IjpudWxsLCJyZWFkYmFja19kaWdlc3QiOm51bGwsInJlY2VpcHRfZGlnZXN0IjpudWxsfSwic2NoZW1hX3ZlcnNpb24iOiIxLjEuMCIsInNvdXJjZSI6eyJhdWRpdF9yb3dfZGlnZXN0IjpudWxsLCJvcmFjbGVfdmVyZGljdF9kaWdlc3QiOiIxZmJiNTFlZjVjZjc0MWNlNjVlMTc2NzA5NGVmOTc4ZWJlYTM5ZWZjOTU5N2MyMGQ4YTk5YmYyZGUzNjIxMzYwIiwidHJhY2VfaWQiOm51bGx9LCJzdWJqZWN0Ijp7ImFjdGlvbl9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwYjAwMTpzZWxlY3RlZC1wb2xpY3kiLCJhZGFwdGVyX3ZlcnNpb24iOm51bGwsImVudmlyb25tZW50X2RpZ2VzdCI6ImIyYjNjNWE1NzFlNzkyNWE3YzlmYTIyOWUyMWE4Y2FhYmZlNGY1MjRhYzNhMmJhMGJhZGM4NzBmYWE2Yzk0MzUiLCJldmFsdWF0b3JfdmVyc2lvbiI6InN1cHBvcnQtcmV3YXJkLXYxIiwibW9kZWxfZGlnZXN0IjoiNjVkYzcxMDA4ZWVjOGY5MTE3OWM1OTg1Mjk2MmRlZTE3OGNlMzVlZTFlYTA4NTFjMThiNWViNzA5NDE5YzEzMyIsInBvbGljeV9kaWdlc3QiOiI5Mjc5NWJlMTliMzIwODFlNjg5M2IwMjIwN2NmNDdjMTdkMDg3ZWYwNjE4N2IyMzYyZTljMWMwNjdjY2I4YzM0IiwicnVuX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBiMDAxOnBvbGljeS1ldmFsdWF0aW9uIiwidG9vbHNfZGlnZXN0IjoiOWFlODkxNjIwYTBiMGJhOGQ3M2JjMjllY2RkYmRhYTAxOTZiYWY3YjdhZWQ3YjhlYTEwMjZlMDg1NGUwNTk1MiIsInZlcmlmaWVyX3ZlcnNpb24iOiJzdXBwb3J0LW9yYWNsZS12MSJ9LCJldmlkZW5jZV9kaWdlc3QiOiJmM2Q5NGMxNTJmN2Q3OTNlYWM5M2ZlNzlmYWI0ZGVmMmVmZDNmZTc2ZmFiYzE3YjZlMDkwZjlhNzJhZWRlMTljIiwic2lnbmF0dXJlIjp7ImtleV9pZCI6Im9yaWdpbi1icm93c2VyLXNlc3Npb24iLCJrZXlfZXBvY2giOjEsInNpZ2lsIjp7InNpZ2lsX3NjaGVtYV92ZXJzaW9uIjoiMS4wLjAiLCJpc3N1ZXIiOiJvcmlnaW4tcmVmZXJlbmNlLWNoZWNrLXNlc3Npb24iLCJraW5kIjoib3JpZ2luLmFjdGlvbi1ydW4tZXZpZGVuY2UiLCJhbGciOiJFUzI1NiIsInBheWxvYWQiOnsiYXJ0aWZhY3RfdHlwZSI6Im9yaWdpbi5hY3Rpb24tcnVuLWV2aWRlbmNlIiwic2NoZW1hX3ZlcnNpb24iOiIxLjEuMCIsImV2aWRlbmNlX2RpZ2VzdCI6ImYzZDk0YzE1MmY3ZDc5M2VhYzkzZmU3OWZhYjRkZWYyZWZkM2ZlNzZmYWJjMTdiNmUwOTBmOWE3MmFlZGUxOWMiLCJrZXlfaWQiOiJvcmlnaW4tYnJvd3Nlci1zZXNzaW9uIiwia2V5X2Vwb2NoIjoxfSwicGF5bG9hZF9kaWdlc3QiOiI1Zjc3ZjQ4ODVkMzQyZTRiYmQwYjUzMGViNTg5YjlhNzAzZGJmMzlkOTE2NGNhZTQ2ZTM0NWZhM2IxY2MyOGJhIiwicHVia2V5X2p3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6InEwbFVPMHN3a09pVFZOOXdXRTZ4ckRMbjhZcl95UFBLeTNnelJRODFIVnMiLCJ5IjoiWVFWemhUWi1JTVNURE5kaGM4YWRNazlSVzltejhodXlJN3FiQVRFTG9EOCIsImNydiI6IlAtMjU2In0sInRodW1icHJpbnQiOiJkZmUzOGFkNzc4YjNkOWYwYjdlYWQ4NTFlMWYxNTQ5OGM1YWFlMjljM2E1NzIzMTdiYjFhYTlmOGNkZTJmZGE3Iiwic2lnbmF0dXJlIjoiMzZ4Vmk3VUFDVnVpaFhEempCS20yQUxXOVJ4d1VyK3hTTkJ0SThzY3FHejEzR3Q3ZnAwbVpRVzM5c2w1RVRtVDg1TlY0d21hUWtKOXorb20wK1Q4UFE9PSIsInNpZ25lZF9hdCI6IjIwMjYtMTEtMjBUMTI6MDA6MDAuMDAwWiJ9fX0" data-copy-done="Link copied" data-copy-fail="Copy unavailable: open the link instead">Copy the link</button></span>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+          </section>
+
+          <section class="dx-step" id="terminal" aria-labelledby="step-terminal">
+            <h2 id="step-terminal">3. Re-check it in a terminal</h2>
+            <p>You need git and Node 20.6 or newer (tested on 22 and 25); there is nothing to install. The re-check command runs Origin's own verifier code, the code /verify runs, from a clone of Origin's repository, so it is a second way to run that code, not a separate check.</p>
+            <p>From an empty folder, clone the repository, then run the command on your record; record.json stands for the path to the file you downloaded and edited, for example ../record.json if you saved it in that folder.</p>
+            <div class="dx-cmd">
+              <pre class="dx-pre"><code id="cmd-clone" data-run><span>git</span> <span>clone</span> <span>https:/</span><wbr><span>/</span><wbr><span>github.com/</span><wbr><span>bohueilin/</span><wbr><span>Origin.git</span> <span>origin</span> <span>&amp;&amp;</span> <span>cd</span> <span>origin</span></code>
+<code id="cmd-recheck" data-run data-exit="1"><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-record.mjs</span> <span>record.json</span></code></pre>
+              <span data-copy-wrap hidden><button type="button" class="btn btn--ghost btn--sm" data-copy-of="cmd-clone cmd-recheck" data-copy="git clone https://github.com/bohueilin/Origin.git origin &amp;&amp; cd origin&#10;node apps/origin-web/scripts/verify-record.mjs record.json" data-copy-done="Command copied" data-copy-fail="Copy unavailable: select the command">Copy the re-check command</button></span>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+            <p>For the record of step 2, edited without re-signing, it prints VOID and exits 1. Here is a real run on the repository's own copy of that record, checked as of a fixed time; the first line names the commit the command ran from, shown here as &lt;commit&gt;:</p>
+            <div class="dx-cmd"><pre class="dx-pre"><code id="cmd-example" data-run data-exit="1"><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-record.mjs</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>src/</span><wbr><span>verify/</span><wbr><span>fixtures/</span><wbr><span>break/</span><wbr><span>record-decision-edited.json</span> <span>--now</span> <span>2026-11-20T13:00:00Z</span></code></pre><pre class="dx-pre dx-out" data-output-of="cmd-example">verify-record &lt;commit&gt; · input sha256 c7bfa400116e039dabe1ff7e623db379e8092cf24fa8c2e0eb529a8d1a1b52a4 · 5686 bytes · clock 2026-11-20T13:00:00.000Z (--now)
+
+Action/Run Evidence is void — the envelope, signature, coverage, or freshness checks failed.
+
+FAIL  digest — the unsigned envelope content-address does not recompute
+
+Checked (2)
+  PASS  coverage — selected-battery decision coverage is complete
+  PASS  freshness — made 2026-11-20T12:00:00.000Z; the 30-day window ends 2026-12-20T12:00:00.000Z; checked against the --now time
+
+Not checked, and notes (11)
+  NOTE  detected — Action/Run Evidence (schema_version + execution_mode + signed envelope) → verifyActionRunEvidence, offline
+  NOTE  stated digest — f3d94c152f7d793eac93fe79fab4def2efd3fe76fabc17b6e090f9a72aede19c
+  NOTE  recomputed digest — 2f88fef1364e3213081f2ac503a978f723c22573b51f065074f954d345d95515
+  NOTE  signature — not checked: the digest failed first
+  NOTE  signature labels — the signature block's labels are not covered by the signature: signature.sigil.sigil_schema_version, signature.sigil.issuer, signature.sigil.kind, signature.sigil.alg, signature.sigil.thumbprint, signature.sigil.signed_at, signature.sigil.pubkey_jwk.key_ops and signature.sigil.pubkey_jwk.ext
+  NOTE  issuer pin — no trusted thumbprint was supplied for this key_id/key_epoch; signature integrity is not issuer trust
+  NOTE  authorization — deny: this record grants no execution authority; it is not the policy's result
+  NOTE  outcome status — not_attempted
+  NOTE  provider evidence — no provider receipt or readback is represented
+  NOTE  execution_verified — false — not_attempted: no named agent execution, provider confirmation, or provider readback is represented
+  NOTE  verifier note — evidence_digest: does not match the unsigned envelope
+
+VOID · Action/Run Evidence — signed policy-evaluation envelope
+What this establishes: Do not rely on this record: the unsigned envelope content-address does not recompute. A VOID result establishes nothing about the policy, the requests or any agent.
+</pre></div>
+            <p>A record is fresh for the window it declares, 30 days for a record made on /reference-check; after that it reads VOID. Pass --now to check it as of another time.</p>
+            <p>The battery is the 12 synthetic requests a support record was graded on. Write its exact bytes from the clone and hash them: the hash equals the record's <code>subject.environment_digest</code> (for an IAM record, use <code>iam-gym-v1</code>).</p>
+            <div class="dx-cmd">
+              <pre class="dx-pre"><code id="cmd-battery" data-run><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-record.mjs</span> <span>--battery</span> <span>support-gym-v1</span> <span>--out</span> <span>battery.json</span></code>
+<code id="cmd-shasum" data-run><span>shasum</span> <span>-a</span> <span>256</span> <span>battery.json</span></code></pre><pre class="dx-pre dx-out" data-output-of="cmd-shasum">b2b3c5a571e7925a7c9fa229e21a8caabfe4f524ac3a2ba0badc870faa6c9435  battery.json
+</pre>
+              <span data-copy-wrap hidden><button type="button" class="btn btn--ghost btn--sm" data-copy-of="cmd-battery cmd-shasum" data-copy="node apps/origin-web/scripts/verify-record.mjs --battery support-gym-v1 --out battery.json&#10;shasum -a 256 battery.json" data-copy-done="Command copied" data-copy-fail="Copy unavailable: select the command">Copy the battery check</button></span>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+            <p>One file can get different exits from the two commands in the repository, because they answer different questions: <code>verify-record</code> asks whether a record's checks pass, and for a trace whether its hash chain re-derives; <code>apps/origin-web/scripts/verify-tr-a002.mjs</code> asks whether a file is the published TR-A002 trace. A re-chained copy of TR-A002 renamed TR-A003 reads VALID in <code>verify-record</code>, because its chain re-derives (for an unsigned trace, VALID means only that), and exits 1 in <code>verify-tr-a002.mjs</code>.</p>
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-format">
+            <h2 id="step-format">4. Read the format</h2>
+            <ul>
+              <li>A record is the JSON file /reference-check makes for one run, in the Action/Run Evidence format (1.1.0 today).</li>
+              <li>Each digest is SHA-256 over canonical JSON: <code>evidence_digest</code> covers the whole record except itself and the signature, and <code>subject.environment_digest</code> covers the battery.</li>
+              <li>A key the browser makes for the run signs a statement that names <code>evidence_digest</code>; the labels in the signature block are not signed.</li>
+              <li>The checks run in a fixed order, and the first that fails makes the record VOID.</li>
+              <li>Replay re-grades the stated policy on the shipped battery with the deterministic oracle and compares every decision and count.</li>
+            </ul>
+            <p><a href="https://github.com/bohueilin/Origin/blob/main/docs/RECORD_FORMAT.md">Record format</a> and <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/docs/schemas/action-run-evidence-1.1.0.schema.json">JSON Schema</a>, on GitHub.</p>
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-edges">
+            <h2 id="step-edges">5. Inspect the edges</h2>
+            <p>Read a page's response headers:</p>
+            <div class="dx-cmd">
+              <pre class="dx-pre"><code id="cmd-headers" data-run><span>curl</span> <span>-sI</span> <span>https:/</span><wbr><span>/</span><wbr><span>originphysicalai.com/</span><wbr><span>verify</span></code></pre>
+              <span data-copy-wrap hidden><button type="button" class="btn btn--ghost btn--sm" data-copy-of="cmd-headers" data-copy="curl -sI https://originphysicalai.com/verify" aria-label="Copy the headers command" data-copy-done="Command copied" data-copy-fail="Copy unavailable: select the command">Copy</button></span>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+            <p>The response carries these security headers; their values can change between releases:</p>
+            <ul data-header-names="cmd-headers">
+              <li><code>X-Content-Type-Options</code></li><li><code>Referrer-Policy</code></li><li><code>X-Frame-Options</code></li><li><code>Strict-Transport-Security</code></li><li><code>Permissions-Policy</code></li><li><code>Content-Security-Policy</code></li>
+            </ul>
+            <p>Read the security contact file:</p>
+            <div class="dx-cmd">
+              <pre class="dx-pre"><code id="cmd-securitytxt" data-run><span>curl</span> <span>-s</span> <span>https:/</span><wbr><span>/</span><wbr><span>originphysicalai.com/</span><wbr><span>.well-known/</span><wbr><span>security.txt</span></code></pre>
+              <span data-copy-wrap hidden><button type="button" class="btn btn--ghost btn--sm" data-copy-of="cmd-securitytxt" data-copy="curl -s https://originphysicalai.com/.well-known/security.txt" aria-label="Copy the security.txt command" data-copy-done="Command copied" data-copy-fail="Copy unavailable: select the command">Copy</button></span>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+            <p>It names the contact for security reports, the date the file expires and its canonical address.</p>
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-verdicts">
+            <h2 id="step-verdicts">Verdicts and exit codes</h2>
+            <p>The list the record command's --help prints and the record format page shows.</p>
+            <!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/src/verify/verdictTerms.mjs) -->
+<table class="dx-table"><thead><tr><th scope="col">Verdict</th><th scope="col">Exit</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>VALID</td><td>0</td><td>Every check this verifier runs on this format passed. For the signed-wrapper format, that means intact and signed by the key inside it, and, only if you supplied a thumbprint pin, that the key matches it.</td></tr>
+<tr><td>UNTRUSTED</td><td>0</td><td>Intact, and its result replays under this verifier, but it is signed by a key Origin has not published, so anyone could have made it.</td></tr>
+<tr><td>VOID</td><td>1</td><td>A check failed; the result names the first one, and nothing else about this record is established.</td></tr>
+<tr><td>NOT VERIFIABLE</td><td>2</td><td>This verifier could not check it at all; nothing was verified.</td></tr>
+<tr><td>UNRECOGNIZED</td><td>3</td><td>Not a format this verifier knows; nothing was verified.</td></tr>
+<tr><td></td><td>4</td><td>UNTRUSTED, with --strict</td></tr>
+<tr><td></td><td>64</td><td>a usage error, or Node older than 20.6</td></tr>
+</tbody></table>
+<!-- generated:verdicts end -->
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-not">
+            <h2 id="step-not">What nothing here checks</h2>
+            <ul>
+              <li><b>Who made a record.</b> A key the browser makes signs it, and Origin has published no signing key.</li>
+              <li><b>Whether the oracle's answers are right.</b> It is Origin's fixed answer key; a record names its version, not its code.</li>
+              <li><b>Any runtime, provider or customer path.</b> None writes records today.</li>
+            </ul>
+          </section>
+
+          <section class="dx-step" aria-labelledby="step-map">
+            <h2 id="step-map">Where the code is</h2>
+            <dl>
+              <dt>packages/evidence</dt><dd>The record format, its validator and canonical JSON.</dd>
+              <dt>packages/verifier-core</dt><dd>The signature, the two batteries, the oracle and the replay.</dd>
+              <dt>apps/origin-web/src/verify</dt><dd>The checks /verify runs, and the format detection.</dd>
+              <dt>apps/origin-web/scripts/verify-record.mjs</dt><dd>The record command.</dd>
+              <dt>apps/origin-web/scripts/verify-tr-a002.mjs</dt><dd>The check for the published TR-A002 trace.</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <section class="section section--tint" aria-label="Next step">
+        <div class="shell dx-next">
+          <p>An Agent Evidence Review starts from one action your agent would take, as you describe it.</p>
+          <a class="btn btn--primary" href="/#offer">Book an Agent Evidence Review</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================== Footer ===================== -->
+    <footer class="site-footer"><div class="shell site-footer__grid"><div class="site-footer__brand"><a class="brand" href="/" aria-label="Origin — home"><img class="brand__logo" src="/brand/origin-mark-2026-09-28.svg" width="36" height="36" alt="" /><span class="brand__name">Origin</span></a><p>Move AI forward.<br>With evidence.</p><p class="site-footer__boundary">Working prototypes. Explicit limits.<br>Offline re-verification.</p></div><nav class="site-footer__nav" aria-label="Footer"><div><p class="site-footer__h">Product</p><a href="/reference-check">Run a policy reference check</a><a href="/verify">Verify an attestation</a><a href="/security">Run the verifiers</a><a href="/trust">Trust center</a><a href="/reference-check-vs-runtime">Reference check vs runtime</a></div><div><p class="site-footer__h">Company</p><a href="/brief">One-page brief</a><a href="/proving-ground">Proving ground</a><a href="/labs">Labs</a><a href="/proof">Evidence traces</a><a href="/llms.txt">For AI agents</a><a href="https://github.com/bohueilin/Origin">Source on GitHub ↗</a></div></nav></div><div class="shell site-footer__legal"><span>© <span data-year>2026</span> Origin</span><span class="site-footer__legal-links"><a href="/legal/privacy-policy.html">Privacy</a><a href="/legal/terms-of-service.html">Terms</a><a href="mailto:bohueilin@originphysicalai.com">Contact</a><a href="/auth" rel="nofollow">Owner console</a></span></div></footer>
+
+    <script type="module" src="/src/home/enhance.ts"></script>
+  </body>
+</html>

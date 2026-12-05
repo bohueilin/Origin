@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { LOOKALIKES, rechained } from '../../src/verify/fixtures/lookalikeNames.mjs'
+import { LOOKALIKES, rechained } from '../../scripts/lib/lookalikeNames.mjs'
 
 // Release 8, M11: the verifier reports only what it checked. The report text is read from the
 // rendered page after each press; the unit suite (src/verify/reportsWhatChecked.test.ts) runs the

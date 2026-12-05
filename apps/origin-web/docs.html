@@ -205,7 +205,7 @@ What this establishes: Do not rely on this record: the unsigned envelope content
           <section class="dx-step" aria-labelledby="step-verdicts">
             <h2 id="step-verdicts">Verdicts and exit codes</h2>
             <p>The list the record command's --help prints and the record format page shows.</p>
-            <!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/src/verify/verdictTerms.mjs) -->
+            <!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/scripts/lib/verdictTerms.mjs) -->
 <table class="dx-table"><thead><tr><th scope="col">Verdict</th><th scope="col">Exit</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><td>VALID</td><td>0</td><td>Every check this verifier runs on this format passed. For the signed-wrapper format, that means intact and signed by the key inside it, and, only if you supplied a thumbprint pin, that the key matches it.</td></tr>
 <tr><td>UNTRUSTED</td><td>0</td><td>Intact, and its result replays under this verifier, but it is signed by a key Origin has not published, so anyone could have made it.</td></tr>

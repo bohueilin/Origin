@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LOOKALIKES, rechained } from '../src/verify/fixtures/lookalikeNames.mjs'
+import { LOOKALIKES, rechained } from './lib/lookalikeNames.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const VERIFY = join(HERE, 'verify-tr-a002.mjs')

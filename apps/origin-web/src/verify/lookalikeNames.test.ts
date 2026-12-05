@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import publishedProof from '../../public/proof/tr-a002.json'
 import publishedSummary from '../../public/proof/tr-a002-summary.json'
 import { TR_A002_FINAL_DIGEST, verifyArtifact } from './detect.mjs'
-import { LOOKALIKES, rechained } from './fixtures/lookalikeNames.mjs'
+import { LOOKALIKES, rechained } from '../../scripts/lib/lookalikeNames.mjs'
 
 // Release 8, T2A.5: a re-chained copy of TR-A002 under a name that reads as TR-A002 is checked
 // against the published digest, so it reads VOID; the report shows the name's code points.
@@ -17,7 +17,7 @@ describe('look-alike artifact names on /verify', () => {
   })
 
   it('the fixture source is plain ASCII (every look-alike written as an escape)', () => {
-    const src = readFileSync(new URL('./fixtures/lookalikeNames.mjs', import.meta.url), 'utf8')
+    const src = readFileSync(new URL('../../scripts/lib/lookalikeNames.mjs', import.meta.url), 'utf8')
     expect(src.match(/[^ -~\n]/)).toBeNull()
   })
 

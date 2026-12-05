@@ -24,7 +24,7 @@ owner's approval; a change to them is a change to this table.
 | Origin Attestation | The signed-wrapper format (`pubkey_jwk + signature + payload_digest`). A record carries one inside `signature.sigil`. |
 | VALID, UNTRUSTED, VOID, NOT VERIFIABLE, UNRECOGNIZED | The five verdicts; section 8. |
 
-<!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/src/verify/verdictTerms.mjs) -->
+<!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/scripts/lib/verdictTerms.mjs) -->
 | Verdict | verify-record exit | Meaning |
 |---|---|---|
 | VALID | 0 | Every check this verifier runs on this format passed. For the signed-wrapper format, that means intact and signed by the key inside it, and, only if you supplied a thumbprint pin, that the key matches it. |

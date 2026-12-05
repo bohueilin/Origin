@@ -2,7 +2,7 @@
 //   fields   — one row per field of an Action/Run Evidence 1.1.0 record, read from the exactKeys()
 //              lists in packages/evidence/action-run-evidence.mjs (the validator), typed from the
 //              1.1.0 JSON Schema, signed or not from signingStatement() in verifier-core;
-//   verdicts — the verdicts and exit codes in apps/origin-web/src/verify/verdictTerms.mjs.
+//   verdicts — the verdicts and exit codes in apps/origin-web/scripts/lib/verdictTerms.mjs.
 // It also writes the same verdict list as an HTML table into /docs (apps/origin-web/docs.html).
 // scripts/record-format.test.mjs and honesty-lint re-run it and fail on any difference.
 //
@@ -11,7 +11,7 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { OTHER_EXITS, VERDICTS } from '../apps/origin-web/src/verify/verdictTerms.mjs'
+import { OTHER_EXITS, VERDICTS } from '../apps/origin-web/scripts/lib/verdictTerms.mjs'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PAGE = join(ROOT, 'docs/RECORD_FORMAT.md')

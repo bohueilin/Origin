@@ -117,6 +117,126 @@ test('the read-only banner does not flash before the session resolves', async ({
 })
 
 // ---------------------------------------------------------------------------
+// /passport?approve=<id> — a link selects a request, only a press approves it
+// ---------------------------------------------------------------------------
+
+// Open an approve link as the owner. Reduced motion makes playback instant, so a run stops
+// at its first approval at once; every non-auth API call stays refused by the guard above.
+async function openApproveLink(page: import('@playwright/test').Page, id: string, delayMs = 0) {
+  const calls = await stubSession(page, { id: 'owner-1', email: OWNER }, { delayMs })
+  await page.addInitScript(() => { window.localStorage.setItem('origin.auth.session', '1') })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(`/passport?approve=${id}`)
+  return calls
+}
+
+/** Wait for the request to be selected, hold for 2s, and check it is STILL pending. */
+async function expectSelectedNotApproved(page: import('@playwright/test').Page) {
+  const card = page.locator('.pp-approval').first()
+  await expect(card).toHaveClass(/pp-approval-pending/, { timeout: 15_000 })
+  await expect(card).toHaveAttribute('data-approval-id', 'appr_001')
+  await expect(card.locator('.pp-btn-approve')).toBeFocused()
+  await expect(page).not.toHaveURL(/approve=/)
+  await page.waitForTimeout(2_000)
+  // ONE-SHOT, deliberately: a retrying assertion could pass on a pending state that came back.
+  expect(await card.getAttribute('class'), 'a link must not approve on its own').toMatch(/pp-approval-pending/)
+  return card
+}
+
+test('an approve link opened before its request exists selects it; only a press approves', async ({ page }) => {
+  await openApproveLink(page, 'appr_001')
+  await page.locator('.pp-example-card').first().click()
+  const card = await expectSelectedNotApproved(page)
+  await card.locator('.pp-btn-approve').click()
+  await expect(card).not.toHaveClass(/pp-approval-pending/)
+})
+
+test('an approve link opened before the session is restored approves nothing', async ({ page }) => {
+  const calls = await openApproveLink(page, 'appr_001', 2000)
+  await expect.poll(() => calls.length, { message: 'the session restore must be in flight' }).toBeGreaterThan(0)
+  await expect(page.locator('.pp-top')).toBeVisible()
+  expect(await page.locator('.pp-approval').count(), 'nothing may exist to approve mid-restore').toBe(0)
+  const start = page.locator('.pp-example-card').first()
+  await expect(start).toBeEnabled({ timeout: 8000 })
+  await start.click()
+  const card = await expectSelectedNotApproved(page)
+  await card.locator('.pp-btn-approve').click()
+  await expect(card).not.toHaveClass(/pp-approval-pending/)
+})
+
+test('an approve link is used once: a replayed request is not selected again', async ({ page }) => {
+  await openApproveLink(page, 'appr_001')
+  await page.locator('.pp-example-card').first().click()
+  const card = await expectSelectedNotApproved(page)
+  const approved = async () => Number((await page.locator('.pp-count', { hasText: 'approved' }).textContent())?.split('/')[0])
+  const before = await approved()
+  const button = card.locator('.pp-btn-approve')
+  await button.click()
+  await expect(button).toBeDisabled()
+  await expect.poll(approved).toBe(before + 1)
+  // A replay restarts the ids, so the id the link named is pending again.
+  await page.getByRole('button', { name: /Replay/ }).click()
+  const again = page.locator('[data-approval-id="appr_001"]')
+  await expect(again).toHaveClass(/pp-approval-pending/, { timeout: 15_000 })
+  await page.waitForTimeout(2_000)
+  expect(await again.getAttribute('class'), 'a used link must not approve').toMatch(/pp-approval-pending/)
+  await expect(again.locator('.pp-btn-approve')).not.toBeFocused()
+})
+
+test('an approve link never selects or approves a purchase', async ({ page }) => {
+  // Ids restart at appr_001 each run, and in Treat the Team the first and only approval is the
+  // snaplii.purchase buy (no generic card is shown), so the link names it. Broker calls stay refused.
+  await openApproveLink(page, 'appr_001')
+  await page.locator('.pp-example-card', { hasText: 'Treat the Team' }).click()
+  await expect(page.locator('.pp-sn-buy')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.pp-top-status-awaiting_approval')).toBeVisible()
+  await expect(page.locator('.pp-approval')).toHaveCount(0)
+  await page.waitForTimeout(2_000)
+  expect(await page.locator('.pp-top-status-awaiting_approval').count(), 'the buy must still be pending').toBe(1)
+  await expect(page.locator('.pp-sn-buy')).not.toBeFocused()
+  await expect(page).toHaveURL(/approve=appr_001/)
+})
+
+// A key held down across the moment the link moves focus to Approve must not approve: the
+// keydowns that follow are auto-repeats (Playwright marks a repeated keyboard.down as one).
+const pendingNow = async (page: import('@playwright/test').Page) =>
+  /pp-approval-pending/.test((await page.locator('[data-approval-id="appr_001"]').getAttribute('class')) ?? '')
+
+test('a key already held when the link moves focus does not approve; a fresh press does', async ({ page }) => {
+  await openApproveLink(page, 'appr_001')
+  const start = page.locator('.pp-example-card').first()
+  await expect(start).toBeEnabled({ timeout: 8000 })
+  await start.focus()
+  await page.keyboard.down('Enter')
+  const approve = page.locator('[data-approval-id="appr_001"] .pp-btn-approve')
+  await expect(approve).toBeFocused({ timeout: 15_000 })
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
+  await page.waitForTimeout(1_000)
+  expect(await pendingNow(page), 'held Enter must not approve').toBe(true)
+  await page.keyboard.up('Enter')
+  expect(await pendingNow(page), 'releasing Enter must not approve').toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-approval-id="appr_001"]')).not.toHaveClass(/pp-approval-pending/)
+})
+
+test('a Space held while scrolling does not approve when the link moves focus; a fresh press does', async ({ page }) => {
+  await openApproveLink(page, 'appr_001')
+  const start = page.locator('.pp-example-card').first()
+  await expect(start).toBeEnabled({ timeout: 8000 })
+  await page.locator('body').focus()
+  await page.keyboard.down(' ')
+  await start.click()
+  const approve = page.locator('[data-approval-id="appr_001"] .pp-btn-approve')
+  await expect(approve).toBeFocused({ timeout: 15_000 })
+  for (let i = 0; i < 5; i++) await page.keyboard.down(' ')
+  await page.keyboard.up(' ')
+  await page.waitForTimeout(1_000)
+  expect(await pendingNow(page), 'held Space must not approve').toBe(true)
+  await page.keyboard.press(' ')
+  await expect(page.locator('[data-approval-id="appr_001"]')).not.toHaveClass(/pp-approval-pending/)
+})
+
+// ---------------------------------------------------------------------------
 // /auth — the page a refused visitor is sent to
 // ---------------------------------------------------------------------------
 

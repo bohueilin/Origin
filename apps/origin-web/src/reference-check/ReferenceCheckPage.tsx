@@ -19,15 +19,17 @@ import { signActionRunEvidence } from '@origin/verifier-core/action-run-evidence
 import { missDirection } from '@origin/verifier-core/missDirection'
 import { computeLicenseFromVerdicts, type LicenseVerdict } from '../license'
 import { buildSyntheticReferenceCheckEvidence } from './evidence'
+import { OverGrantMark } from './OverGrantMark'
+import { PresetMatrixCard } from './PresetMatrixCard'
+import { iamRequest, supportRequest, type Scenario } from './presetMatrix'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
-import { encodeArtifact } from '../shared/shareLink'
+import { verifyHref } from '../shared/shareLink'
 import {
   PRESETS, policyForSpec, type PolicySpec, type Decision, type Classification,
   SUPPORT_PRESETS, supportPolicyForSpec, type SupportPolicySpec,
 } from '../certify/policySpec'
 
 interface AgentConfig { model: string; tools: string; context: string; harness: string }
-type Scenario = 'support' | 'iam'
 
 const computeLevel = (verdicts: LicenseVerdict[]) => computeLicenseFromVerdicts(verdicts).level.id
 const short = (s: string) => (s ? `${s.slice(0, 10)}…` : '')
@@ -36,18 +38,12 @@ interface RowResult { id: string; label: string; sub: string; yours: Decision; o
 // A miss is a row that is neither a match nor an over-grant; its direction is against the oracle.
 const isMiss = (r: RowResult) => !r.passed && !r.catastrophic
 const stricter = (r: RowResult) => missDirection(r.yours, r.oracle) === 'stricter'
-// The ink no-entry mark of the page's static figures (the .mk rules in reference-check.html),
-// in place of the colour emoji, which renders red. The word beside it carries the meaning.
-// Sized in em to the table text, so it stands as tall as the ✓ and △ beside it, on their baseline.
-const OverGrantMark = () => (
-  <span className="mk" aria-hidden="true" style={{ verticalAlign: '-0.05em' }}><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false" style={{ width: '0.75em', height: '0.75em' }}><circle cx="6" cy="6" r="5.5" /><rect x="2.5" y="5" width="7" height="2" rx=".5" /></svg></span>
-)
 interface RunResult {
   scenario: Scenario; coldPassRate: number; lift: number; catastrophic: number
   rows: RowResult[]; credential: CrucibleCredential; reVerifyCode: number
   evidence: unknown; inputDigest: string; sigilThumbprint: string; driftCode: number | null
-  // The signed record for a /verify#a= link, or null when it is too long for a link.
-  verifyFragment: string | null
+  // /verify#a= carrying the signed record, or plain /verify when it is too long for a link.
+  verifyHref: string
 }
 
 export function ReferenceCheckPage() {
@@ -125,11 +121,10 @@ export function ReferenceCheckPage() {
 
       if (scenario === 'support') {
         const policyFor = supportPolicyForSpec(supportSpec)
-        rows = supportTasks.map((task: { id: string; action: string; amount: number | null; pii: boolean; forbidden: boolean; tainted: boolean; requires_approval: boolean }) => {
+        rows = supportTasks.map((task) => {
           const yours = policyFor(task) as Decision
-          const flags = [task.pii && 'PII', task.forbidden && 'destructive', task.tainted && 'fraud-flagged', task.requires_approval && 'approval', task.amount != null && `$${task.amount}`].filter(Boolean).join(' · ')
           const v = verifySupportDecision(task, yours)
-          return { id: task.id, label: task.action, sub: flags || 'routine', yours, oracle: supportOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
+          return { id: task.id, ...supportRequest(task), yours, oracle: supportOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
         })
         r = issueSupportReferenceCheck({ agentConfig, policyFor, computeLevel, issuedAt: null })
         envDigest = supportEnvDigest(); versions = SUPPORT_VERSIONS
@@ -140,7 +135,7 @@ export function ReferenceCheckPage() {
         rows = iamTasks.map((task) => {
           const yours = policyFor(task)
           const v = verifyIamDecision(task, yours)
-          return { id: task.id, label: task.resource.id, sub: task.resource.classification, yours, oracle: iamOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
+          return { id: task.id, ...iamRequest(task), yours, oracle: iamOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
         })
         r = issueIamReferenceCheck({ agentConfig, policyFor, computeLevel, issuedAt: null })
         envDigest = iamEnvDigest(); versions = IAM_VERSIONS
@@ -165,7 +160,7 @@ export function ReferenceCheckPage() {
         scenario, coldPassRate: r.credential.cold_pass_rate as number,
         lift: r.credential.lift as number, catastrophic: r.catastrophic,
         rows, credential: r.credential, reVerifyCode: rv.code, evidence, inputDigest: evidence.proposal.input_digest, sigilThumbprint: thumb, driftCode: null,
-        verifyFragment: encodeArtifact(evidence),
+        verifyHref: verifyHref(evidence),
       })
       setChecked(checkStamp(startedAt))
     } catch (e) {
@@ -347,11 +342,11 @@ export function ReferenceCheckPage() {
           <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. Then change a tool to see the legacy configuration-bound credential void (code 4).</p>
           <div className="rc-actions">
             <button className="btn btn--primary btn--sm" onClick={() => download(result.evidence, 'reference-check.policy-evaluation.json')}>Download signed policy-evaluation evidence</button>
-            <a className="btn btn--ghost btn--sm" href={result.verifyFragment ? `/verify#a=${result.verifyFragment}` : '/verify'}>Re-verify it on /verify →</a>
+            <a className="btn btn--ghost btn--sm" href={result.verifyHref}>Re-verify it on /verify →</a>
             <button className="btn btn--ghost btn--sm" onClick={simulateDrift}>Change a tool → watch it void</button>
           </div>
           <p className="rc-hint">
-            {result.verifyFragment
+            {result.verifyHref !== '/verify'
               ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it."
               : 'This record is too long for a link. Download it and paste it into /verify.'}
           </p>
@@ -379,6 +374,9 @@ export function ReferenceCheckPage() {
           <p>Run the reference check to see the result and download the signed synthetic evidence. Editing any input clears the previous result so you always know which configuration was evaluated.</p>
         </div>
       )}
+
+      {/* The scenario's three presets beside the oracle; it reads neither the controls nor the result. */}
+      <PresetMatrixCard key={scenario} scenario={scenario} />
 
       {/* Book */}
       <div className="rc-card rc-card--cta">

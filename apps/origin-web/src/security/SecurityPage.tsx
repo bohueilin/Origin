@@ -19,7 +19,7 @@
 // Honesty rails: every verdict is "reproducible under this verifier" — never
 // "safe" or "correct". All payloads below are SYNTHETIC demo artifacts.
 // =============================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DEMO_RECEIPT } from './demoReceipt'
 import '../shared/product-workspace.css'
 import { DelegationPanel } from './DelegationPanel'
@@ -62,6 +62,7 @@ import type { OverGrantCorpus } from '@origin/verifier-core/overGrant'
 import { computeLicenseFromVerdicts } from '../license'
 import { PRESETS, policyForSpec } from '../certify/policySpec'
 import { shareUrl } from '../shared/shareLink'
+import { CommandText } from '../shared/CommandText'
 import type { LicenseVerdict } from '../license'
 
 // ── tiny UI vocabulary ───────────────────────────────────────────────────────
@@ -533,6 +534,20 @@ export function OverGrantPanel({ summary = false }: { summary?: boolean }) {
     [summary],
   )
   const count = (n: number) => n.toLocaleString('en-US')
+  // The digest the --check line prints comes from the published artifact, as on /foundry, never retyped.
+  const [benchDigest, setBenchDigest] = useState('')
+  useEffect(() => {
+    let alive = true
+    void fetch('/trust/over-grant-bench.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { digest?: unknown } | null) => {
+        if (alive && typeof j?.digest === 'string') setBenchDigest(j.digest)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const analyze = () => {
     // violationRate 0 — every child narrows, which is what a macaroon-model attenuating token does
@@ -692,6 +707,21 @@ export function OverGrantPanel({ summary = false }: { summary?: boolean }) {
           </a>
         ) : null}
       </div>
+      {/* The command and the line it prints (scripts/overgrant-bench.mjs --check). */}
+      <p className="sec-note" data-bench-check>
+        Re-check the published artifact from the root of a clone, with the repository’s dependencies installed (<code>npm ci</code>):{' '}
+        <code>
+          <CommandText text="node apps/origin-web/scripts/overgrant-bench.mjs --check" />
+        </code>{' '}
+        prints{' '}
+        <code>
+          <CommandText text="overgrant-bench: artifact matches source (digest" />{' '}
+          {/* 16 characters reserved, so the line does not reflow when the digest arrives. */}
+          <span style={{ whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-block', minWidth: '16ch' }}>{benchDigest.slice(0, 16)}</span>…).
+          </span>
+        </code>
+      </p>
     </DemoCard>
   )
 }

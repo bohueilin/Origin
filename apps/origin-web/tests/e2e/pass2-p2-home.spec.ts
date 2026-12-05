@@ -158,7 +158,8 @@ test('pass 2 phase 2: the stage strip (the tablist) carries the five stages, lab
   await expect(key.locator('li')).toHaveText(['✓match', '△miss (stricter)', '△miss (looser)', 'over-grant, counted separately'])
   for (const mark of await key.locator('.mk').all()) await expect(mark).toHaveAttribute('aria-hidden', 'true')
   await expect(stages.nth(3)).toContainText('Signed by a key your browser makes.')
-  await expect(page.locator('#demo-panel-4 .panelfig__note')).toContainText('The signing key is made in your browser for that run.')
+  // Release 8 (D1): the note moved from Attest's figure into its prose.
+  await expect(page.locator('#demo-panel-4 .demo__main')).toContainText('The signing key is made in your browser for that run. No Origin key signs it.')
   await expect(stages.nth(4)).toContainText('/verify re-runs the grading.')
   await expect(page.locator('#demo-panel-5 .panelfig__outcome b')).toHaveText(['UNTRUSTED', 'VOID'])
   await expect(page.locator('#demo-panel-5 .panelfig__outcome').nth(1)).toContainText('edited without re-signing')

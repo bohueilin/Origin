@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties, type KeyboardEvent } from 'react'
 import { PHYSICAL_DOMAINS, ROBOT_EMBODIMENTS, EMBODIMENT_CODE, getDomainTheme, getEmbodimentProfile, type PhysicalDomain, type RobotEmbodiment } from '../environmentPlan'
 import {
   freezeWorkflow,
@@ -342,6 +342,45 @@ function tapResult(
     return { future: `changes this robot to ${after.type}`, past: `Changed the robot at ${at} to ${after.type}.`, changed: true }
   }
   return { future: `replaces the ${before.the} with ${after.noun}`, past: `Replaced the ${before.the} at ${at} with ${after.noun}.`, changed: true }
+}
+
+/** "You are here": what the looked-at cell holds and what a tap with the active tool would do
+ *  there, or the sentence at rest. It also carries, unseen, the sentence of every cell on the
+ *  floor as it stands with the tool in hand (see .grid-readout-size), so its box is as tall as
+ *  its tallest sentence in whatever font renders. A sentence that changed the box's height moved
+ *  everything under the grid, and a control pressed there moved out from under the pointer as
+ *  focus left the cell. */
+function GridReadout({ map, look, rest, tool, toolPhrase, activeFleet, paintType, fallbackEmb }: {
+  map: DescriptiveSiteMap
+  look: GridPos | null
+  rest: string
+  tool: Tool
+  toolPhrase: string
+  activeFleet: number
+  paintType: RobotEmbodiment
+  fallbackEmb: RobotEmbodiment
+}) {
+  // One sentence per cell, row by row, each from the real `applyTool` result.
+  const cells = useMemo(() => {
+    const base = pinCellNumbers(map)
+    return Array.from({ length: map.width * map.height }, (_, i) => {
+      const x = i % map.width
+      const y = Math.floor(i / map.width)
+      const info = cellInfo(base, x, y, fallbackEmb)
+      const next = applyTool(base, x, y, tool, activeFleet, paintType, fallbackEmb)
+      const what = tapResult(base, next, x, y, tool, activeFleet, fallbackEmb).future
+      return `${coordOf(x, y)}: ${info.desc}. A tap with the ${toolPhrase} ${what}.`
+    })
+  }, [map, tool, toolPhrase, activeFleet, paintType, fallbackEmb])
+  const sizes = useMemo(
+    // Keyed by the sentence, not only its place: a changed sentence mounts a new span. WebKit
+    // updates `content: attr(data-size)` when the attribute is rewritten but keeps the old
+    // generated text's layout (measured: a five-line sentence held at four lines' height).
+    () => [rest, ...cells].map((text, i) => <span key={`${i}:${text}`} className="grid-readout-size" aria-hidden="true" data-size={text} />),
+    [rest, cells],
+  )
+  const shown = look && look.x < map.width && look.y < map.height ? cells[look.y * map.width + look.x] : rest
+  return <p className="grid-readout"><span>{shown}</span>{sizes}</p>
 }
 
 /** The loss list for a shrink, grouped by kind, each cell named as the grid names
@@ -782,17 +821,9 @@ export function ReflectAlign({
   const toolPhrase = `${TOOL_LABEL[tool]} tool${tool === 'robot' ? ` (${getEmbodimentProfile(robotPaintType).label})` : ''}`
   // What a grid tap places: the one setting that decides a new robot's type.
   const placing = tool === 'robot' ? robotNoun(robotPaintType) : tool === 'human' ? 'Human-only cell' : TOOL_LABEL[tool]
-  const readout = look && look.x < siteMap.width && look.y < siteMap.height
-    ? (() => {
-        const base = pinCellNumbers(siteMap)
-        const info = cellInfo(base, look.x, look.y, embodiment)
-        const next = applyTool(base, look.x, look.y, tool, af, robotPaintType, embodiment)
-        const what = tapResult(base, next, look.x, look.y, tool, af, embodiment).future
-        return `${coordOf(look.x, look.y)}: ${info.desc}. A tap with the ${toolPhrase} ${what}.`
-      })()
-    : undoable
-      ? `The floor is ${undoable.to} now (it was ${undoable.from})${undoable.removed ? `; the resize removed ${undoable.removed}` : ''}. Undo resize brings back the ${undoable.from} floor exactly.`
-      : `Active: Fleet ${af + 1} · ${toolPhrase}. Point at a cell, or move with the arrow keys, to see what a tap does there.`
+  const restReadout = undoable
+    ? `The floor is ${undoable.to} now (it was ${undoable.from})${undoable.removed ? `; the resize removed ${undoable.removed}` : ''}. Undo resize brings back the ${undoable.from} floor exactly.`
+    : `Active: Fleet ${af + 1} · ${toolPhrase}. Point at a cell, or move with the arrow keys, to see what a tap does there.`
 
   function approve() {
     onApprove(
@@ -1478,7 +1509,7 @@ export function ReflectAlign({
               <>
                 <p className="sr-only" id="pg-grid-keys">Arrow keys move between cells; Home and End jump to the ends of a row; Enter or Space applies the active tool.</p>
                 <div className="grid-readout-row">
-                  <p className="grid-readout">{readout}</p>
+                  <GridReadout map={siteMap} look={look} rest={restReadout} tool={tool} toolPhrase={toolPhrase} activeFleet={af} paintType={robotPaintType} fallbackEmb={embodiment} />
                   {undoable && (
                     <button type="button" className="btn ghost grid-readout-undo" onClick={undoResize}>
                       Undo resize (back to {undoable.from})

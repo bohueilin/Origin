@@ -538,6 +538,8 @@ const LAUNCH_CONTRACTS = [
     file: 'packages/verifier-core/crucible.mjs',
     forbid: [
       [/nothing was altered/, 'an unsigned credential described as unaltered (anyone can recompute its digest)'],
+      // Release 8, M9 (W02): the config check compares digests; Origin certifies nothing.
+      [/certified/i, 'a configuration called certified (the check compares the supplied config with config_digest)'],
     ],
   },
   {
@@ -703,6 +705,16 @@ const LAUNCH_CONTRACTS = [
     forbid: [
       [/Origin\s+blocked\s+it/i, 'a scripted block described as something Origin did'],
       [/Simulated\s+\/\s+sandbox\s+data/i, 'scripted scenario data labelled as sandbox data'],
+    ],
+  },
+  // Release 8, M9.2: /app computes no hashes, so no scripted state reads as checked. New objects only.
+  {
+    file: 'apps/origin-web/app.html',
+    forbid: [
+      [/hash-chain\s*·\s*valid/i, 'a scripted audit chain shown as a valid hash chain (this page computes no hashes)'],
+      [/"audit_chain":\s*"valid"/, 'illustrative JSON that calls its audit chain valid'],
+      [/identity\s+verified/i, 'a scripted identity check shown as verified'],
+      [/real-money/i, 'a real-money path named on a scripted page'],
     ],
   },
   ...['apps/origin-web/index.html', 'apps/origin-web/labs.html'].map((file) => ({

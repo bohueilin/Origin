@@ -11,6 +11,7 @@ import { Warehouse2DRenderer } from './render2d'
 import { signSigil, generateSigningKey, keyThumbprint } from '@origin/verifier-core/sigil'
 import { canonical, sha256 } from '@origin/evidence/env-evidence'
 import { usePlaybackVisibility } from '../shared/usePlaybackVisibility'
+import { verifyHref } from '../shared/shareLink'
 
 const FPS = 7
 
@@ -176,7 +177,7 @@ export function OperationsPage() {
           ? <button className="btn btn--primary btn--sm" onClick={signShift}>Sign synthetic shift evidence</button>
           : <>
               <button className="btn btn--ghost btn--sm" onClick={download}>Download signed shift evidence</button>
-              <a className="btn btn--ghost btn--sm" href="/verify">Re-verify it on /verify →</a>
+              <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
               <span className="ops-thumb">signed · synthetic tier {cred.rsl_level} · key {sigil.thumb.slice(0, 10)}…</span>
             </>}
       </div>

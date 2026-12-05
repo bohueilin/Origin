@@ -23,7 +23,7 @@
 // =============================================================================
 
 import { canonical, sha256, verifyChain } from '@origin/evidence/env-evidence'
-import { ACTION_RUN_SCHEMA_VERSIONS } from '@origin/evidence/action-run-evidence'
+import { ACTION_RUN_SCHEMA_VERSIONS, actionRunEvidenceDigest } from '@origin/evidence/action-run-evidence'
 import { verifySigil } from '@origin/verifier-core/sigil'
 import { verifyCredential } from '@origin/verifier-core/crucible'
 import { verifyReceiptInBatch } from '@origin/verifier-core/merkleBatch'
@@ -110,9 +110,13 @@ function windowWords(ms) {
 // Date cannot represent every window a record may declare; say so instead of throwing.
 const isoTime = (ms) => (Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : `${ms} ms after 1970-01-01`)
 
+// The clock a freshness line names unless the caller names another (opts.clockName).
+const DEVICE_CLOCK = "this device's clock"
+
 // The freshness lines, and the void headline used when freshness is the first failure. Picked by
-// the verifier's `clock` value and freshness dimension, never by parsing failure text.
-function checkFreshness(evidence, v, now) {
+// the verifier's `clock` value and freshness dimension, never by parsing failure text. `clock`
+// names the time `now` came from, so a check against a stated time never reads as the device's.
+function checkFreshness(evidence, v, now, clock) {
   const { status, observed_at: observed, max_age_ms: declared } = isObj(evidence.completeness?.freshness) ? evidence.completeness.freshness : {}
   const observedMs = Date.parse(observed)
   const invalid = bad('freshness', 'the stated freshness window is stale or invalid')
@@ -126,17 +130,17 @@ function checkFreshness(evidence, v, now) {
   const lines = []
   let headline = null
   if (v.clock === 'future') {
-    lines.push(bad('freshness', `dated ${observed}, later than this device's clock; a record dated in the future is not fresh`))
-    headline = `Action/Run Evidence is void: it is dated ${observed}, later than this device's clock. The digest and signature still check.`
+    lines.push(bad('freshness', `dated ${observed}, later than ${clock}; a record dated in the future is not fresh`))
+    headline = `Action/Run Evidence is void: it is dated ${observed}, later than ${clock}. The digest and signature still check.`
   } else if (v.clock) {
-    lines.push(bad('freshness', `the ${window} window ended ${end} by this device's clock`))
+    lines.push(bad('freshness', `the ${window} window ended ${end} by ${clock}`))
     headline = `Action/Run Evidence is void: its ${window} freshness window ended ${end}. The digest and signature still check.`
   } else if (!v.dimensions.fresh) {
     lines.push(invalid)
     headline = notFresh
   } else if (now === undefined) lines.push(info('freshness', 'not checked against a clock: no time was given to this verifier'))
   // The window runs from observed_at, so that is the date printed and checked.
-  else lines.push(ok('freshness', `made ${observed}; the ${window} window ends ${end}; checked against this device's clock`))
+  else lines.push(ok('freshness', `made ${observed}; the ${window} window ends ${end}; checked against ${clock}`))
   if (capped) lines.push(info('freshness', `the record declares a ${windowWords(declared)} window; this verifier caps a simulated record at 30 days`))
   return { lines, headline }
 }
@@ -199,6 +203,11 @@ function replayReport(replay, evidence) {
   }
 }
 
+// canonical() throws on a value that is not plain JSON (a Map or a Set); such a record has no digest to show.
+function recomputedDigest(evidence) {
+  try { return actionRunEvidenceDigest(evidence) } catch { return null }
+}
+
 const ACTION_RUN_LIMITS = 'A browser Reference Check is a local synthetic policy evaluation: it does not contact or execute the named agent, confirm a provider effect, or grant deployment authority.'
 
 async function verifyActionRunEvidenceArtifact(evidence, opts) {
@@ -231,7 +240,7 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
       ? ok('execution_verified', 'true — provider-confirmed or independently verified execution is represented')
       : info('execution_verified', 'false — this envelope does not represent execution-verified evidence'))
   lines.push(coverageLine)
-  const freshness = checkFreshness(evidence, v, opts?.now)
+  const freshness = checkFreshness(evidence, v, opts?.now, opts?.clockName ?? DEVICE_CLOCK)
   lines.push(...freshness.lines)
 
   // The first of structure, coverage, digest, signature and outcome to fail; the replay runs only when none does.
@@ -272,6 +281,10 @@ async function verifyActionRunEvidenceArtifact(evidence, opts) {
             : 'Action/Run Evidence is void — the envelope, signature, coverage, or freshness checks failed.',
     lines,
     result,
+    // The first failed check, and both digests as values: the one the record states and the one
+    // recomputed here from its other fields. Equal on an intact record; neither is a trusted reference.
+    failed: firstFailed,
+    digest: { stated: evidence.evidence_digest, recomputed: recomputedDigest(evidence) },
     scope: verdict === 'VOID'
       ? voidScope(firstFailed.text)
       : verdict === 'VALID'
@@ -387,6 +400,10 @@ function verifyReceiptArtifact(receipt) {
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
 const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
+// A name that reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters (such as
+// U+200B), with every dash made "-" and upper-cased. Look-alike letters from other scripts are not folded.
+const readsAsTrA002 = (name) =>
+  typeof name === 'string' && name.trim().normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\p{Pd}/gu, '-').toUpperCase() === 'TR-A002'
 
 // The checks scripts/verify-tr-a002.mjs makes beyond the chain. The `sandbox` fields are labels the
 // generator writes: no line says or implies that a sandbox ran. On a broken chain, what the events
@@ -398,10 +415,15 @@ function trA002Lines(trace, chainOk) {
   const seq = (i) => events[i]?.seq ?? i + 1
   const fields = Object.keys(trace).filter((key) => !TR_A002_CHECKED.has(key))
   const inside = chainOk ? ok : info
+  const published = trace.final_digest === TR_A002_FINAL_DIGEST
   return [
     trace.artifact === 'TR-A002'
       ? ok('artifact', 'artifact is TR-A002; this name sits outside the chain')
-      : bad('artifact', 'artifact is not TR-A002, but final_digest is the published TR-A002 digest'),
+      : bad('artifact', published ? 'artifact is not TR-A002, but final_digest is the published TR-A002 digest' : 'artifact is not TR-A002'),
+    // A copy with an edited event and recomputed hashes re-derives; only the digest tells it apart.
+    published
+      ? ok('published digest', `final_digest matches the published TR-A002 digest ${short(TR_A002_FINAL_DIGEST)}`)
+      : bad('published digest', `this is not the published trace: final_digest ${short(trace.final_digest)} is not the published ${short(TR_A002_FINAL_DIGEST)}`),
     n === events.length ? ok('event count', `event_count is ${n} and matches the events`) : bad('event count', `event_count (${n}) does not match the ${events.length} events`),
     trace.sandbox === true
       ? ok('sandbox flag', 'the top-level field sandbox is true; it sits outside the chain and does not mean a sandbox ran')
@@ -419,7 +441,7 @@ function trA002Lines(trace, chainOk) {
 function verifyTraceArtifact(trace) {
   const v = verifyChain(trace)
   // A failed TR-A002 line voids the trace with no code; code 2 stays reserved for a chain break.
-  const published = trace.artifact === 'TR-A002' || trace.final_digest === TR_A002_FINAL_DIGEST ? trA002Lines(trace, v.ok) : []
+  const published = readsAsTrA002(trace.artifact) || trace.final_digest === TR_A002_FINAL_DIGEST ? trA002Lines(trace, v.ok) : []
   const failed = published.find((line) => line.tone === 'bad')
   const lines = [info('detected', 'EpisodeTrace (events[] + final_digest) → verifyChain, offline')]
   if (v.ok) {
@@ -444,7 +466,9 @@ function verifyTraceArtifact(trace) {
         : 'Episode hash chain verifies end-to-end and is sealed.',
     lines,
     scope: valid
-      ? 'A green chain proves the event log is internally hash-linked and sealed — tamper-evident, not tamper-proof, and not by itself proof that the events describe a real run. Re-scoring the recorded actions needs the pinned verifier via env:verify.'
+      ? 'A green chain means the event log is internally hash-linked and sealed — tamper-evident, not tamper-proof, and not by itself evidence that the events describe a real run.' +
+        // TR-A002 has no score to re-run; every other trace keeps the env:verify limit.
+        (published.length ? '' : ' Re-scoring the recorded actions needs the pinned verifier via env:verify.')
       : voidScope(firstBad(lines)),
   }
 }
@@ -495,7 +519,8 @@ function unknownReport() {
  * The one entry point: detect the artifact kind from its shape and run the
  * matching @origin/verifier-core / @origin/evidence verifier, offline.
  * opts.expectedThumbprint (optional) pins the issuer for Sigils only; opts.now is the
- * clock Action/Run freshness is checked against (the page passes the device clock).
+ * clock Action/Run freshness is checked against (the page passes the device clock), and
+ * opts.clockName is how the freshness lines name it ("this device's clock" unless given).
  * The report's formatScope is set beside VALID and UNTRUSTED only.
  */
 export async function verifyArtifact(value, opts = {}) {

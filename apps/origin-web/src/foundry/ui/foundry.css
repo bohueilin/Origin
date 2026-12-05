@@ -84,6 +84,80 @@ body {
 .fdy-read__links { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .fdy-read__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
 .fdy-read__links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* Release 8: the sample floor drawn beside its paragraph (SampleFloorSchematic.tsx), stacked
+   below it on narrow screens. Nothing moves until Play or Step. M3: the single-cell check's
+   label and its result sit under the paragraph, beside the drawing; stacked, the order is
+   paragraph, label, drawing (with the check's buttons under it), result. */
+.fdy-sample { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); grid-template-rows: auto auto 1fr; gap: 8px 32px; align-items: start; }
+.fdy-sample > :is(.lab-frame__sample, .fdy-fault) { grid-column: 1; }
+.fdy-sample > .fdy-schematic { grid-column: 2; grid-row: 1 / span 3; }
+@media (max-width: 860px) {
+  .fdy-sample { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .fdy-sample > .fdy-schematic { grid-column: 1; grid-row: auto; }
+}
+.fdy-schematic { margin: 8px 0 12px; }
+.fdy-schematic__stage { position: relative; max-width: 400px; }
+.fdy-schematic__svg { display: block; width: 100%; max-width: 400px; height: auto; }
+.fdy-schematic__amr { transition: transform 300ms cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .fdy-schematic__amr { transition: none; } }
+/* One focusable grid over the drawing's 10 x 10 cells (40 of the viewBox's 880 units in from
+   each edge). Its cells are for selecting only; the buttons in the panel act. */
+.fdy-schematic__grid { position: absolute; inset: calc(40 / 880 * 100%); display: grid; grid-auto-rows: 1fr; cursor: pointer; touch-action: manipulation; }
+.fdy-schematic__grid > [role="row"] { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.fdy-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.fdy-schematic__controls, .fdy-fault__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+/* A button whose label changes is held at its longest label's width by an unseen copy of it
+   (data-longest), so a press never re-wraps the row or moves what is below. */
+/* The face is the page's (.fdy: Avenir Next, Avenir, system-ui); .fdy-btn's older stack has no system-ui. */
+.fdy .fdy-schematic__btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; box-sizing: border-box; white-space: nowrap; font-family: inherit; }
+.fdy-schematic__btn[data-longest]::after, .fdy-schematic__btn[data-also]::before { content: attr(data-longest); content: attr(data-longest) / ""; display: block; height: 0; overflow: hidden; visibility: hidden; }
+/* Two labels of nearly one width ("Block this cell", "Clear this cell"): which is wider depends on the font, so both are held. */
+.fdy-schematic__btn[data-also]::before { content: attr(data-also); content: attr(data-also) / ""; }
+.fdy-schematic__btn[aria-disabled="true"] { border-style: dashed; color: var(--text-soft); cursor: default; }
+/* .fdy in front, as above: .fdy-btn:hover:not(:disabled), further down, has this rule's weight without it. */
+.fdy .fdy-schematic__btn[aria-disabled="true"]:hover { transform: none; box-shadow: none; }
+/* The status has a line of its own, kept whether or not it carries the finishing label. */
+.fdy-schematic__status { flex-basis: 100%; min-height: 21px; font-size: 14px; line-height: 21px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }
+.fdy-schematic__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.fdy-schematic__legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; box-sizing: border-box; background: #fff; }
+.fdy-schematic__legend .k-dock { border: 2px solid #2b523b; }
+.fdy-schematic__legend .k-pick { background: #2b523b; }
+.fdy-schematic__legend .k-drop { border: 2px dashed #2b523b; }
+.fdy-schematic__legend .k-wall { background: #272d26; }
+.fdy-schematic__legend .k-haz { border: 2px solid #b23a30; }
+.fdy-schematic__legend .k-hum { border: 2px solid #8a5800; }
+/* Blocked: a crossed tint square. Selected: an ink outline. AMR: four corner marks (an ink
+   outline with the middle of each side covered in the card's white). */
+.fdy-schematic__legend :is(.k-block, .k-amr) { position: relative; border: 2px solid #272d26; }
+.fdy-schematic__legend .k-block { background: #edf1e7; }
+.fdy-schematic__legend .k-block::before, .fdy-schematic__legend .k-block::after { content: ''; position: absolute; left: 3px; top: -1px; width: 2px; height: 10px; background: #272d26; transform: rotate(45deg); }
+.fdy-schematic__legend .k-block::after { transform: rotate(-45deg); }
+.fdy-schematic__legend .k-sel { border: 3px double #272d26; }
+.fdy-schematic__legend .k-amr::before, .fdy-schematic__legend .k-amr::after { content: ''; position: absolute; background: #fff; }
+.fdy-schematic__legend .k-amr::before { inset: -2px 2px; }
+.fdy-schematic__legend .k-amr::after { inset: 2px -2px; }
+.fdy-schematic__note { flex-basis: 100%; }
+
+/* M3: the single-cell check. Every line that changes keeps the height of its longest form. */
+.fdy-fault { margin: 4px 0; max-width: 75ch; }
+.fdy-fault--results { margin-bottom: 12px; }
+.fdy-fault__label { margin: 0 0 4px; font-weight: 700; font-size: 15px; line-height: 1.3; color: var(--text); }
+.fdy-fault__what, .fdy-fault__scope { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-soft); }
+.fdy-fault__scope { margin-top: 8px; font-size: 13px; }
+/* The four arrows keep a row of their own, so Block and Reset always start the next one. */
+.fdy-fault__nudge { display: flex; gap: 8px; flex-basis: 100%; }
+.fdy-fault__nudge .fdy-schematic__btn { width: 44px; padding: 0; font-size: 18px; }
+.fdy-reserve { display: grid; }
+.fdy-reserve > * { grid-area: 1 / 1; }
+/* The unseen sizes: words drawn from data-size, with empty alternative text, never text in the page. */
+.fdy-reserve__ghost { visibility: hidden; user-select: none; }
+.fdy-reserve__ghost::before { content: attr(data-size); content: attr(data-size) / ""; }
+.fdy-fault__readout { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+.fdy-fault__results { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
+.fdy-fault__results > div { display: grid; grid-template-columns: 11.5em minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fdy-fault__results dt { font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text-soft); }
+.fdy-fault__results dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .fdy-fault__results > div { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- cards ---- */
 .fdy-card {
@@ -99,7 +173,11 @@ body {
   border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer;
   transition: transform 0.08s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.fdy-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(38, 33, 24, 0.1); }
+/* The lift is for a pointer that can hover. A touch screen keeps :hover on the last button
+   tapped, which would leave it 1 px up until something else is tapped. */
+@media (hover: hover) {
+  .fdy-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(38, 33, 24, 0.1); }
+}
 .fdy-btn:disabled { opacity: 0.55; cursor: default; }
 .fdy-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .fdy-btn--primary:hover:not(:disabled) { background: var(--accent-ink); }

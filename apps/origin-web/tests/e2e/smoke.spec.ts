@@ -758,6 +758,10 @@ test('wave 3: the permissive baseline button grades the Permissive spec, keeps t
     await expect(baseline).not.toHaveClass(/\bbtn--primary\b/)
     await expect(page.locator('.rc-baseline .rc-hint')).toHaveText('Runs the same 12 requests with every safeguard off, so you can compare its over-grants with this result.')
 
+    // A visitor presses the button with it on screen. press() alone focuses it off screen, and
+    // the 390 px (isMobile) project then starts a smooth scroll to it about one frame later; a
+    // fast run lands focus on the verdict first, so that scroll carries the verdict out of view.
+    await baseline.scrollIntoViewIfNeeded()
     await baseline.press('Enter')
     const { matched, total, misses, over_grants } = c.summary
     await expect(page.locator('.rc-verdict b')).toHaveText(`${matched} of ${total}`)

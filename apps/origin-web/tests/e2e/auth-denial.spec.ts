@@ -280,6 +280,15 @@ for (const f of FORWARDS) {
   })
 }
 
+test('other spellings the host serves as /auth are replaced by /admin', async ({ page }) => {
+  // Forwarding to any of these would load the sign-in page again.
+  for (const next of ['/%61uth', '/a%75th', '/auth%2ehtml', '/auth//']) {
+    await page.goto('/auth?next=' + encodeURIComponent(next))
+    await expect.poll(() => page.evaluate(() => document.body.getAttribute('data-auth-default-next')), { message: next })
+      .toBe('/admin')
+  }
+})
+
 test('a Google sign-in stores the default when the given destination is off this origin', async ({ page }) => {
   // The value written before leaving for Google is the checked one, not the raw query.
   await page.goto('/auth?next=' + encodeURIComponent('//offsite.example'))

@@ -194,7 +194,10 @@ function validateCompleteness(completeness, now, capMs, failures) {
       const windowMs = capMs === undefined ? fresh.max_age_ms : Math.min(fresh.max_age_ms, capMs)
       const actual = nowMs <= observedMs + windowMs ? 'fresh' : 'stale'
       if (actual === fresh.status) return null
-      const failure = `freshness: declared ${fresh.status} but evaluates ${actual}`
+      // A deleted status is named as missing, not printed as "undefined".
+      const failure = fresh.status === undefined
+        ? `freshness.status is missing; the record's window evaluates ${actual}`
+        : `freshness: declared ${fresh.status} but evaluates ${actual}`
       // A record that declares itself stale while it is fresh contradicts itself: that is not
       // a clock failure, so it stays a semantic failure.
       if (actual === 'fresh') failures.push(failure)
@@ -248,7 +251,7 @@ export function validateActionRunEvidence(value, options = {}) {
       const signature = requireRecord(value.signature, 'signature', failures)
       if (signature) {
         exactKeys(signature, 'signature', ['key_id', 'key_epoch', 'sigil'], failures)
-        add(failures, nonEmptyString(signature.key_id) && Number.isSafeInteger(signature.key_epoch) && signature.key_epoch > 0 && isPlainRecord(signature.sigil), 'signature: invalid key metadata or Sigil')
+        add(failures, nonEmptyString(signature.key_id) && Number.isSafeInteger(signature.key_epoch) && signature.key_epoch > 0 && isPlainRecord(signature.sigil), 'signature: invalid key metadata or attestation')
       }
     }
     if (identity) {

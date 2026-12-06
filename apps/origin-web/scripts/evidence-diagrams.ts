@@ -84,7 +84,8 @@ export function renderPostureDiagram(): string {
     svg += text(left + 14, top + 53, today[0].status, 'diagram-lane', 12)
     steps.forEach((s,i) => { svg += text(left + 14, top + 99 + i * 56, s, '', mobile ? 15 : 18); if (i < steps.length - 1) svg += `<path d="M${left + 28} ${top + 110 + i * 56} v22 m-4 -4 l4 4 4 -4" class="diagram-chain"/>` })
     svg += '</g>'
-    if (mobile) svg += `<path d="M130 448 v60 m-5 -6 l5 6 5 -6" class="diagram-line"/>${text(10, 475, 'separately agreed pilot work', '', 12)}`
+    // Phone: the label sits 12 px right of the connector, on two lines, so the line never crosses it.
+    if (mobile) svg += `<path d="M130 448 v60 m-5 -6 l5 6 5 -6" class="diagram-line"/>${text(142, 472, 'separately agreed', '', 12)}${text(142, 488, 'pilot work', '', 12)}`
     else svg += `<path d="M432 259 H568 m-6 -5 l6 5 -6 5" class="diagram-line"/>${text(435, 225, 'separately agreed', '', 12)}${text(461, 244, 'pilot work', '', 12)}`
     svg += `<g data-proposed="true"><rect opacity="0.6" x="${right}" y="${nextTop}" width="${boxWidth}" height="340" rx="8" class="diagram-node" stroke-dasharray="7 5"/>`
     svg += text(right + 14, nextTop + 29, 'Proposed — not built', '', mobile ? 16 : 20)

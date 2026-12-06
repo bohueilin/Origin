@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './foundry.css'
 import { FloorGrid } from './FloorGrid'
+import { SampleFloorSchematic } from './SampleFloorSchematic'
 import { parseFloor, quorumRun, speedRace, fileToDataUri, foundryCapabilities } from '../foundryClient'
 import type { ParseFloorResponse, QuorumRunResponse, SpeedRaceResponse, FoundrySource, QuorumMode } from '../types'
 import { gateParsedFloor, type ParseGateResult } from '../parseGate'
@@ -13,6 +14,7 @@ import type { GridPos } from '../../warehouse'
 import { evaluateDrawnSite, type DrawnSiteEval } from '../../siteEval'
 import type { ZoneScope } from '../../credentials/types'
 import type { DescriptiveSiteMap } from '../../workflowDraft'
+import { CommandText } from '../../shared/CommandText'
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -180,6 +182,7 @@ function GateBenchStrip() {
       <a href="/trust/floor-gate-bench.json" target="_blank" rel="noreferrer">
         raw report · {bench.digest.slice(0, 12)}…
       </a>
+      <BenchCheck script="floor-gate-bench" digest={bench.digest} />
       {fleet && (
         <>
           <span>
@@ -190,9 +193,26 @@ function GateBenchStrip() {
           <a href="/trust/fleet-verify-bench.json" target="_blank" rel="noreferrer">
             raw report · {fleet.digest.slice(0, 12)}…
           </a>
+          <BenchCheck script="fleet-bench" digest={fleet.digest} />
         </>
       )}
     </div>
+  )
+}
+
+/** The re-check command beside a bench report, and the line it prints when the report matches its source. */
+function BenchCheck({ script, digest }: { script: string; digest: string }) {
+  return (
+    <span data-bench-check style={{ flexBasis: '100%' }}>
+      Re-check it from the root of a clone, with the repository’s dependencies installed (<code>npm ci</code>):{' '}
+      <code>
+        <CommandText text={`node apps/origin-web/scripts/${script}.mjs --check`} />
+      </code>{' '}
+      prints{' '}
+      <code>
+        <CommandText text={`${script}: artifact matches source (digest ${digest.slice(0, 16)}…).`} />
+      </code>
+    </span>
   )
 }
 
@@ -235,7 +255,7 @@ function PassportGymCard() {
     new Set([PASSPORT_ZONE_SCOPE.zoneId]),
   )
   const rows: Array<{ label: string; eval: DrawnSiteEval; note: string }> = [
-    { label: 'No Passport grant', eval: noGrant, note: 'restricted zone is an absolute policy wall' },
+    { label: 'No credential-broker grant', eval: noGrant, note: 'restricted zone is an absolute policy wall' },
     { label: `Simulated ${PASSPORT_ZONE_SCOPE.kind}:${PASSPORT_ZONE_SCOPE.zoneId}`, eval: matchingGrant, note: 'only this modeled zone becomes passable' },
     { label: 'Unrelated grant', eval: unrelatedGrant, note: 'wrong zoneId is not authority' },
     { label: 'Hazard with grant', eval: hazardWithGrant, note: 'authorization never overrides physics' },
@@ -254,10 +274,10 @@ function PassportGymCard() {
         <div>
           <FloorGrid map={PASSPORT_GYM_MAP} trail={matchingGrant.pathCells} cursor={PASSPORT_GYM_MAP.start} />
           <p className="fdy-passport-gym__caption">
-            Zone <code>{PASSPORT_ZONE_SCOPE.zoneId}</code> is the purple gate. Passport can unlock policy access; the oracle still scores the path.
+            Zone <code>{PASSPORT_ZONE_SCOPE.zoneId}</code> is the purple gate. A credential-broker grant can unlock policy access; the oracle still scores the path.
           </p>
         </div>
-        <div className="fdy-passport-gym__rail" aria-label="Passport authority outcomes">
+        <div className="fdy-passport-gym__rail" aria-label="Credential-broker grant outcomes">
           {rows.map((row) => (
             <div key={row.label} className={`fdy-passport-gym__row is-${row.eval.verdict}`}>
               <span className="fdy-passport-gym__state">{row.label}</span>
@@ -563,8 +583,12 @@ export default function FoundryApp() {
           <li><b>What the result means.</b> The oracle's verdict (finish, escalate or refuse) says whether a route on this grid fits its declared rules and budgets.</li>
           <li><b>Its limits.</b> The verdict describes this grid model only, not any physical site or robot.</li>
         </ul>
-        {/* Facts from src/foundry/sampleFloor.ts and src/floorMargin.ts; r7-subpages.spec.ts re-derives them. */}
-        <p className="lab-frame__sample"><b>The sample floor.</b> “Use the sample floor” loads one fixed 10 × 10 grid: a dock, a pick cell and a drop cell, 2 wall cells, 2 hazard cells on the row between the pick and the drop, and 1 human-only cell. It places no robots, so no fleet runs; the check scores one route for one AMR. The oracle returns finish, with a 14-move route around the hazards. The page shows the grid, labelled as a sample floor, not parsed from an upload, and a single-failure check computed in your browser: no chokepoints in 92 swept cells, and a budget-blind disconnection margin of 3 free cells. The Quorum loop that would step a proposal across the floor runs only in a separately enabled local/backend demo, not here.</p>
+        <div className="fdy-sample">
+          {/* Facts from src/foundry/sampleFloor.ts and src/floorMargin.ts; r7-subpages.spec.ts re-derives them. */}
+          <p className="lab-frame__sample"><b>The sample floor.</b> “Use the sample floor” loads one fixed 10 × 10 grid: a dock, a pick cell and a drop cell, 2 wall cells, 2 hazard cells on the row between the pick and the drop, and 1 human-only cell. It places no robots, so no fleet runs; the check scores one route for one AMR. The oracle returns finish, with a 14-move route around the hazards. The page shows the grid, labelled as a sample floor, not parsed from an upload, and a single-failure check computed in your browser: no chokepoints in 92 swept cells, and a budget-blind disconnection margin of 3 free cells. The Quorum loop that would step a proposal across the floor runs only in a separately enabled local/backend demo, not here.</p>
+          {/* Release 8: the same floor drawn, with the oracle's route and a stepper. */}
+          <SampleFloorSchematic />
+        </div>
         <nav className="fdy-read__links" aria-label="Related pages"><a href="/labs">Labs</a><a href="/proving-ground">Proving ground</a><a href="/reference-check">Reference check</a></nav>
       </section>
 

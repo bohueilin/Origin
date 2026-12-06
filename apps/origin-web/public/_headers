@@ -18,8 +18,16 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Homepage stylesheet is versioned via ?v= — safe to cache hard
+# Shared stylesheets are versioned via ?v= (scripts/css-version-lint.mjs) — safe to cache hard
 /home.css
+  Cache-Control: public, max-age=31536000, immutable
+/cinematic.css
+  Cache-Control: public, max-age=31536000, immutable
+/editorial.css
+  Cache-Control: public, max-age=31536000, immutable
+/lab-shell.css
+  Cache-Control: public, max-age=31536000, immutable
+/simulation-workspace.css
   Cache-Control: public, max-age=31536000, immutable
 
 # Fonts & media — long cache
@@ -30,6 +38,8 @@
 /*.png
   Cache-Control: public, max-age=2592000
 /*.jpg
+  Cache-Control: public, max-age=2592000
+/*.svg
   Cache-Control: public, max-age=2592000
 /*.mp4
   Cache-Control: public, max-age=2592000

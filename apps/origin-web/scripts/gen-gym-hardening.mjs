@@ -18,7 +18,7 @@ const family = overGrantFamily()
 const res = hardenToFixedPoint(seed, undefined, family, 40, 1)
 
 const artifact = {
-  what: 'Self-hardening IAM gym — the compounding moat. The deterministic oracle is the only label authority.',
+  what: 'Self-hardening IAM gym. The deterministic oracle is the only label authority.',
   scope: 'Reproducible under this verifier; synthetic adversarial battery. Not a safety claim.',
   adversarial_family: family.map((f) => f.name),
   seed: { size: seed.length, digest: batteryDigest(seed), robustness: gymRobustness(seed, family).robustness },

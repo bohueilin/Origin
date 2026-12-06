@@ -23,7 +23,7 @@
     <meta name="theme-color" content="#f8f7f4" />
     <link rel="icon" type="image/png" href="/favicon-2026-09-28.png" />
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
 
     <link rel="stylesheet" href="/editorial.css?v=e89c1932" />
     <style>
@@ -31,6 +31,10 @@
          five-stage figure, in the brief's box. No animation, no hover-only content; ink and the
          one forest-green accent only. It prints on the one page with everything else. */
       .brief-page figure.brief__flow { margin: 0; }
+      /* Release 8, M8: the intro's columns align at the top on screen. Bottom alignment set the
+         heading's place by the lede column after it, so a paint made mid-parse moved the heading.
+         Print keeps the shared editorial stylesheet's bottom alignment: a printed page is laid out once. */
+      @media screen { .brief-page .brief__intro { align-items: start; } }
       .brief-page .brief-stages__cap { grid-column: 1 / -1; padding: 18px 20px 0; font-size: var(--fs-14); line-height: 1.6; color: var(--ink-soft); }
       .brief-page .brief-stages__cap b { color: var(--ink); font-weight: 600; }
       .brief-page .brief-stages .brief__step { position: relative; min-width: 0; }
@@ -79,6 +83,19 @@
         .brief-page .brief-stages__key b { margin-right: 5px; font-size: 10.5px; line-height: inherit; }
         .brief-page .brief-stages .mk { flex-basis: 10px; }
         .brief-page .brief-stages .mk svg { width: 9px; height: 9px; }
+      }
+      /* editorial.css?v=e89c1932 lets main text break anywhere; a legend word stays whole. */
+      .brief-page .brief-stages__key li { overflow-wrap: normal; }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* The header's links and its menu button sit at the right edge, so each one parsed after a
+         paint would push the earlier ones left. They are drawn once the menu button, the header's
+         last part, has arrived. The two top buttons wait for the intro after them in the same way. */
+      @media screen {
+        .site-header__inner:not(:has(.site-header__burger)) :is(.site-nav, .site-header__cta) { visibility: hidden; }
+        .brief__top:not(:has(+ .brief__intro)) .brief__actions { visibility: hidden; }
       }
     </style>
   </head>

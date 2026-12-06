@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => {
@@ -24,6 +24,6 @@ test('research snapshot exposes synthetic provenance and a coherent heading hier
   await expect(page.getByText('Synthetic demo rows', { exact: true })).toBeVisible()
   await expect(page.getByText('Synthetic held-out thresholds passed', { exact: true })).toBeVisible()
   expect(await page.locator('main').innerText()).not.toMatch(/READY FOR LIMITED|limited pilot evidence|Robot-Readiness Gym/)
-  const results = await new AxeBuilder({ page }).withRules(['heading-order']).analyze()
+  const results = await axe(page).withRules(['heading-order']).analyze()
   expect(results.violations).toEqual([])
 })

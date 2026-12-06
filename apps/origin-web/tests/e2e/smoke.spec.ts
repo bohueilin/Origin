@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 import { createHash } from 'node:crypto'
 
 // Collect console errors + page errors so a "clean console" is a hard assertion, not a hope.
@@ -569,7 +569,8 @@ test('wave 2: /verify loads the published TR-A002 trace byte for byte; a tamper 
 
   const verify = page.getByRole('button', { name: 'Verify', exact: true })
   const verdict = page.getByRole('status').locator('.vfy-verdict')
-  const log = page.locator('.vfy-log')
+  // Since Release 8, T2A.8 the lines sit in up to three lists (failed, Checked, notes) in the card.
+  const log = page.locator('.vfy-result')
   await verify.click()
   await expect(verdict.locator('b')).toHaveText(/^VALID$/)
   await expect(verdict).toContainText('code 0')
@@ -758,6 +759,10 @@ test('wave 3: the permissive baseline button grades the Permissive spec, keeps t
     await expect(baseline).not.toHaveClass(/\bbtn--primary\b/)
     await expect(page.locator('.rc-baseline .rc-hint')).toHaveText('Runs the same 12 requests with every safeguard off, so you can compare its over-grants with this result.')
 
+    // A visitor presses the button with it on screen. press() alone focuses it off screen, and
+    // the 390 px (isMobile) project then starts a smooth scroll to it about one frame later; a
+    // fast run lands focus on the verdict first, so that scroll carries the verdict out of view.
+    await baseline.scrollIntoViewIfNeeded()
     await baseline.press('Enter')
     const { matched, total, misses, over_grants } = c.summary
     await expect(page.locator('.rc-verdict b')).toHaveText(`${matched} of ${total}`)
@@ -1005,8 +1010,8 @@ test('wave 5: an /operations shift with one counted collision event fails its ta
   await page.locator('.ops-wave').nth(1).click()
   await expect(page.locator('#ops-caption')).toHaveText(/^Wave 2 · escalate · \d+% utilization · 1 collision event$/)
   // The red L0 verdict and collision tile appear only in this state, so axe checks it here too.
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
 
 test('wave 5: /proving-ground shows no tier and signs a synthetic floor evaluation', async ({ page }) => {

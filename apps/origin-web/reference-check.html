@@ -45,7 +45,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
 
     <style>
       .rc-grid { display: grid; gap: 22px; margin-top: 26px; }
@@ -268,6 +268,14 @@
         .rcx-anat__note::before { content: ''; position: absolute; left: 9.25px; top: 0; height: 16px; border-left: 1.5px solid var(--ink-soft); }
         .rcx-anat__n { top: 16px; }
       }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* The header's links and its menu button sit at the right edge, so each one parsed after a
+         paint would push the earlier ones left. They are drawn once the menu button, the header's
+         last part, has arrived. */
+      @media screen { .site-header__inner:not(:has(.site-header__burger)) :is(.site-nav, .site-header__cta) { visibility: hidden; } }
     </style>
   </head>
 
@@ -395,12 +403,12 @@
                 <track kind="captions" srclang="en" label="English" src="/video/shot04-2026-11-16.vtt" />
               </video>
             </div>
-            <div class="vband__tray" data-caption-tray></div>
+            <div class="vband__tray" data-caption-tray><span class="is-on">/reference-check · a selected policy vs a synthetic battery; no agent contacted</span><span>12 synthetic policy decisions scored by the deterministic oracle</span><span>Signed policy-evaluation evidence downloaded (browser-session key)</span><span>One tool added (payments.transfer): the legacy config-bound credential VOIDs (code 4); the downloaded evidence is unchanged</span><span>The /verify link carries the same record; the field is cleared and the downloaded file pasted in is byte-identical</span><span>Pasted into /verify: UNTRUSTED — intact, but the session signer is unpinned</span></div>
             <figcaption class="vband__cap evidence-contract">
               <span class="vband__bar"><span class="pill pill--rec vband__pill">Recorded &middot; one take &middot; synthetic data</span> <b class="vband__sum">Recorded 2026-11-16 (965215b) &middot; synthetic demo data</b></span>
               <details class="vband__prov-details"><summary>Full provenance and limits</summary>
                 <span class="vband__detail">Recorded 2026-11-16 on originphysicalai.com (965215b), using synthetic demo data. 12 of 12 selected-policy decisions match the deterministic oracle on a synthetic battery; no agent is contacted. Signed policy-evaluation evidence is downloaded with a browser-session key. Adding <code>payments.transfer</code> produces a legacy credential VOID (code 4); the downloaded evidence is unchanged. The file is pasted into /verify and returns UNTRUSTED: intact, but its session signer is unpinned. This is not execution evidence or deployment permission.</span>
-                <small>Duration 0:42. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
+                <small>Duration 0:42. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. Each recording is pinned to the commit it was recorded at (965215b). <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
               </details></figcaption>
           </figure>
       </div></section>

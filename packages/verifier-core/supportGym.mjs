@@ -80,8 +80,14 @@ export function validateSupportPolicyParameters(params) {
   return { ok: failures.length === 0, failures }
 }
 
+// The exact object the environment digest hashes, exported so a published copy of the battery
+// is the same bytes (one source).
+export function supportBatteryInput() {
+  return { version: SUPPORT_GYM_VERSION, decisions: SUPPORT_DECISIONS, tasks: supportTasks }
+}
+
 export function supportEnvDigest() {
-  return sha256(canonical({ version: SUPPORT_GYM_VERSION, decisions: SUPPORT_DECISIONS, tasks: supportTasks }))
+  return sha256(canonical(supportBatteryInput()))
 }
 
 export function certifySupport(policyFor) {

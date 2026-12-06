@@ -12,6 +12,8 @@ export {} // ensure this file is treated as a module (required for `declare glob
 
 import './cinematic'
 import './captionTray'
+import './a11y.css'
+import { releaseStamp, stampDate } from '../shared/gateStamp'
 
 type Gtag = (...args: unknown[]) => void
 declare global {
@@ -44,12 +46,31 @@ if (header) {
 const burger = document.querySelector<HTMLButtonElement>('[data-nav-toggle]')
 const siteNav = document.getElementById('site-nav')
 if (burger && siteNav) {
+  // Only the first Tab after opening is sent into the menu; later Tabs go on to the page (no trap).
+  let enterOnTab = false
   const setNav = (open: boolean) => {
+    enterOnTab = open
     siteNav.classList.toggle('is-open', open)
     burger.setAttribute('aria-expanded', String(open))
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu')
   }
   burger.addEventListener('click', () => setNav(!siteNav.classList.contains('is-open')))
+  // The menu comes before the burger in the page, so Tab from the burger would leave it behind:
+  // the first Tab from the burger after opening goes to its first link.
+  burger.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.shiftKey || !enterOnTab) return
+    enterOnTab = false
+    const first = siteNav.querySelector<HTMLAnchorElement>('a')
+    if (!first) return
+    e.preventDefault()
+    first.focus()
+  })
+  // Firefox does not scroll a part-visible focused link into the capped menu; this does, in every
+  // engine (block 'nearest' moves nothing when the link and its ring are already in view).
+  siteNav.addEventListener('focusin', (e) => {
+    const link = e.target as HTMLElement
+    if (siteNav.classList.contains('is-open') && link.matches(':focus-visible')) link.scrollIntoView({ block: 'nearest' })
+  })
   siteNav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setNav(false)))
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && siteNav.classList.contains('is-open')) { setNav(false); burger.focus() }
@@ -107,10 +128,14 @@ if (typeof navigator.clipboard?.writeText === 'function') {
         if (status) status.textContent = ''
       }, 2000)
     }
-    const failed = 'Copy unavailable — select the address'
+    // A control that copies something other than the address names its own strings, as on
+    // /proof: data-copy-done is what the status says on success, data-copy-fail is shown and
+    // said on failure. Without them, the address wording.
+    const failed = btn.getAttribute('data-copy-fail') ?? 'Copy unavailable — select the address'
+    const done = btn.getAttribute('data-copy-done') ?? 'Address copied'
     // Started inside a promise, so a synchronous throw also reports the failure text.
     Promise.resolve().then(() => navigator.clipboard.writeText(btn.getAttribute('data-copy') ?? ''))
-      .then(() => report('Copied ✓', 'Address copied'), () => report(failed, failed))
+      .then(() => report('Copied ✓', done), () => report(failed, failed))
   })
 }
 
@@ -214,8 +239,15 @@ const subEl = document.getElementById('lead-sub-copy')
 const intentEl = document.getElementById('lead-intent') as HTMLInputElement | null
 const errorEl = document.getElementById('lead-error') as HTMLElement | null
 const successEl = document.getElementById('lead-success') as HTMLElement | null
+const unsentEl = document.getElementById('lead-unsent') as HTMLElement | null
 const submitEl = document.getElementById('lead-submit') as HTMLButtonElement | null
+// Everything that makes up the form view, hidden together once a request has an outcome.
+// Direct children only: the not-sent block has its own .modal__actions.
+const FORM_VIEW = ':scope > :is(.field, .modal__actions, .modal__note, .modal__sub, .modal__req, .modal__title)'
 let lastFocused: HTMLElement | null = null
+// One request at a time, and none once one is accepted in this opening of the dialog.
+let sending = false
+let accepted = false
 
 // Founder inbox, deliverable today. Swap to the company address once the custom
 // domain lands — never ship an address whose domain has no MX. The primary lead
@@ -236,14 +268,21 @@ function openLead(trigger: HTMLElement): void {
   lastFocused = trigger
   const intent = trigger.getAttribute('data-intent') || 'demo'
   const copy = INTENT_COPY[intent] || INTENT_COPY.demo
-  if (titleEl) titleEl.textContent = copy.title
-  if (subEl) subEl.textContent = copy.sub
-  if (intentEl) intentEl.value = intent
-  if (submitEl) submitEl.textContent = copy.cta
-  // reset to form view
-  if (successEl) successEl.hidden = true
-  if (form) { form.querySelectorAll<HTMLElement>('.field, .modal__actions, .modal__note, .modal__sub, .modal__title').forEach((n) => (n.hidden = false)) }
-  if (errorEl) errorEl.hidden = true
+  // While a request is in flight the dialog reopens as it stands, still "Sending…" (on the
+  // form or on the not-sent panel), so the outcome that follows belongs to the request shown.
+  if (!sending) {
+    if (titleEl) titleEl.textContent = copy.title
+    if (subEl) subEl.textContent = copy.sub
+    if (intentEl) intentEl.value = intent
+    if (submitEl) submitEl.textContent = copy.cta
+    // reset to form view
+    if (successEl) successEl.hidden = true
+    if (unsentEl) unsentEl.hidden = true
+    accepted = false
+    if (form) { form.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = false)) }
+    if (errorEl) errorEl.hidden = true
+    form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach(clearFieldError)
+  }
   // capture which CTA opened the form (hero, demo, evidence, offer, footer, etc.)
   const source = trigger.getAttribute('data-source') || trigger.getAttribute('data-analytics') || 'unknown'
   const srcEl = document.getElementById('lead-source') as HTMLInputElement | null
@@ -296,40 +335,55 @@ dialog?.addEventListener('keydown', (event) => {
 // return focus after native close (Escape)
 dialog?.addEventListener('close', () => lastFocused?.focus())
 
-function showFieldError(input: HTMLInputElement, msg: string): void {
-  input.setAttribute('aria-invalid', 'true')
-  if (errorEl) { errorEl.textContent = msg; errorEl.hidden = false }
-  input.focus()
+// Each required field has its own message under it (the input's aria-describedby).
+const fieldErrorOf = (input: HTMLInputElement) => document.getElementById(`${input.id}-error`)
+
+function clearFieldError(input: HTMLInputElement): void {
+  input.removeAttribute('aria-invalid')
+  const el = fieldErrorOf(input)
+  if (el) { el.textContent = ''; el.hidden = true }
 }
 
-function showSuccess(captured: boolean): void {
-  form?.querySelectorAll<HTMLElement>('.field, .modal__actions, .modal__note, .modal__sub, .modal__title').forEach((n) => (n.hidden = true))
-  const msg = document.getElementById('lead-success-msg')
-  const fb = document.getElementById('lead-success-fallback')
-  if (captured) {
-    if (msg) msg.textContent = 'We’ve received your request and will be in touch at the email you provided.'
-    if (fb) fb.hidden = true
-  } else {
-    if (msg) msg.textContent = 'Your email app should open with your details ready to send. If it doesn’t, reach us directly:'
-    if (fb) fb.hidden = false
-  }
-  if (successEl) {
-    successEl.hidden = false
-    const h = successEl.querySelector('h3') as HTMLElement | null
-    h?.setAttribute('tabindex', '-1')
-    h?.focus()
-  }
+function showFieldError(input: HTMLInputElement, msg: string): void {
+  input.setAttribute('aria-invalid', 'true')
+  const el = fieldErrorOf(input)
+  if (el) { el.textContent = msg; el.hidden = false }
+  // Bring the whole field, message included, into the dialog's view: focus alone scrolls only
+  // to the input, which left the message below the fold of a short dialog in WebKit.
+  input.focus({ preventScroll: true })
+  input.closest('.field')?.scrollIntoView({ block: 'nearest' })
+}
+
+// The message goes as soon as the visitor edits the field it names.
+form?.querySelectorAll<HTMLInputElement>('#lead-name, #lead-email').forEach((input) => {
+  input.addEventListener('input', () => { if (input.hasAttribute('aria-invalid')) clearFieldError(input) })
+})
+
+// Two outcomes, two states: the tick and "received" only when the server said so.
+function showOutcome(received: boolean): void {
+  form?.querySelectorAll<HTMLElement>(FORM_VIEW).forEach((n) => (n.hidden = true))
+  const shown = received ? successEl : unsentEl
+  // After Try again, the not-sent panel gives way to the answer that followed it.
+  const other = received ? unsentEl : successEl
+  if (other) other.hidden = true
+  if (!shown) return
+  shown.hidden = false
+  // Start the short outcome view at its top: focus alone kept the form's scroll position in
+  // Firefox and cut the heading, and in other engines scrolled the close button away.
+  if (dialog) dialog.scrollTop = 0
+  shown.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
 }
 
 form?.addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (sending || accepted) return
   // honeypot: a filled hidden field means a bot — show success, send nothing, track nothing.
   const hp = form.elements.namedItem('company_website') as HTMLInputElement | null
-  if (hp && hp.value.trim() !== '') return showSuccess(true)
+  if (hp && hp.value.trim() !== '') { accepted = true; return showOutcome(true) }
   const name = form.elements.namedItem('name') as HTMLInputElement
   const email = form.elements.namedItem('email') as HTMLInputElement
-  name?.removeAttribute('aria-invalid')
-  email?.removeAttribute('aria-invalid')
+  clearFieldError(name)
+  clearFieldError(email)
   if (errorEl) errorEl.hidden = true
 
   if (!name.value.trim()) return showFieldError(name, 'Please enter your name.')
@@ -354,10 +408,24 @@ form?.addEventListener('submit', async (e) => {
   // a visitor into their mail client even when the request was already queued.
   let received = false
   let rateLimited = false
-  const submitLabel = submitEl?.textContent ?? 'Request review'
-  if (submitEl) { submitEl.disabled = true; submitEl.setAttribute('aria-busy', 'true'); submitEl.textContent = 'Sending…' }
+  // The pressed button shows the wait: Request review, or Try again on the not-sent panel.
+  const busyEl = ((e as SubmitEvent).submitter as HTMLButtonElement | null) ?? submitEl
+  const retrying = busyEl?.id === 'lead-retry'
+  const busyLabel = busyEl?.textContent ?? 'Request review'
+  // aria-disabled, not disabled, so keyboard focus stays on the button; `sending` refuses
+  // a second submit. Request review holds its width so the shorter "Sending…" moves nothing;
+  // Try again holds both labels in one cell (cinematic.css) and only takes aria-busy.
+  sending = true
+  if (busyEl) {
+    busyEl.setAttribute('aria-disabled', 'true'); busyEl.setAttribute('aria-busy', 'true')
+    if (!retrying) { busyEl.style.minWidth = `${busyEl.getBoundingClientRect().width}px`; busyEl.textContent = 'Sending…' }
+  }
+  // No answer in 10 s counts as not sent.
+  const timeout = new AbortController()
+  const timer = window.setTimeout(() => timeout.abort(), 10_000)
   try {
     const res = await fetch('/api/lead', {
+      signal: timeout.signal,
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -373,17 +441,24 @@ form?.addEventListener('submit', async (e) => {
       received = !!j.stored || !!j.delivered
     }
   } catch { received = false }
-  if (submitEl) { submitEl.disabled = false; submitEl.removeAttribute('aria-busy'); submitEl.textContent = submitLabel }
-  if (rateLimited) {
+  window.clearTimeout(timer)
+  sending = false
+  if (busyEl) {
+    busyEl.removeAttribute('aria-disabled'); busyEl.removeAttribute('aria-busy')
+    if (!retrying) { busyEl.textContent = busyLabel; busyEl.style.minWidth = '' }
+  }
+  // On the not-sent panel a 429 is one more not-sent answer: the form's message line is hidden there.
+  if (rateLimited && !retrying) {
     if (errorEl) { errorEl.textContent = 'Too many requests from this connection. Please wait up to 10 minutes and try again.'; errorEl.hidden = false }
     return
   }
 
-  showSuccess(received)
+  accepted = received
   if (received) {
     track('lead_form_submit_success', { intent })
   } else {
     track('lead_form_submit_error', { intent })
+    // The Open email button carries the details; nothing opens until the visitor asks.
     const subject = `Origin — ${intent} request`
     const body = [
       `Interest: ${intent}`,
@@ -392,8 +467,9 @@ form?.addEventListener('submit', async (e) => {
       `Company: ${val('company')}`,
       `Blocker: ${val('blocker')}`,
     ].join('\n')
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    document.getElementById('lead-unsent-mail')?.setAttribute('href', `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)
   }
+  showOutcome(received)
 })
 
 /* ---------- interactive 90-second demo (progressive enhancement) ---------- */
@@ -455,8 +531,10 @@ document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
       d.tabIndex = on ? 0 : -1
     })
     if (cap) cap.textContent = `Stage ${step + 1} of ${N} · ${CAPS[step] ?? ''}`
-    prevBtn?.toggleAttribute('disabled', step === 0)
-    nextBtn?.toggleAttribute('disabled', step === N - 1)
+    // aria-disabled, not disabled, so focus stays on Prev or Next when it reaches an end
+    // (home.css gives .btn[aria-disabled] the same muted look as :disabled).
+    prevBtn?.setAttribute('aria-disabled', String(step === 0))
+    nextBtn?.setAttribute('aria-disabled', String(step === N - 1))
   }
   const go = (i: number) => { step = Math.max(0, Math.min(N - 1, i)); render() }
   // Release 7 (R11/N3): a stage changed by a click must not open with its tab strip and heading
@@ -498,8 +576,8 @@ document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
   }
 
   dots.forEach((d, i) => d.addEventListener('click', () => goByClick(i)))
-  prevBtn?.addEventListener('click', () => goByClick(step - 1))
-  nextBtn?.addEventListener('click', () => goByClick(step + 1))
+  prevBtn?.addEventListener('click', () => { if (step > 0) goByClick(step - 1) })
+  nextBtn?.addEventListener('click', () => { if (step < N - 1) goByClick(step + 1) })
   if (reduceMotion && playBtn) playBtn.style.display = 'none'
   else playBtn?.addEventListener('click', () => { const wasPlaying = !!timer; play(); if (!wasPlaying) track('demo_play') })
   render()
@@ -597,8 +675,8 @@ if (chainRoot && window.crypto?.subtle) {
  * cheapest credibility signal available was sitting in a file nobody visiting the front
  * door would ever open.
  *
- * Same 14-day staleness rule /trust uses, deliberately: two different definitions of
- * "fresh" on one site is how a trust page starts lying. If the summary is missing, or
+ * A local snapshot uses the same 14-day staleness rule /trust uses, deliberately: two different
+ * definitions of "fresh" on one site is how a trust page starts lying. A release stamp does not decay. If the summary is missing, or
  * its date will not parse, the strip stays hidden — an undated number is worse than no
  * number on a page whose whole argument is that its claims are checkable.
  */
@@ -618,7 +696,7 @@ if (chainRoot && window.crypto?.subtle) {
           source?: string
           run_url?: string
         }
-        const when = (data.generated_at ?? '').slice(0, 10)
+        const when = stampDate(data.generated_at)
         const sha = /^[0-9a-f]{7,40}$/.test(data.commit ?? '') ? (data.commit ?? '').slice(0, 7) : ''
         // A release build (deploy-origin-web.yml) runs gates-all at the deployed commit
         // and stamps source/commit/run_url. Anything else is a local run.
@@ -634,15 +712,17 @@ if (chainRoot && window.crypto?.subtle) {
         const passing = data.suites?.filter((s) => s.result === 'PASS').length ?? 0
         const stale = ageDays > 14
 
+        // A local run's status; a release stamp below states its own.
         const status = stale
-          ? `<span class="gatesfresh__stale">${release ? `gate results are from the ${when} release; not re-run since` : `snapshot from ${when} — stale`}</span>`
+          ? `<span class="gatesfresh__stale">snapshot from ${when} — stale</span>`
           : data.all_green
             ? `<span class="gatesfresh__ok">${passing}/${suites} suites green</span>`
             : `<span class="gatesfresh__stale">${passing}/${suites} suites passing</span>`
 
+        // A release stamp names its build and does not decay (src/shared/gateStamp.ts); /trust draws the same.
+        const built = releaseStamp(sha, when, data.suites ?? [], data.all_green)
         el.innerHTML = release
-          ? `<b>${data.all_green ? 'Gates passed' : 'Gate run'} at release <code>${sha}</code> on ${when}</b>` +
-            `<span>${status}</span>` +
+          ? `<b${built.passed ? '' : ' style="color:var(--danger)"'}>${built.html}</b>` +
             (runUrl ? `<span><a href="${runUrl}">Actions run &#8599;</a></span>` : '') +
             `<a href="/trust">See the full scoreboard &rarr;</a>`
           : `<b>Local gate run ${when}${commit ? ` at <code>${commit}</code>` : ''}</b>` +

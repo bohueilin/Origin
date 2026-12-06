@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // a11y.spec.ts gates every page in its initial state. These checks drive the interactive
 // surfaces with the keyboard alone and re-run axe on the states a reviewer actually
@@ -13,7 +13,7 @@ async function localOnly(page: Page) {
 }
 
 async function expectNoSeriousViolations(page: Page, label: string) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
   const bad = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
   expect(bad.map(v => `${v.id} x${v.nodes.length}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), label).toEqual([])
 }

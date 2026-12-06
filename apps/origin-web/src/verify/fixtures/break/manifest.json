@@ -1,0 +1,333 @@
+{
+  "about": "The break battery (Release 8, T2B1.2). Each entry: the outcome the page logic gave this file at the stated clock, and the verify-record exit code. Signed records use the TEST keys in test-keys.json. Written by scripts/make-break-fixtures.mjs.",
+  "fixtures": [
+    {
+      "file": "record-moderate-fresh.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 0
+    },
+    {
+      "file": "record-moderate-fresh.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "strict": true,
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 4
+    },
+    {
+      "file": "record-moderate-fresh.json",
+      "now": "2026-12-21T12:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "freshness",
+      "exit": 1
+    },
+    {
+      "file": "record-decision-edited.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "digest",
+      "exit": 1
+    },
+    {
+      "file": "record-matched-edited-resigned.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "replay",
+      "exit": 1
+    },
+    {
+      "file": "record-resigned-new-key.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 0
+    },
+    {
+      "file": "record-resigned-new-key.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "strict": true,
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 4
+    },
+    {
+      "file": "record-issuer-label-edited.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 0
+    },
+    {
+      "file": "record-env-digest-swapped-resigned.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "replay",
+      "exit": 1
+    },
+    {
+      "file": "record-future-6min.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "freshness",
+      "exit": 1
+    },
+    {
+      "file": "record-malformed-jwk.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "signature",
+      "exit": 1
+    },
+    {
+      "file": "tr-a002-edited-rechained.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "published digest",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-01.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-02.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-03.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-04.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-05.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-06.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-07.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-08.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-09.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-10.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-11.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-12.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-13.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-14.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-15.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-16.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-17.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-18.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-19.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-20.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-21.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-lookalike-22.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a003-rechained.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VALID",
+      "first_failed": null,
+      "exit": 0,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "tr-a002-renamed-tr-a003.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1,
+      "verify_tr_a002_exit": 1
+    },
+    {
+      "file": "proto-constructor-keys.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNRECOGNIZED",
+      "first_failed": null,
+      "exit": 3
+    },
+    {
+      "file": "deep-nesting.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "NOT VERIFIABLE",
+      "first_failed": null,
+      "exit": 2
+    },
+    {
+      "file": "oversize-262145-bytes.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "NOT VERIFIABLE",
+      "first_failed": null,
+      "exit": 2
+    },
+    {
+      "file": "empty.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "NOT VERIFIABLE",
+      "first_failed": null,
+      "exit": 2
+    },
+    {
+      "file": "not-json.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "NOT VERIFIABLE",
+      "first_failed": null,
+      "exit": 2
+    },
+    {
+      "file": "json-array.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNRECOGNIZED",
+      "first_failed": null,
+      "exit": 3
+    },
+    {
+      "file": "unknown-shape.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNRECOGNIZED",
+      "first_failed": null,
+      "exit": 3
+    }
+  ]
+}

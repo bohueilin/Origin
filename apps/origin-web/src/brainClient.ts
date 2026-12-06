@@ -6,7 +6,6 @@ import { BRAIN_ENABLED, brainUrl } from './apiConfig'
 import type { BrainRun, BrainStreamEvent, FloorCatalog } from './brainTypes'
 
 const STATIC_CATALOG = '/factoryceo/library.json'
-const staticFloor = (id: string) => `/factoryceo/library/${id}.json`
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T | null> {
   try {
@@ -27,11 +26,6 @@ export async function loadFloorCatalog(): Promise<FloorCatalog> {
   }
   const cached = await getJson<FloorCatalog>(STATIC_CATALOG)
   return cached ?? { floors: [], count: 0, note: 'unavailable' }
-}
-
-/** The exact pre-computed run for a floor (cached, offline-safe). */
-export async function loadStaticFloor(id: string): Promise<BrainRun | null> {
-  return getJson<BrainRun>(staticFloor(id), { cache: 'no-store' })
 }
 
 export interface BrainPlanRequest {

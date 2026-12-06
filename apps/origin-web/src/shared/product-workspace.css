@@ -24,7 +24,7 @@
 .product-workspace .section__lede { font-size: 15px; line-height: 1.65; max-width: 74ch; }
 .workspace-intro { padding: 24px 28px; border-radius: var(--radius); background: var(--paper-3); }
 .workspace-intro p { margin: 0; font-size: 15px; line-height: 1.7; max-width: 75ch; }
-.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
 .workspace-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .workspace-steps li { display: flex; align-items: center; gap: 12px; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-soft); }
 .workspace-steps li > span { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; color: var(--signal-ink); flex: none; }
@@ -44,10 +44,20 @@
 .workspace-scope dt { color: var(--steel); font-size: 11px; letter-spacing: .04em; margin-bottom: 6px; }
 .workspace-scope dd { color: var(--ink); font-size: var(--fs-14); font-weight: 600; margin: 0; line-height: 1.45; }
 .product-workspace :is(.rc-hint, .vfy-note, .sec-note, .pg-note) { max-inline-size: 75ch; font-size: 14px; line-height: 1.65; color: var(--ink-soft); }
-.product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+/* The /docs handoff line: on /reference-check it follows a button row, which ends with no margin of
+   its own; the link's two words stay together on phones. */
+.product-workspace .rc-hint.docs-handoff { margin-top: 10px; }
+.product-workspace .docs-handoff a { white-space: nowrap; }
+/* Eyebrows on /reference-check and /proving-ground: at the 12 px floor for text a visitor reads. */
+.product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .product-workspace :is(.rc-field input, .rc-toggle--select select, .field input, .field textarea) {
   min-width: 0; max-width: 100%; width: 100%; border: 1px solid #bfc9b7; border-radius: 10px; background: var(--paper-2); color: var(--ink); padding: 12px 14px; font-size: 14px;
 }
+/* Release 8, T2C1: every text field, select and textarea has a steel boundary (3:1 or more on white,
+   paper and tint) and the 3 px focus ring. The weight of the :not() chain beats the page-head rules
+   and the shared .field rule that sets outline: none. */
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not([aria-invalid="true"]) { border-color: var(--steel); }
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):focus-visible { outline: 3px solid var(--signal); outline-offset: 4px; }
 .product-workspace .field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .product-workspace :is(.rc-actions, .vfy-actions, .sec-actions, .pg-evidence) { gap: 10px; margin-top: 22px; }
 .product-workspace :is(.rc-scroll, .vfy-scroll) { border: 1px solid var(--line); border-radius: 15px; }
@@ -60,10 +70,20 @@
 .product-workspace :is(.vfy-verdict--info, .sec-pill--info, .vfy-pill--info) { color: #4b5744; background: var(--status-neutral-surface); }
 .product-workspace :is(.rc-hint--warn, .rc-hint--warn b, .rc-error) { color: var(--danger); }
 .product-workspace :is(.sec-log, .vfy-log) { gap: 12px; }
+/* The log stays mounted (empty) before a run so its first result is announced. Empty, it is a plain
+   block with no margin, so the margins around it still collapse through it (a flex list stops them)
+   and it takes no room. */
+.product-workspace .sec-log:empty { display: block; margin: 0; }
 .product-workspace :is(.sec-log li, .vfy-log li) { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-14); line-height: 1.65; overflow-wrap: anywhere; }
 .product-workspace :is(.sec-pill, .vfy-pill) { min-width: 40px; justify-content: center; border-radius: 6px; padding: 3px 7px; flex: none; }
+/* The pages' head rules size these pills at 11 px; this beats them by specificity (12 px floor). */
+.product-workspace :is(.vfy-pill, .sec-pill) { font-size: 12px; }
 .product-workspace :is(.sec-peek, .workspace-details) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 30px; cursor: pointer; color: var(--signal-ink); font-size: 13px; font-weight: 600; }
+/* /verify: a report group under a ruled line (an open list, or an open group) reuses that rule. */
+.product-workspace :is(.vfy-log, .vfy-group[open]) + .vfy-group { border-top: 0; margin-top: 0; }
+/* /verify: the browser's own words for an unexpected error, closed by default. */
+.product-workspace .vfy-error-detail code { display: block; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
 .product-workspace .sec-peek pre { max-width: 100%; max-height: 350px; background: #f1f4ed; color: #2b3d28; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
 
 /* Reference check: context beside policy, then one continuous evidence record. */
@@ -328,7 +348,15 @@ body.product-route--proving-ground { overflow-x: clip; }
 .pg-wrap.product-workspace .grid-scale-label { font-size: 13px; line-height: 1.5; color: var(--ink-soft); white-space: nowrap; }
 
 /* "You are here": what the focused or hovered cell holds, and what a tap would do. */
-.pg-wrap.product-workspace .grid-readout { margin: 12px 0 0; min-height: 4.8em; max-width: 70ch; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.pg-wrap.product-workspace .grid-readout { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 0 0; min-height: 4.8em; max-width: 70ch; font-size: 15px; line-height: 1.6; color: var(--ink); }
+/* The readout is as tall as its tallest sentence, never shorter than three lines: the sentence
+   shown shares one grid cell with every sentence the floor can give with the tool in hand, each
+   unseen. An unseen one is an empty element whose words CSS draws from data-size with empty
+   alternative text (as /foundry's .fdy-reserve__ghost does), so it is layout and never text in
+   the page. On a phone the sentences run from two lines to six, more in a wide fallback font. */
+.pg-wrap.product-workspace .grid-readout > * { grid-area: 1 / 1; }
+.pg-wrap.product-workspace .grid-readout-size { visibility: hidden; user-select: none; }
+.pg-wrap.product-workspace .grid-readout-size::before { content: attr(data-size); content: attr(data-size) / ""; }
 
 /* Plan and boundary notes grow with their text; nothing truncates by default. */
 .pg-wrap.product-workspace .note-field { display: block; width: 100%; resize: none; overflow-y: auto; max-height: 22em; font-size: 16px; line-height: 1.6; }
@@ -574,6 +602,148 @@ body.product-route--proving-ground { overflow-x: clip; }
 
 /* Release 6 follow-up (Gate 7): on phones every tap target is at least 44 x 44 CSS px. */
 @media screen and (max-width: 760px) {
-  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; display: flex; align-items: center; }
+  /* Padding, not flex: a flex summary loses its disclosure marker in every engine. */
+  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; padding-block: 11px; }
   .product-workspace :is(.vfy-file, .vfy-toggle) { min-height: 44px; box-sizing: border-box; }
 }
+
+/* Release 8, M2: the one-click check on /verify (.vfi-) and the preset matrix on
+   /reference-check (.rcm-). Site tokens and the two tints the result table already uses
+   (#fbe9e6 over-grant, #fbf6e6 miss). Nothing here moves: a verdict, a digest and a graded
+   cell change at once, so each control states transition: none, which also holds under the
+   reduced-motion rule above. Every control is at least 44 x 44 px at every width, and all
+   text is 12 px or larger. */
+.product-workspace :is(.vfi-step, .vfi-record > summary, .rcm-req) { min-width: 44px; min-height: 44px; box-sizing: border-box; cursor: pointer; transition: none !important; }
+.product-workspace .vfi .workspace-eyebrow { font-size: var(--fs-12); }
+/* /reference-check: no word under 12 px (M3). The shared 11 px rules stay for /verify and /security. */
+.product-workspace.rc-grid :is(.workspace-eyebrow, .workspace-scope dt, .rc-table th) { font-size: var(--fs-12); }
+
+.product-workspace .vfi-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.product-workspace .vfi-step { padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--paper-2); color: var(--ink); font: inherit; font-size: var(--fs-14); font-weight: 600; line-height: 1.35; text-align: left; }
+.product-workspace .vfi-step:hover { border-color: var(--ink); }
+.product-workspace .vfi-step[aria-current="true"] { background: var(--signal); border-color: var(--signal); color: var(--paper-2); }
+.product-workspace .vfi-step[data-unavailable] { border-style: dashed; border-color: var(--line-2); background: var(--paper-3); color: var(--ink-soft); cursor: default; }
+.product-workspace .vfi-summary { margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.product-workspace .vfi-summary p { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+.product-workspace .vfi-summary p + p { margin-top: 8px; }
+/* Two selectors, not :is(): :is() would lend the bold its attribute selector's weight and outrank the verdict colour below. */
+.product-workspace .vfi-summary b, .product-workspace .vfi-summary [data-vfi="failed-text"] { color: var(--ink); }
+.product-workspace .vfi-k { margin-right: 8px; font-size: var(--fs-12); font-weight: 600; color: var(--ink-soft); }
+.product-workspace .vfi-verdict b { font-family: var(--font-mono); font-size: var(--fs-22); line-height: 1.2; letter-spacing: .04em; }
+/* The word carries the verdict; a failed check also takes the page's fail colour, as its report below does. */
+.product-workspace .vfi-verdict--bad b { color: var(--danger); }
+.product-workspace .vfi-verdict__scope { display: block; font-size: var(--fs-13); }
+.product-workspace .vfi-facts { margin: 18px 0 0; }
+.product-workspace .vfi-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+.product-workspace .vfi-facts dt { font-size: var(--fs-12); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--signal-ink); }
+.product-workspace .vfi-facts dd { min-width: 0; margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+.product-workspace .vfi-facts dd p { margin: 0; }
+.product-workspace .vfi-facts dd p + p { margin-top: 6px; }
+.product-workspace .vfi-facts dd :is(b, code) { color: var(--ink); }
+.product-workspace .vfi code { font-family: var(--font-mono); font-size: var(--fs-13); overflow-wrap: anywhere; }
+.product-workspace .vfi-digest { display: block; }
+.product-workspace .vfi-diff { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); font-family: var(--font-mono); font-size: var(--fs-13); line-height: 1.7; color: var(--ink); }
+.product-workspace .vfi-diff__row { display: grid; grid-template-columns: 3.2em 1.4em minmax(0, 1fr); padding-right: 10px; }
+.product-workspace .vfi-diff__row.is-was { background: #fbe9e6; }
+.product-workspace .vfi-diff__row.is-now { background: #fbf6e6; }
+.product-workspace .vfi-diff__no { padding-right: 10px; text-align: right; color: var(--ink-soft); }
+.product-workspace .vfi-diff__mark { font-weight: 700; }
+.product-workspace .vfi-diff code { white-space: pre-wrap; font-size: inherit; }
+/* Only a phone leaves out the lines' shared indent, so only a phone shows the note that says so.
+   Balanced, so that if it wraps in a wider font its last line is not one word. */
+.product-workspace .vfi-facts .vfi-diff__note { display: none; margin-top: 6px; font-size: var(--fs-12); text-wrap: balance; }
+/* Balanced, so the heading's last line is never one word. */
+.product-workspace #vfi-title { text-wrap: balance; }
+.product-workspace .vfi-checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.product-workspace .vfi-checks li { display: flex; align-items: flex-start; gap: 10px; }
+/* The page's own pass / void / note pill (.vfy-pill), at this panel's 12 px floor. */
+.product-workspace .vfi-checks .vfy-pill { margin-top: 2px; font-size: var(--fs-12); }
+.product-workspace .vfi-record { border-top: 1px solid var(--line); }
+.product-workspace :is(.vfi-record > summary, .rcm-req)::before { content: ''; flex: none; width: 0; height: 0; border-block: 5px solid transparent; border-left: 7px solid var(--signal-ink); }
+.product-workspace :is(.vfi-record[open] > summary, .rcm-req[aria-expanded="true"])::before { transform: rotate(90deg); }
+.product-workspace .vfi-record > summary { display: flex; align-items: center; gap: 10px; list-style: none; color: var(--signal-ink); font-size: var(--fs-13); font-weight: 600; }
+/* The triangle above is the marker; WebKit keeps its own unless it is hidden (as home.css does for .intg-appendix). */
+.product-workspace .vfi-record > summary::-webkit-details-marker { display: none; }
+.product-workspace .vfi-scroll { max-height: 420px; overflow: auto; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.product-workspace .vfi-scroll pre { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: var(--fs-12); line-height: 1.6; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.rc-grid > .rcm { grid-column: 1 / -1; }
+.product-workspace .rcm-scroll { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 15px; container-type: inline-size; }
+.product-workspace .rcm-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: var(--fs-13); line-height: 1.45; }
+.product-workspace .rcm-table caption { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; font-size: var(--fs-13); color: var(--ink-soft); }
+/* The caption and an open request's row keep to the visible width while the table scrolls sideways under them. */
+.product-workspace :is(.rcm-table caption > span, .rcm-detail__in) { position: sticky; left: 0; display: block; box-sizing: border-box; }
+.product-workspace .rcm-table caption > span { left: 16px; max-width: calc(100cqi - 32px); }
+.product-workspace .rcm-table :is(th, td) { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.product-workspace .rcm-table thead th { background: var(--paper-3); color: var(--signal-ink); font-size: var(--fs-12); font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.product-workspace .rcm-score { display: block; margin-top: 2px; font-family: var(--font-mono); letter-spacing: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.product-workspace .rcm-table tbody th { padding: 4px 8px 4px 6px; font-weight: 400; }
+.product-workspace .rcm-req { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; }
+.product-workspace .rcm-req:hover { border-color: var(--line-2); background: var(--paper); }
+.product-workspace .rcm-req[aria-expanded="true"] { border-color: var(--control-selected-line); background: var(--paper-3); }
+.product-workspace .rcm-req__id { font-family: var(--font-mono); font-size: var(--fs-12); font-weight: 400; color: var(--ink-soft); white-space: nowrap; }
+.product-workspace .rcm-cell { color: var(--ink-soft); white-space: nowrap; }
+.product-workspace .rcm-cell__d { display: block; font-weight: 600; color: var(--ink); }
+.product-workspace .rcm-cell--over-grant { background: #fbe9e6; }
+.product-workspace :is(.rcm-cell--miss-looser, .rcm-cell--miss-stricter) { background: #fbf6e6; }
+.product-workspace .rcm-oracle { white-space: nowrap; }
+.product-workspace .rcm-col { display: none; }
+.product-workspace .rcm-detail > td { padding: 0; background: var(--paper); }
+.product-workspace .rcm-detail__in { width: 100cqi; max-width: 100%; padding: 14px 16px 16px; }
+.product-workspace .rcm-facts { display: grid; gap: 6px; margin: 0; }
+.product-workspace :is(.rcm-facts > div, .rcm-rows > li) { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 2px 14px; }
+.product-workspace .rcm-facts dt { font-size: var(--fs-12); font-weight: 600; color: var(--ink-soft); }
+.product-workspace .rcm-facts dd { min-width: 0; margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+.product-workspace .rcm-note { margin: 12px 0 6px; font-size: var(--fs-13); line-height: 1.55; color: var(--ink-soft); }
+.product-workspace .rcm-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); line-height: 1.55; color: var(--ink-soft); }
+.product-workspace .rcm code { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--ink); overflow-wrap: anywhere; }
+.product-workspace .rcm-sums { display: grid; gap: 4px; margin: 14px 0 0; padding: 0; list-style: none; font-size: var(--fs-13); line-height: 1.6; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.product-workspace .rcm-sums b { color: var(--ink); }
+@media (max-width: 1100px) {
+  .product-workspace .vfi-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .product-workspace .vfi-steps { grid-template-columns: minmax(0, 1fr); }
+  .product-workspace :is(.vfi-facts > div, .rcm-facts > div, .rcm-rows > li) { grid-template-columns: minmax(0, 1fr); }
+  /* The record's JSON indents a decision by eight spaces, which wrapped each excerpt line in
+     two on a phone. The indent every shown line shares (six of the eight) is left out here and
+     the note under the excerpt says so, at the panel's 12 px floor, so each line stays one
+     line down to 360 px. No spacing rule: a space is drawn as wide as in the JSON below. */
+  .product-workspace .vfi-diff { font-size: var(--fs-12); }
+  .product-workspace .vfi-diff__indent { display: none; }
+  .product-workspace .vfi-facts .vfi-diff__note { display: block; }
+  /* The matrix does not scroll sideways on a phone. Each request is a block: its name, the
+     oracle's answer on a line under it, then its three presets side by side, each cell under
+     its column's name. The header keeps the three presets and their scores; its Request and
+     Oracle cells, which no longer head a column, stay for assistive technology only. */
+  .product-workspace .rcm-table { min-width: 0; }
+  .product-workspace .rcm-table, .product-workspace .rcm-table :is(caption, thead, tbody) { display: block; }
+  .product-workspace .rcm-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .product-workspace .rcm-table :is(th, td) { padding: 6px 4px 8px; border-bottom: 0; }
+  .product-workspace .rcm-table thead th:is(:first-child, :last-child) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .product-workspace .rcm-table tbody :is(th, .rcm-oracle, .rcm-detail > td) { grid-column: 1 / -1; }
+  .product-workspace .rcm-table .rcm-oracle { grid-row: 2; display: flex; gap: 8px; align-items: baseline; padding: 0 16px 8px; }
+  .product-workspace .rcm-table .rcm-detail > td { padding: 0; }
+  /* A name that wraps in one column (Least-privilege, in a wider font) must not push that
+     column's decision a line below its neighbours': each cell's lines sit on the block's rows. */
+  .product-workspace .rcm-table :is(thead th, .rcm-cell) { display: grid; grid-template-rows: subgrid; white-space: normal; }
+  .product-workspace .rcm-table thead th { grid-row: span 2; }
+  .product-workspace .rcm-table .rcm-cell { grid-row: 3 / span 3; }
+  .product-workspace .rcm-col { display: block; font-size: var(--fs-12); color: var(--ink-soft); }
+}
+
+/* /verify report groups print open. The ::details-content rule does it in current engines; the
+   display rule is a fallback for an engine without ::details-content, and stands alone for it. */
+@media print {
+  .vfy-group::details-content { content-visibility: visible; display: contents; }
+  .vfy-group:not([open]) > :not(summary) { display: block; }
+}
+
+/* Copy controls (src/shared/CopyControl.tsx). Both labels sit in one grid cell, so the button
+   keeps one width when "Copied ✓" shows; the fallback field takes a row of its own. */
+.product-workspace .copy-control { display: inline-grid; place-items: center; }
+.product-workspace .copy-control > span { grid-area: 1 / 1; }
+.product-workspace .copy-control > .is-off { visibility: hidden; }
+/* order: 1 puts every open field after all the buttons in its row, so no other button wraps. */
+.product-workspace .copy-fallback { display: grid; gap: 6px; order: 1; flex-basis: 100%; width: 100%; font-size: 14px; color: var(--ink-soft); }
+.product-workspace .copy-fallback textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--steel); border-radius: 10px; background: #fff; color: var(--ink); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; overflow-wrap: anywhere; }

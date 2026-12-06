@@ -37,15 +37,27 @@ export interface VerifyReport {
   lines: ReportLine[]
   /** Action/Run only: the stated result, once structure, digest and signature pass; null when hidden, including reproduced counts on a record that states itself stale or unknown. */
   result?: ReportResult | null
+  /** Action/Run only: the first check that failed (it picks the headline and the VOID scope note); null when none did. */
+  failed?: { check: 'structure' | 'digest' | 'signature' | 'freshness' | 'replay'; text: string } | null
+  /** Action/Run only: `evidence_digest` as the record states it, and the digest recomputed here from its other fields (null when it cannot be computed). */
+  digest?: { stated: string; recomputed: string | null }
   /** What this format's verdict means, printed beside VALID and UNTRUSTED only; null otherwise. */
   formatScope?: string | null
   /** The honest offline scope: what this verdict does and does not prove. */
   scope: string
 }
 
+/** The published TR-A002 final_digest (also in public/proof/tr-a002-summary.json; a test keeps them equal). */
+export const TR_A002_FINAL_DIGEST: string
 export const KIND_LABELS: Record<ArtifactKind, string>
+
+/** Thrown by verifyArtifact for a record it cannot check: a fixed sentence, plus the engine's own words when there are any. */
+export class NotVerifiable extends Error {
+  constructor(message: string, detail?: string | null)
+  detail: string | null
+}
 
 export function detectArtifact(value: unknown): ArtifactKind
 export function parseArtifact(text: string): { ok: true; value: unknown } | { ok: false; error: string }
-export function verifyArtifact(value: unknown, opts?: { expectedThumbprint?: string; expectedThumbprints?: Record<string, Record<number, string>>; now?: string | number | Date }): Promise<VerifyReport>
+export function verifyArtifact(value: unknown, opts?: { expectedThumbprint?: string; expectedThumbprints?: Record<string, Record<number, string>>; now?: string | number | Date; /** How the freshness lines name the clock `now` came from; "this device's clock" unless given. */ clockName?: string }): Promise<VerifyReport>
 export function tamperArtifact(kind: ArtifactKind, artifact: unknown): { value: unknown; note: string }

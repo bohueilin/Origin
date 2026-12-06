@@ -27,7 +27,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon-2026-09-28.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
     <style>
       /* Standalone page shell — same pattern as brief.html */
       .proof { max-width: 960px; margin: 0 auto; padding: 32px 24px 72px; }
@@ -53,9 +53,12 @@
       @media (max-width: 820px) { .rungs { grid-template-columns: 1fr; } }
       .rung { background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: var(--sh-sm); display: flex; flex-direction: column; }
       .rung--now { border-color: var(--line-2); }
-      .rung__badge { align-self: flex-start; font-family: var(--font-display); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: 4px 11px; margin-bottom: 12px; }
+      .rung__badge { align-self: flex-start; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: 4px 11px; margin-bottom: 12px; }
       .rung__badge--now { color: var(--signal-ink); background: var(--signal-wash); border: 1px solid var(--line-2); }
       .rung__badge--soon { color: var(--ink-soft); background: var(--paper-3); border: 1px solid var(--line-2); }
+      /* "Not earned yet" is the unfilled, dashed state. This outranks editorial.css?v=e89c1932's shared
+         .proof-page .rung__badge--soon, which loads later and would paint it like "Available now". */
+      .proof-page .rungs .rung__badge--soon { color: var(--ink-soft); background: transparent; border: 1px dashed var(--line-2); }
       .rung__id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-13); color: var(--ink-soft); }
       .rung h3 { font-size: 17px; margin: 6px 0 8px; letter-spacing: -0.01em; }
       .rung p { font-size: 14px; color: var(--ink-soft); line-height: 1.55; margin: 0; }
@@ -73,7 +76,7 @@
       .spec { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .spec > div { background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 16px; box-shadow: var(--sh-sm); }
       .spec div.is-wide { grid-column: 1 / -1; }
-      .spec dt { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); margin-bottom: 3px; }
+      .spec dt { font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); margin-bottom: 3px; }
       .spec dd { margin: 0; font-size: var(--fs-15); color: var(--ink); line-height: 1.5; }
       .spec dd b { color: var(--ink); }
       .spec .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-14); }
@@ -103,7 +106,7 @@
       .tr2-exec b { color: #fff; }
       .tr2-exec .tr2-not { display: block; margin-top: 12px; font-size: 13px; color: var(--on-dark-soft); }
       .tr2-digest { margin-top: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--paper-3); border: 1px solid var(--line-2); border-radius: 12px; padding: 13px 16px; }
-      .tr2-digest .tr2-digest__k { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--signal-ink); font-weight: 700; }
+      .tr2-digest .tr2-digest__k { font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .07em; color: var(--signal-ink); font-weight: 700; }
       .tr2-digest .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); word-break: break-all; }
       /* The 12-event flow. Every event is scripted, so no status colours: the planned steps
          keep the one green rule, held steps a dashed ink rule, approved and executed steps a
@@ -122,14 +125,19 @@
       .tr2-verify { margin-top: 18px; background: var(--graphite); border-radius: 12px; padding: 16px 18px; }
       .tr2-verify pre { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-13); color: var(--on-dark); line-height: 1.7; white-space: pre-wrap; }
       .tr2-verify .tr2-verify__c { color: #7fd88f; }
+      /* A command line wraps only at a space or after a slash (<wbr>), as src/shared/CommandText.tsx does:
+         a phone broke it at a hyphen ("verify-" / "tr-a002.mjs"). The copied text is unchanged. */
+      .tr2-verify__cmd > span { white-space: nowrap; }
       .tr2-verify .tr2-verify__cap { margin-top: 10px; font-size: var(--fs-13); color: var(--on-dark-soft); }
       .tr2-verify__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
-      .tr2-verify__lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #7fd88f; font-weight: 700; margin: 0; }
+      .tr2-verify__lbl { font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .06em; color: #7fd88f; font-weight: 700; margin: 0; }
       .tr2-verify__copy { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--on-dark); background: var(--graphite-2); border: 1px solid var(--line-dark); border-radius: 7px; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
       .tr2-verify__copy:hover { background: var(--line-dark); }
+      /* The row's label wraps instead of squeezing the button, so its label keeps its padding. */
+      .tr2-verify__row .tr2-verify__copy { flex: none; }
       .tr2-verify__copy:focus-visible { outline: 2px solid #7fd88f; outline-offset: 2px; }
       /* Every focus ring on the graphite strip is the on-dark tone: the shared forest ring is
-         1.6:1 here. Same specificity as home.css?v=9bc30cbe's tamper-button ring, later in the cascade. */
+         1.6:1 here. Same specificity as home.css?v=795c3699's tamper-button ring, later in the cascade. */
       .proof-page .tr2-verify :is(a, pre, button):focus-visible { outline-color: var(--on-dark); }
       .tr2-verify__plain { margin-top: 8px; font-size: var(--fs-13); color: var(--on-dark); }
       .tr2-verify__plain b { color: #fff; }
@@ -280,7 +288,7 @@
         body.proof-page .tr2-dl { display: block; }
         body.proof-page .tr2-dl .btn { display: block; min-height: 0; margin: 4px 0; padding: 0; border: 0; line-height: 1.5; white-space: normal; text-decoration: underline; }
         /* Digests and hashes print whole: they wrap and are never cut or ellipsized. */
-        body.proof-page :is(.mono, code, pre, .proofladder) { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+        body.proof-page :is(.mono, code, pre) { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
         body.proof-page .mono { white-space: normal; }
         /* The printed chain list has twelve events: room for a two-digit number before each. */
         body.proof-page .evidence-diagram ol.sr-only { padding-left: 28pt; }
@@ -288,10 +296,14 @@
            rail, nodes and dashed outline in black, and the unearned node is filled white. */
         /* Page breaks: a kicker stays with its heading, and a short block stays whole. */
         body.proof-page .kicker { break-after: avoid; }
-        body.proof-page :is(.tr2-digest, .tr2-exec, .blockline, .proof__label, .proofladder__row) { break-inside: avoid; }
+        body.proof-page :is(.tr2-digest, .tr2-exec, .blockline, .proof__label) { break-inside: avoid; }
         body.proof-page .spec-json h3 { break-after: avoid; }
         body.proof-page .tr2-flow li { padding: 7px 12px; margin-block: 5px; }
       }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
     <link rel="stylesheet" href="/editorial.css?v=e89c1932" />
   </head>
@@ -375,34 +387,14 @@
         </ol>
       </figure>
       </div><!-- ORIGIN:TRACE --></section>
-      <!-- Proof-status ladder — scannable in five seconds -->
-      <div class="proofladder" aria-label="Proof-status ladder">
-        <p class="proofladder__cap">Proof status</p>
-        <div class="proofladder__row"><span class="proofladder__id">TR-A001</span><span class="proofladder__label">Authored specimen, shows the evidence-package format. <a href="#tr-a001" style="color:var(--signal-ink);text-decoration:underline">See it ↓</a></span><span class="proofladder__status proofladder__status--ok">Available</span></div>
-        <div class="proofladder__row"><span class="proofladder__id">TR-A002</span><span class="proofladder__label">Machine-emitted from a scripted scenario: a real, re-verifiable SHA-256 hash chain. <a href="#tr-a002" style="color:var(--signal-ink);text-decoration:underline">See it ↓</a></span><span class="proofladder__status proofladder__status--ok">Available</span></div>
-        <div class="proofladder__row"><span class="proofladder__id">TR-A003</span><span class="proofladder__label">First external design-partner trace.</span><span class="proofladder__status proofladder__status--pending">Not earned yet</span></div>
-      </div>
-
-      <!-- Why TR-A002 matters — executive, non-technical, 10-second read -->
-      <div class="tr2why">
-        <p class="tr2why__landing">The hash chain is real; the story it tells is scripted. Here is what each part shows.</p>
-        <p class="tr2why__lead"><b>Why TR-A002 matters, in ten seconds:</b> a script wrote this file and computed a SHA-256 chain over its twelve events, so anyone can re-check it: an edit to any event breaks the chain or changes the final digest published below. The events themselves are a scripted scenario: no agent, policy gate, proxy, approver or sandbox ran. It does <b>not</b> show production readiness or customer approval.</p>
-        <div class="tr2why__grid">
-          <div class="tr2why__tile"><p class="tr2why__q">Is the file generated by code?</p><p class="tr2why__a">Yes. <code>scripts/generate-tr-a002.mjs</code> writes the file and computes every hash. The twelve events are typed into that script.</p></div>
-          <div class="tr2why__tile"><p class="tr2why__q">Can the chain be independently checked?</p><p class="tr2why__a">Yes. Download the JSON and run <code>node scripts/verify-tr-a002.mjs tr-a002.json</code> in the public repository's <code>apps/origin-web</code> folder, or paste it into <a href="/verify">/verify</a>.</p></div>
-          <div class="tr2why__tile"><p class="tr2why__q">Does it record a real control decision?</p><p class="tr2why__a">No. It narrates one: an above-cap refund held for approval, and an over-scope retry denied and blocked. No gate or proxy made those decisions; the script lists them.</p></div>
-          <div class="tr2why__tile tr2why__tile--no"><p class="tr2why__q">What does it not prove?</p><p class="tr2why__a">Customer deployment, production readiness, compliance, reviewer acceptance, or revenue.</p></div>
-        </div>
-        <p class="mono-note" style="margin-top:14px">Plumbing evidence is not customer evidence. TR-A002 shows that the chain format and its verifier work; it is not a customer deployment, a performance claim, or reviewer acceptance.</p>
-        <p class="proof__app"><a class="rung__link" href="/app">Walk three scripted agent scenarios (/app) →</a></p>
-      </div>
-
       <!-- ═══════════ The ladder — what each rung lets a reviewer re-check ═══════════ -->
       <!-- Release 7: the TR-A002 card and the hero figure already define the rungs; this section
            says what separates them: what a reviewer can re-check at each rung, with what, and why
-           TR-A003 is not held. The digest and command are the page's own (public/proof/tr-a002.json). -->
+           TR-A003 is not held. The digest and command are the page's own (public/proof/tr-a002.json).
+           Release 8: this section also carries the rungs' status (it absorbed the "Proof status"
+           strip), so the ladder shows twice on the page: the hero figure and this section. -->
       <section id="ladder" aria-label="The evidence ladder">
-        <p class="kicker">The ladder</p>
+        <p class="kicker">Proof status</p>
         <h2>What a reviewer can re-check at each rung.</h2>
         <p class="proof__sub">The rungs differ in what a reviewer can re-derive, and with what. Each rung adds a check the rung below it cannot pass.</p>
 
@@ -433,7 +425,7 @@
           </article>
 
           <article class="rung">
-            <span class="rung__badge rung__badge--soon">When earned</span>
+            <span class="rung__badge rung__badge--soon">Not earned yet</span>
             <span class="rung__id">TR-A003</span>
             <h3>First design-partner trace</h3>
             <dl class="rung__checks">
@@ -444,6 +436,21 @@
           </article>
         </div>
       </section>
+
+      <!-- Why TR-A002 matters — executive, non-technical, 10-second read -->
+      <div class="tr2why">
+        <p class="tr2why__landing">The hash chain is real; the story it tells is scripted. Here is what each part shows.</p>
+        <p class="tr2why__lead"><b>Why TR-A002 matters, in ten seconds:</b> a script wrote this file and computed a SHA-256 chain over its twelve events, so anyone can re-check it: an edit to any event breaks the chain or changes the final digest published below. The events themselves are a scripted scenario: no agent, policy gate, proxy, approver or sandbox ran. It does <b>not</b> show production readiness or customer approval.</p>
+        <div class="tr2why__grid">
+          <div class="tr2why__tile"><p class="tr2why__q">Is the file generated by code?</p><p class="tr2why__a">Yes. <code>scripts/generate-tr-a002.mjs</code> writes the file and computes every hash. The twelve events are typed into that script.</p></div>
+          <div class="tr2why__tile"><p class="tr2why__q">Can the chain be independently checked?</p><p class="tr2why__a">Yes. Download the JSON and run <code>node scripts/verify-tr-a002.mjs tr-a002.json</code> in the public repository's <code>apps/origin-web</code> folder, or paste it into <a href="/verify">/verify</a>.</p></div>
+          <div class="tr2why__tile"><p class="tr2why__q">Does it record a real control decision?</p><p class="tr2why__a">No. It narrates one: an above-cap refund held for approval, and an over-scope retry denied and blocked. No gate or proxy made those decisions; the script lists them.</p></div>
+          <div class="tr2why__tile tr2why__tile--no"><p class="tr2why__q">What does it not prove?</p><p class="tr2why__a">Customer deployment, production readiness, compliance, reviewer acceptance, or revenue.</p></div>
+        </div>
+        <p class="mono-note" style="margin-top:14px">Plumbing evidence is not customer evidence. TR-A002 shows that the chain format and its verifier work; it is not a customer deployment, a performance claim, or reviewer acceptance.</p>
+        <p class="proof__app"><a class="rung__link" href="/app">Walk three scripted agent scenarios (/app) →</a></p>
+      </div>
+
 
       <!-- ═══════════ TR-A001 — authored specimen ═══════════ -->
 
@@ -571,17 +578,18 @@
         <div class="tr2-verify">
           <div class="tr2-verify__row">
             <p class="tr2-verify__lbl">Verify this artifact yourself</p>
-            <button type="button" class="tr2-verify__copy" data-copy="npm run proof:verify" aria-label="Copy the verify command">Copy command</button>
+            <button type="button" class="tr2-verify__copy" data-copy="node apps/origin-web/scripts/verify-tr-a002.mjs" aria-label="Copy command (verify)" data-copy-fail="Copy failed" data-copy-fail-said="Copy unavailable — select the command">Copy command</button>
           </div>
-          <p class="tr2-verify__plain" style="font-weight:400;opacity:0.85;margin:0 0 10px;">No install needed, paste the downloaded JSON into <a href="/verify" style="color:var(--signal-ink);font-weight:600">/verify</a> and it re-checks offline in your browser (green = the chain re-derives; an event edited without recomputing the hashes returns VOID; the file's top-level description, its type, label, policy text and other descriptive fields, is outside the chain). Or clone the public repo <a href="https://github.com/bohueilin/Origin" style="color:var(--signal-ink);font-weight:600">github.com/bohueilin/Origin</a> and run:</p>
-          <pre tabindex="0"><span class="tr2-verify__c"># in the repo — re-derive the hash chain of the published JSON</span>
-npm run proof:verify
+          <p class="tr2-verify__plain" style="font-weight:400;opacity:0.85;margin:0 0 10px;">No install needed, paste the downloaded JSON into <a href="/verify" style="color:var(--signal-ink);font-weight:600">/verify</a> and it re-checks offline in your browser (green = the chain re-derives; an event edited without recomputing the hashes returns VOID; the file's top-level description, its type, label, policy text and other descriptive fields, is outside the chain). Or clone the public repo <a href="https://github.com/bohueilin/Origin" style="color:var(--signal-ink);font-weight:600">github.com/bohueilin/Origin</a> and, at its root, run:</p>
+          <pre tabindex="0"><span class="tr2-verify__c"># Node alone, no install — re-derive the hash chain of the published JSON</span>
+<span class="tr2-verify__cmd"><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-tr-a002.mjs</span></span>
 <span class="tr2-verify__c"># → PASS every event hash + prev_hash link verifies · digest recomputes</span>
 
-<span class="tr2-verify__c"># or verify the *published* artifact directly:</span>
-curl -sO https://originphysicalai.com/proof/tr-a002.json
-node scripts/verify-tr-a002.mjs tr-a002.json
+<span class="tr2-verify__c"># or verify the *published* artifact directly, from the same folder:</span>
+<span class="tr2-verify__cmd"><span>curl</span> <span>-sO</span> <span>https:/</span><wbr><span>/</span><wbr><span>originphysicalai.com/</span><wbr><span>proof/</span><wbr><span>tr-a002.json</span></span>
+<span class="tr2-verify__cmd"><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-tr-a002.mjs</span> <span>tr-a002.json</span></span>
 <span class="tr2-verify__c"># → PASS. Now edit one amount / actor / verdict and re-run → FAIL</span></pre>
+          <p class="tr2-verify__plain"><a class="rung__link" href="/docs">Evaluator guide</a></p>
           <div class="tr2-tamper" data-tamper hidden>
             <div class="tr2-tamper__actions">
               <button type="button" class="tr2-verify__copy" data-tamper-run>Re-verify in this tab</button>
@@ -702,7 +710,7 @@ node scripts/verify-tr-a002.mjs tr-a002.json
       </section>
 
       <p class="proof__sub" style="margin-top:44px;border-top:1px solid var(--line);padding-top:26px">TR-A002 is the trace of a scripted scenario. An Agent Evidence Review starts from one action your agent would take, as you describe it. Send nothing confidential: no data agreement is in place yet. You receive a short written report naming the cases your reviewer would need to see and the evidence still missing. No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED. <span style="white-space:nowrap">45-minute</span> review session · no charge.</p>
-      <p class="proof__sub" style="margin-top:12px">Or email <a href="mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review">bohueilin@originphysicalai.com</a><span data-copy-wrap hidden> <button type="button" class="linklike" data-copy="bohueilin@originphysicalai.com" aria-label="Copy address" data-copy-done="Address copied" data-copy-fail="Copy unavailable — select the address">Copy address</button></span>. We reply within 2 working days.</p>
+      <p class="proof__sub" style="margin-top:12px">Or email <a href="mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review">bohueilin@originphysicalai.com</a><span data-copy-wrap hidden> <button type="button" class="linklike" data-copy="bohueilin@originphysicalai.com" aria-label="Copy address" data-copy-done="Address copied" data-copy-fail="Copy failed" data-copy-fail-said="Copy unavailable — select the address">Copy address</button></span>. We reply within 2 working days.</p>
       <div class="proof__cta" style="border-top:0;padding-top:0;margin-top:20px">
         <a class="btn btn--primary" href="/#offer">Book an Agent Evidence Review</a>
         <a class="btn btn--ghost" href="/#evidence">See the evidence roadmap</a>
@@ -717,7 +725,8 @@ node scripts/verify-tr-a002.mjs tr-a002.json
       // copy-to-clipboard for the verify command and the contact address (progressive enhancement).
       // Each control is marked data-copy-bound so enhance.ts leaves it to this handler, and the
       // address wrap is revealed only where the Clipboard API exists. data-copy-done is what
-      // #copy-status announces on success; data-copy-fail is shown and announced on failure.
+      // #copy-status announces on success; data-copy-fail is shown and announced on failure
+      // (data-copy-fail-said, when present, is announced instead).
       // One restore timer per control; an address control also clears #copy-status when its
       // label returns, if the status still holds its own message.
       document.querySelectorAll('[data-copy]').forEach(function (btn) {
@@ -730,17 +739,25 @@ node scripts/verify-tr-a002.mjs tr-a002.json
           var status = document.getElementById('copy-status');
           var report = function (shown, said) {
             var message = said || shown;
+            // Hold the control's box while its label changes, so nothing beside or below it moves:
+            // its width, and its height too, since WebKit draws "✓" from a taller fallback font.
+            if (!btn.style.minWidth) { var box = btn.getBoundingClientRect(); btn.style.minWidth = box.width + 'px'; btn.style.height = box.height + 'px'; }
             btn.textContent = shown; status.textContent = message;
             clearTimeout(timer);
-            timer = setTimeout(function () { btn.textContent = label; if (wrap && status.textContent === message) status.textContent = ''; }, 2200);
+            timer = setTimeout(function () { btn.textContent = label; btn.style.minWidth = ''; btn.style.height = ''; if (wrap && status.textContent === message) status.textContent = ''; }, 2200);
           };
           var done = function () { report('Copied ✓', btn.getAttribute('data-copy-done')); };
-          var failed = function () { report(btn.getAttribute('data-copy-fail') || 'Copy unavailable — select the command'); };
+          // data-copy-fail-said: a longer spoken message, where the shown one must stay short to fit the held box.
+          var failed = function () { report(btn.getAttribute('data-copy-fail') || 'Copy unavailable — select the command', btn.getAttribute('data-copy-fail-said')); };
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(done).catch(failed);
           } else {
+            // Selecting the textarea takes focus; give it back once the textarea is gone, or a keyboard press drops focus to the body.
+            var had = document.activeElement;
             var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-            var copied = false; try { copied = document.execCommand('copy'); } catch (e) { copied = false; } document.body.removeChild(ta); if (copied) done(); else failed();
+            var copied = false; try { copied = document.execCommand('copy'); } catch (e) { copied = false; } document.body.removeChild(ta);
+            if (had && had.focus) had.focus({ preventScroll: true });
+            if (copied) done(); else failed();
           }
         });
       });

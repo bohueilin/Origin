@@ -1,0 +1,17 @@
+{
+  "label": "TEST KEYS for the committed break fixtures only. Published on purpose; the site never uses them, and nothing signed with them is trusted anywhere.",
+  "a": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "q0lUO0swkOiTVN9wWE6xrDLn8Yr_yPPKy3gzRQ81HVs",
+    "y": "YQVzhTZ-IMSTDNdhc8adMk9RW9mz8huyI7qbATELoD8",
+    "d": "AqhHJNfsMdzVBSoveInxB6iUsH8V3WG6tI4JwpllzT0"
+  },
+  "b": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "jDaO3OKoMrsoAyI2FU9sg74OLiL05q4gwcC6kNbTFtc",
+    "y": "Isc1iMG78wv_T9fSJfWVhlCRGPnjAZOjeP8Xa4hu3tA",
+    "d": "dw8JWbPo2hOJDWnsAJvRj44sHeRFlg4YmWHWPfwQmuU"
+  }
+}

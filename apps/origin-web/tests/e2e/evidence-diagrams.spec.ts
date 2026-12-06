@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 import { readFileSync } from 'node:fs'
 const trace = JSON.parse(readFileSync(new URL('../../public/proof/tr-a002.json', import.meta.url), 'utf8'))
 for (const route of ['/proof', '/trust', '/reference-check-vs-runtime']) test(`computed diagram remains readable without JavaScript on ${route}`, async ({ browser, baseURL }) => {
@@ -160,7 +160,7 @@ test.describe('the published trace is progressively interactive', () => {
     await expect(detail).toContainText('proxy.blocked')
     await nodes.nth(10).click()
     await expect(nodes.nth(10)).toHaveAttribute('aria-pressed', 'false')
-    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+    const result = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
     expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
   })
 

@@ -63,3 +63,60 @@
 @media (max-width: 640px) {
   .pg3d .pg3d-canvas { aspect-ratio: 1; min-height: 0; }
 }
+
+/* Release 8, M3: playback controls and the tick readout, shared by the 2D and 3D views. */
+.sim-controls, .pg3d .pg3d-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 9px; }
+.sim-controls .btn { min-height: 44px; min-width: 44px; }
+/* A button whose label changes (Play, Pause playback; 1x, 1.5x speed) is held at its longest
+   label's width by an unseen copy of it, so a press never re-wraps the row. */
+:is(.sim-controls, .pg3d-controls) button[data-longest] { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; white-space: nowrap; }
+:is(.sim-controls, .pg3d-controls) button[data-longest]::after { content: attr(data-longest); content: attr(data-longest) / ""; display: block; height: 0; overflow: hidden; visibility: hidden; }
+:is(.sim-controls, .pg3d-controls) button[aria-disabled="true"] { border-style: dashed; color: var(--ink-soft); cursor: default; }
+/* A playback button never moves: a press lasts a few frames, and a look tied to it flashes in
+   Firefox and WebKit. The 2D buttons are .btn, whose hover lift and press transform the shared
+   sheets set for every page; this cancels both here, as the 3D buttons have neither. */
+:is(.sim-controls, .pg3d-controls) button:is(:hover, :active) { transform: none; }
+/* The hover look is for a pointer that can hover, over a button that can act: a touch screen
+   keeps :hover on the last button tapped, where the look would read as a selected state. The 3D
+   buttons' own hover rules (App.css) say so themselves. The 2D buttons are .btn, whose hover
+   comes from sheets other pages share (home.css, App.css), so their resting look is restated
+   here for a button with nothing to do and for a screen with no hovering pointer. */
+.sim-controls .btn[aria-disabled="true"]:hover { background: var(--panel-2); border-color: var(--con-line); box-shadow: none; }
+@media (hover: none) {
+  .sim-controls .btn:hover { background: var(--panel-2); border-color: var(--con-line); box-shadow: var(--shadow-sm); }
+}
+
+/* The 3D progress label reads "2 of 3 items delivered", then "✓ all 3 items delivered", or a
+   longer line when an item is not reached. Unseen copies of its widest wordings share its grid
+   cell, so it keeps one width and one height and the track beside it one length. Where the held
+   label would leave the track under 48 px, the label takes a line of its own. */
+.pg3d .pg3d-progress { flex-wrap: wrap; row-gap: 6px; }
+.pg3d .pg3d-prog-track { flex: 1 1 48px; }
+.pg3d .pg3d-prog-txt { display: grid; justify-items: end; margin-left: auto; max-width: 100%; white-space: normal; font-variant-numeric: tabular-nums; }
+.pg3d .pg3d-prog-txt > span, .pg3d .pg3d-prog-txt::before, .pg3d .pg3d-prog-txt::after { grid-area: 1 / 1; }
+.pg3d .pg3d-prog-txt::before { content: attr(data-also); content: attr(data-also) / ""; visibility: hidden; }
+.pg3d .pg3d-prog-txt::after { content: attr(data-longest); content: attr(data-longest) / ""; visibility: hidden; }
+
+.tick-readout { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; color: var(--ink); font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.pg3d .tick-readout { margin: 10px 14px 0; }
+.tick-readout__tick { margin: 0; font-weight: 700; white-space: pre; }
+/* "Tick 9 of 22" is one digit narrower than "Tick 10 of 22": an unseen copy of the last tick's
+   wording holds the count at that width, so what follows it on the line never moves. */
+.tick-readout__tick > [data-longest] { display: inline-flex; flex-direction: column; }
+.tick-readout__tick > [data-longest]::after { content: attr(data-longest); content: attr(data-longest) / ""; display: block; height: 0; overflow: hidden; visibility: hidden; }
+@media (max-width: 520px) {
+  .tick-readout__tick > span { display: block; }
+  .tick-readout__tick > .tick-readout__sep { display: none; }
+}
+.tick-readout__robots { margin: 6px 0 0; border-collapse: collapse; table-layout: fixed; width: 100%; max-width: 30em; }
+.tick-readout__robots caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Fixed columns: a cell name going from B4 to L12, or a load from empty to carrying, changes
+   no width. No cell wraps; the last column takes the rest. A view's note on a robot is a line
+   of its own under the table, the same at every tick. */
+.tick-readout__robots :is(th, td) { padding: 2px 8px 2px 0; text-align: left; vertical-align: top; white-space: nowrap; }
+.tick-readout__robots th { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.tick-readout__robots :is(th, td):nth-child(1) { width: 3.4em; }
+.tick-readout__robots :is(th, td):nth-child(2) { width: 4em; }
+.tick-readout__robots :is(th, td):nth-child(3) { width: 3.4em; }
+.tick-readout__note { margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
+.tick-readout__plan { margin: 8px 0 0; max-inline-size: 75ch; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }

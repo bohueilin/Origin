@@ -1,0 +1,520 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Action/Run Evidence 1.1.0 record",
+  "description": "The shape of a record made on /reference-check (format Action/Run Evidence, schema_version 1.1.0). Fields that are reserved and always null today are const null. Passing this schema is not verification: it does not check the digests, the signature, freshness or the replay. See docs/RECORD_FORMAT.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "issued_at",
+    "execution_mode",
+    "identity",
+    "subject",
+    "proposal",
+    "authorization",
+    "outcome_attestation",
+    "provider_evidence",
+    "completeness",
+    "source",
+    "evidence_digest",
+    "signature",
+    "evaluation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "issued_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$"
+    },
+    "execution_mode": {
+      "enum": [
+        "simulated",
+        "authorized_fixture",
+        "sandbox",
+        "customer_replay",
+        "shadow",
+        "live"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principal_id",
+        "tenant_id",
+        "workload_id",
+        "on_behalf_of"
+      ],
+      "properties": {
+        "principal_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "tenant_id": {
+          "const": null
+        },
+        "workload_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "on_behalf_of": {
+          "const": null
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "action_id",
+        "model_digest",
+        "tools_digest",
+        "policy_digest",
+        "environment_digest",
+        "evaluator_version",
+        "verifier_version",
+        "adapter_version"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "action_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "model_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tools_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "policy_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "environment_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "evaluator_version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "verifier_version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "adapter_version": {
+          "const": null
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action_type",
+        "proposed_effect",
+        "input_digest"
+      ],
+      "properties": {
+        "action_type": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "proposed_effect": {
+          "type": "object"
+        },
+        "input_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "reason_codes",
+        "approval_id",
+        "approved_by",
+        "nonce_digest",
+        "expires_at"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "allow",
+            "deny",
+            "approval_required"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "approval_id": {
+          "const": null
+        },
+        "approved_by": {
+          "const": null
+        },
+        "nonce_digest": {
+          "const": null
+        },
+        "expires_at": {
+          "const": null
+        }
+      }
+    },
+    "outcome_attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "attester",
+        "attested_at",
+        "statement_digest"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_attempted",
+            "simulated",
+            "claimed",
+            "provider_confirmed",
+            "independently_verified",
+            "failed",
+            "unknown"
+          ]
+        },
+        "attester": {
+          "enum": [
+            "none",
+            "origin",
+            "provider",
+            "independent_verifier"
+          ]
+        },
+        "attested_at": {
+          "const": null
+        },
+        "statement_digest": {
+          "const": null
+        }
+      }
+    },
+    "provider_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "receipt_digest",
+        "readback_digest",
+        "readback_at"
+      ],
+      "properties": {
+        "provider": {
+          "const": null
+        },
+        "receipt_digest": {
+          "const": null
+        },
+        "readback_digest": {
+          "const": null
+        },
+        "readback_at": {
+          "const": null
+        }
+      }
+    },
+    "completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "expected_count",
+        "observed_count",
+        "covered_ids_digest",
+        "omissions",
+        "duplicates",
+        "freshness"
+      ],
+      "properties": {
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "expected_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "observed_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "covered_ids_digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id_digest",
+              "reason"
+            ],
+            "properties": {
+              "id_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id_digest",
+              "count"
+            ],
+            "properties": {
+              "id_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "freshness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "observed_at",
+            "max_age_ms"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "fresh",
+                "stale",
+                "unknown"
+              ]
+            },
+            "observed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$"
+            },
+            "max_age_ms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "audit_row_digest",
+        "oracle_verdict_digest"
+      ],
+      "properties": {
+        "trace_id": {
+          "const": null
+        },
+        "audit_row_digest": {
+          "const": null
+        },
+        "oracle_verdict_digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "evidence_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "signature": {
+      "oneOf": [
+        {
+          "const": null
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key_id",
+            "key_epoch",
+            "sigil"
+          ],
+          "properties": {
+            "key_id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "key_epoch": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "sigil": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "battery",
+        "oracle_version",
+        "policy_parameters",
+        "decisions",
+        "summary"
+      ],
+      "properties": {
+        "battery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "oracle_version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "policy_parameters": {
+          "type": "object"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "decision",
+              "expected"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "decision": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "expected": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "matched",
+            "total",
+            "over_grants",
+            "misses"
+          ],
+          "properties": {
+            "matched": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "over_grants": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "misses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    }
+  }
+}

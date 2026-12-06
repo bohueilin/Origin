@@ -71,10 +71,9 @@ export function App() {
   }, [])
   // Deep link from a phone push / shared link: /passport?approve=<id> selects the matching
   // pending packet in THIS live session (scrolls to it and focuses its Approve button), then
-  // strips the param. The owner approves with a press; a link alone never approves, so a
-  // crafted link cannot act for them. No-op if there's no such pending approval or the viewer
-  // isn't the owner. snaplii.purchase is excluded: that buy is approved only through its own
-  // broker surface.
+  // strips the param. A link alone never approves; the owner must press Approve. No-op if
+  // there's no such pending approval or the viewer isn't the owner. snaplii.purchase is
+  // excluded: that buy is approved only through its own broker surface.
   const approveParam = useRef<string | null>(
     typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('approve'),
   )

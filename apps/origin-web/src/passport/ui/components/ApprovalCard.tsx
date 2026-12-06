@@ -32,7 +32,9 @@ export function ApprovalCard({
         <Cell k="Reversible?" v={packet.irreversible ? 'No — irreversible' : 'Yes'} warn={packet.irreversible} />
       </div>
       <div className="pp-approval-actions">
-        <button className="pp-btn pp-btn-approve" onClick={onApprove} disabled={resolved || !canRun} aria-disabled={resolved || !canRun}>
+        {/* An approve link moves focus here, so a key already held down must not approve:
+            ignore auto-repeat keydowns and count only a fresh press. */}
+        <button className="pp-btn pp-btn-approve" onKeyDown={(e) => { if (e.repeat) e.preventDefault() }} onClick={onApprove} disabled={resolved || !canRun} aria-disabled={resolved || !canRun}>
           {packet.approve_button_label}
         </button>
         <button className="pp-btn pp-btn-deny" onClick={onDeny} disabled={resolved || !canRun} aria-disabled={resolved || !canRun}>

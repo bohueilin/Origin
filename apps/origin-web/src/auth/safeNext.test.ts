@@ -80,3 +80,43 @@ describe('safeNext falls back to the default for everything else', () => {
     expect(safeNext(null, ORIGIN)).toBe(DEFAULT)
   })
 })
+
+describe('safeNext treats other spellings of the sign-in page as the sign-in page', () => {
+  // The host serves /auth for these too, so forwarding to one would land back on it.
+  // The path is decoded once, like a request path; the match stays case-sensitive.
+  const ALIASES = ['/%61uth', '/a%75th', '/auth%2ehtml', '/auth//']
+
+  it.each([ORIGIN, 'https://originphysicalai.com'])('the four host aliases fall back on %s', (origin) => {
+    for (const raw of ALIASES) expect(safeNext(raw, origin), raw).toBe(DEFAULT)
+  })
+
+  it.each([
+    '/auth%2Ehtml',
+    '/auth%2F',
+    '/%61%75%74%68',
+    `${ORIGIN}/%61uth`,
+    ...ALIASES.map((a) => `${a}?x=1`),
+    ...ALIASES.map((a) => `${a}#y`),
+  ])('%j', (raw) => {
+    expect(safeNext(raw, ORIGIN)).toBe(DEFAULT)
+  })
+
+  it.each([
+    ['/authors', '/authors'],
+    ['/auth-help', '/auth-help'],
+    ['/admin/auth', '/admin/auth'],
+    ['/auth/callback', '/auth/callback'],
+    ['/AUTH', '/AUTH'],
+    // Returned as given: the check decodes, the result does not.
+    ['/%61dmin', '/%61dmin'],
+    ['/caf%C3%A9', '/caf%C3%A9'],
+    // An escape that cannot be decoded cannot spell /auth either, so it is kept as today.
+    ['/50%off', '/50%off'],
+    // Decoded once only, so this stays a different path. Not checked on the live host.
+    ['/%2561uth', '/%2561uth'],
+    // Accepted before this rule and still accepted. Not checked on the live host.
+    ['/auth.html/', '/auth.html/'],
+  ])('%j is still accepted as %j', (raw, want) => {
+    expect(safeNext(raw, ORIGIN)).toBe(want)
+  })
+})

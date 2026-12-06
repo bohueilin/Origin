@@ -65,7 +65,10 @@ describe('lead admission inside the one 8 s deadline', () => {
   })
   it('a deadline that ends during admission answers as admission unavailable', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    // As fetch does: reject at once when the signal has already aborted. On a slow machine the
+    // fake 8 s can pass while the real key hashing before the call is still running.
     const fetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      if (init?.signal?.aborted) return reject(init.signal.reason)
       init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
     }))
     vi.stubGlobal('fetch', fetch)

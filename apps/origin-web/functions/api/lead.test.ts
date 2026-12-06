@@ -240,7 +240,7 @@ describe('POST /api/lead — cross-site and mention hardening', () => {
   })
 
   test('mentions cannot ping: allowed_mentions parses nothing and <, > and & are escaped', async () => {
-    const fetchSpy = vi.fn(async () => new Response('ok', { status: 200 }))
+    const fetchSpy = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response('ok', { status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
     const res = await raw({ 'content-type': 'application/json', origin: 'https://origin-physical-ai.pages.dev' },
       { ...VALID, name: '@everyone <!channel>', blocker: 'Tom & Jerry <b>' })

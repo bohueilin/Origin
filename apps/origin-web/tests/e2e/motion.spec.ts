@@ -240,14 +240,15 @@ for (const [field, change] of Object.entries(SCENE_CHANGES)) {
     await expect(page.locator('.pg3d-prog-txt')).toHaveText(/^0 of \d+ items? delivered/)
     await controls.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(controls.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-    // Painting a robot type scrolls the canvas out of view, and IntersectionObserver
-    // reports its return outside the virtual clock, so one long runFor can elapse
-    // while playback is still paused off-screen. Advance in steps that yield to the
-    // browser until the preview completes.
-    await expect.poll(async () => {
-      await page.clock.runFor(1000)
-      return controls.getByRole('button', { name: 'Replay', exact: true }).isVisible()
-    }, { timeout: 30_000 }).toBe(true)
+    // Playback advances only while the page's IntersectionObserver reports the canvas in view,
+    // and the Play click can scroll it out. Bring it back and wait on that observer
+    // (toBeInViewport observes it too) rather than on the virtual clock. Then let the page's
+    // own frames finish the run in real time: each runFor step draws a software-WebGL frame per
+    // 16 ms of virtual time, about three times the frames real time needs, and that work took
+    // this test past its 60 s limit on slower CI runners.
+    await canvas.scrollIntoViewIfNeeded()
+    await expect(canvas).toBeInViewport()
+    await expect(controls.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 }
 

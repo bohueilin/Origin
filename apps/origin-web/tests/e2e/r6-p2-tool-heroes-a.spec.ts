@@ -259,8 +259,8 @@ test('release 6 phase 2: before anything is verified, the /verify result card pr
   // Under the existing empty-state text, which stays.
   await expect(result.locator('.workspace-empty')).toContainText('Load an example or paste JSON')
   expect(await preview.evaluate((el) => el.previousElementSibling?.matches('.workspace-empty') ?? false)).toBe(true)
-  await expect(preview.locator('.vfy-preview__list > li > b')).toHaveText(['Verdict', 'Stated result', 'Checks', 'What this establishes'])
-  await expect(preview.locator('.vfy-preview__slot')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'Matches', 'Misses', 'Over-grants', 'pass', 'void', 'note'])
+  await expect(preview.locator('.vfy-preview__list > li > b')).toHaveText(['Verdict', 'Checks', 'Stated result', 'What this establishes'])
+  await expect(preview.locator('.vfy-preview__slot')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'pass', 'void', 'note', 'Matches', 'Misses', 'Over-grants'])
   // Labels only: no verdict, count, pill or check result, and nothing in the status region.
   await expect(preview).not.toContainText(/\bof 12\b|\d+ ms|Checked/)
   await expect(result.locator('.vfy-verdict, .vfy-stated, .vfy-score, .vfy-pill, .vfy-log')).toHaveCount(0)

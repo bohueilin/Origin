@@ -82,6 +82,10 @@
 .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 30px; cursor: pointer; color: var(--signal-ink); font-size: 13px; font-weight: 600; }
 /* /verify: a report group under a ruled line (an open list, or an open group) reuses that rule. */
 .product-workspace :is(.vfy-log, .vfy-group[open]) + .vfy-group { border-top: 0; margin-top: 0; }
+/* /verify: a failed digest's stated and recomputed values, each on its own full-width line, so
+   both fit the first phone screen. */
+.product-workspace .vfy-log__digest { flex-wrap: wrap; row-gap: 4px; }
+.product-workspace .vfy-log__hex { flex-basis: 100%; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-12); line-height: 1.5; color: var(--ink); word-break: break-all; }
 /* /verify: the browser's own words for an unexpected error, closed by default. */
 .product-workspace .vfy-error-detail code { display: block; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
 .product-workspace .sec-peek pre { max-width: 100%; max-height: 350px; background: #f1f4ed; color: #2b3d28; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
@@ -543,6 +547,10 @@ body.product-route--proving-ground { overflow-x: clip; }
   .product-workspace .vfy-input { min-height: 240px; }
   .product-workspace .vfy-result { padding: 16px; }
   .product-workspace .vfy-verdict { padding: 16px; }
+  /* /verify: the report groups sit closer on a phone, so both summaries end in the first screen
+     (each summary is still a 44 px target, and a rule still separates them). */
+  .product-workspace .vfy-group { padding-top: 8px; }
+  .product-workspace .vfy-group + .vfy-group { margin-top: 0; }
   .og-workspace .section { padding-block: 24px; }
   .og-workspace .scorecard-wrap { border: 0; background: transparent; box-shadow: none; }
   .og-workspace .scorecard td { gap: 10px; }

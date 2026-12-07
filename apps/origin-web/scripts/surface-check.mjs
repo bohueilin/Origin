@@ -7,6 +7,8 @@
 //   - a stylesheet from the public folder is linked without ?v= equal to its content hash;
 //   - _headers gives a shared stylesheet anything but one immutable Cache-Control, or SVG no 30-day rule;
 //   - /.well-known/security.txt lacks a field, or its Expires is within 30 days or over a year out;
+//   - security.txt, the /trust report line or the repository's SECURITY.md names an address other
+//     than the role mailbox, or security.txt's Policy is not the repository's SECURITY.md;
 //   - the unlinked /factoryceo run and per-floor files are back.
 //
 // It also lists, as warnings only, files no page, script or style names (keeping or removing them
@@ -25,6 +27,16 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 // HTML referenced 1,077,383 bytes of script before the sign-in SDK left it, so 887,383 is the most.
 export const PROVING_GROUND_MAX_BYTES = 1_077_383 - 190_000
 const DAY = 86_400_000
+export const SECURITY_MAILBOX = 'security@originphysicalai.com'
+export const SECURITY_POLICY = 'https://github.com/bohueilin/Origin/blob/main/SECURITY.md'
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/gi
+/** Problems when `text` names no address, or one that is not the role mailbox. */
+const mailboxProblems = (where, text) => {
+  const found = text.match(ADDRESS) ?? []
+  if (!found.length) return [`${where} names no report address`]
+  return [...new Set(found.filter((a) => a.toLowerCase() !== SECURITY_MAILBOX))].map((a) => `${where} names ${a}, not the role mailbox ${SECURITY_MAILBOX}`)
+}
 const REMOVED = ['baseline', 'continual', 'run', 'rl_curve', 'hud_rl_curve', 'isaac_tasks'].map((n) => `factoryceo/${n}.json`)
 
 // Text files are read; images, fonts, video and other binaries are skipped.
@@ -58,7 +70,7 @@ export function cacheControl(headers, path) {
   return values
 }
 
-export function checkSurface(dist, now = Date.now()) {
+export function checkSurface(dist, now = Date.now(), repo = REPO) {
   const problems = []
   const read = (rel) => readFileSync(join(dist, rel), 'utf8')
   for (const file of textFiles(dist)) {
@@ -103,10 +115,21 @@ export function checkSurface(dist, now = Date.now()) {
     for (const field of ['Contact', 'Expires', 'Canonical', 'Preferred-Languages']) {
       if (!new RegExp(`^${field}: \\S`, 'm').test(txt)) problems.push(`security.txt has no ${field} field`)
     }
+    const lines = txt.split(/\r?\n/)
+    if (!lines.includes(`Policy: ${SECURITY_POLICY}`)) problems.push(`security.txt has no "Policy: ${SECURITY_POLICY}" line`)
+    if (!lines.includes(`Contact: mailto:${SECURITY_MAILBOX}`)) problems.push(`security.txt has no "Contact: mailto:${SECURITY_MAILBOX}" line`)
+    problems.push(...mailboxProblems('security.txt', txt))
     const expires = Date.parse(txt.match(/^Expires: (\S+)/m)?.[1] ?? '')
     if (!(expires - now > 30 * DAY)) problems.push(`security.txt Expires is within 30 days of this build (or unreadable); move it forward, under a year out`)
     if (expires - now >= 365 * DAY) problems.push('security.txt Expires is a year or more ahead; keep it under 12 months')
   }
+
+  const flaw = existsSync(join(dist, 'trust.html')) ? read('trust.html').match(/<p\b[^>]*id="report-a-flaw"[^>]*>([\s\S]*?)<\/p>/) : null
+  if (!flaw) problems.push('trust.html has no #report-a-flaw line')
+  else problems.push(...mailboxProblems('the /trust report line', flaw[1]))
+  const securityMd = join(repo, 'SECURITY.md')
+  if (!existsSync(securityMd)) problems.push('SECURITY.md is missing from the repository root')
+  else problems.push(...mailboxProblems('SECURITY.md', readFileSync(securityMd, 'utf8')))
 
   if (existsSync(join(dist, 'factoryceo/library'))) problems.push('factoryceo/library/ is back in the build')
   for (const rel of REMOVED) if (existsSync(join(dist, rel))) problems.push(`${rel} is back in the build`)
@@ -127,5 +150,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`surface-check: warning — ${unlinked.length} file(s) in the build that no page, script or style names:`)
     for (const f of unlinked) console.log(`  ! ${f}`)
   }
-  console.log(`surface-check: clean — ${PUBLIC_ROUTES.length} public routes, ${SHARED_STYLESHEETS.length} shared stylesheets, security.txt, no personal address or SDK on a public route`)
+  console.log(`surface-check: clean — ${PUBLIC_ROUTES.length} public routes, ${SHARED_STYLESHEETS.length} shared stylesheets, security.txt and the role mailbox, no personal address or SDK on a public route`)
 }

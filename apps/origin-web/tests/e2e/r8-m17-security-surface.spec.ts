@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // Release 8, M17 (M17.3, M17.4, M17.7): what a security reviewer finds in the first minutes.
-// A report address in /.well-known/security.txt and on /trust; no sign-in SDK on a signed-out
-// /proving-ground; no admin workspace chunk on a signed-out /admin. Every request that would
-// leave the machine is refused by the test.
+// The role report address in /.well-known/security.txt and on /trust, and security.txt's Policy
+// link; no sign-in SDK on a signed-out /proving-ground; no admin workspace chunk on a signed-out
+// /admin. Every request that would leave the machine is refused by the test.
 
 async function localOnly(page: Page) {
   await page.route('**/*', (route) => {
@@ -13,12 +13,13 @@ async function localOnly(page: Page) {
   })
 }
 
-test('security.txt answers as text with the four fields and an Expires under a year ahead', async ({ request }) => {
+test('security.txt answers as text with the role mailbox, the Policy link and an Expires under a year ahead', async ({ request }) => {
   const res = await request.get('/.well-known/security.txt')
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toMatch(/^text\/plain/)
   const text = await res.text()
-  expect(text).toMatch(/^Contact: mailto:\S+@originphysicalai\.com$/m)
+  expect(text).toMatch(/^Contact: mailto:security@originphysicalai\.com$/m)
+  expect(text).toMatch(/^Policy: https:\/\/github\.com\/bohueilin\/Origin\/blob\/main\/SECURITY\.md$/m)
   expect(text).toMatch(/^Canonical: https:\/\/originphysicalai\.com\/\.well-known\/security\.txt$/m)
   expect(text).toMatch(/^Preferred-Languages: en$/m)
   const expires = Date.parse(text.match(/^Expires: (\S+)$/m)?.[1] ?? '')
@@ -31,8 +32,8 @@ test('/trust section 05 says where to report a security flaw', async ({ page }) 
   await localOnly(page)
   await page.goto('/trust')
   const line = page.locator('#packet #report-a-flaw')
-  await expect(line).toHaveText('To report a security flaw in this site or its verifier code, email bohueilin@originphysicalai.com; no bug bounty is offered.')
-  await expect(line.getByRole('link', { name: 'bohueilin@originphysicalai.com' })).toHaveAttribute('href', 'mailto:bohueilin@originphysicalai.com?subject=Security%20report')
+  await expect(line).toHaveText('To report a security flaw in this site or its verifier code, email security@originphysicalai.com; no bug bounty is offered.')
+  await expect(line.getByRole('link', { name: 'security@originphysicalai.com' })).toHaveAttribute('href', 'mailto:security@originphysicalai.com?subject=Security%20report')
 })
 
 /** Every script the page fetched, with its body. */

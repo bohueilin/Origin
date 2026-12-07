@@ -1,6 +1,6 @@
 # Reporting a security flaw
 
-Email **bohueilin@originphysicalai.com** with "Security report" in the subject. The same
+Email **security@originphysicalai.com** with "Security report" in the subject. The same
 address is in [`/.well-known/security.txt`](https://originphysicalai.com/.well-known/security.txt).
 
 ## Scope

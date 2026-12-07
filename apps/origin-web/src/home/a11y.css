@@ -31,3 +31,12 @@
 #lead-form .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   font-size: var(--fs-16);
 }
+
+/* Release 8, step 8: the shared sheet gives its 44 px minimums only up to 600 px, so from 601
+   to 760 px (a phone held sideways) buttons were 43 px tall, the Labs card links 30 px and the
+   footer links 30 px. These are the same minimums, plus the footer links' padding from that
+   block. Screen only, so print is unchanged. */
+@media screen and (min-width: 601px) and (max-width: 760px) {
+  html body :is(.btn, .btn--sm, .chip, .walk__mode, .walk__tab) { min-height: 44px; }
+  html body .site-footer__nav a { padding: 11px 0; }
+}

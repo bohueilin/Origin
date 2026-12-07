@@ -6,7 +6,7 @@ export const REPOSITORY_URL = 'https://github.com/bohueilin/Origin'
 declare const __ORIGIN_RECHECK__: { cli: boolean; commit: string | null } | undefined
 export const RECHECK_BUILD = typeof __ORIGIN_RECHECK__ === 'undefined' ? { cli: false, commit: null } : __ORIGIN_RECHECK__
 
-// A release build links the format at its own commit (O18); any other build links main.
+// A release build links the format at its own commit; any other build links main.
 export const RECORD_FORMAT_URL = `${REPOSITORY_URL}/blob/${RECHECK_BUILD.commit ?? 'main'}/docs/RECORD_FORMAT.md`
 
 /** The sentence beside the control. `file` says what record.json stands for on this page. */

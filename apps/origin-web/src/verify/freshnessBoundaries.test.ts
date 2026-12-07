@@ -53,7 +53,7 @@ describe('W27: freshness at its boundaries', () => {
   })
 })
 
-// Release 8, O20: the tests above (and every fixture test) state their clock. This one uses the
+// Release 8: the tests above (and every fixture test) state their clock. This one uses the
 // wall clock the way /verify does (new Date() at the moment of checking), with only Date faked.
 describe('freshness against the wall clock', () => {
   afterEach(() => vi.useRealTimers())

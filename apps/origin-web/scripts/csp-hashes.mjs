@@ -1,4 +1,4 @@
-// The last build step: writes the script hashes into dist/_headers from the built HTML.
+// The last build step that writes files: writes the script hashes into dist/_headers from the built HTML.
 // Runs after every HTML rewrite, so the hashes match the bytes that are served. A built page that
 // gets the strict policy (no named rule detaches it) has each classic or module inline script
 // hashed; an inline event handler, a javascript: link or a script from another host on such a page
@@ -6,7 +6,7 @@
 // a header line of 2,000 characters or more, or 100 rules or more.
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { headersFor, parseHeaders } from './lib/pagesHeaders.mjs'
 
@@ -22,7 +22,7 @@ const pages = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.
 const hashes = new Set()
 const strictPages = []
 for (const file of pages) {
-  const route = '/' + relative(DIST, join(DIST, file)).replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')
+  const route = '/' + file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')
   const policies = headersFor(rules, route).get('content-security-policy') ?? []
   if (policies.length !== 1) fail(`${route} gets ${policies.length} policies`)
   if (!policies[0].includes(TOKEN)) continue

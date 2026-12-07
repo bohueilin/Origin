@@ -919,7 +919,7 @@ test('wave 4a: home sub-heading, #problem comparison and the fold at 375x812', a
 
 // ── Wave 4b: offer terms, contact lines and copy control ──
 // The /reference-check Book card states the offer and a mailto line (no copy control, so the
-// verdict stays the tool's only status; the recording's player has its own) and, since O16 (2026-12-05), opens the home booking
+// verdict stays the tool's only status; the recording's player has its own) and, since 2026-12-05, opens the home booking
 // dialog in one press. The home lead dialog links the privacy policy and makes no storage claim.
 
 test('wave 4b: the /reference-check Book card states the offer, a mailto line and opens the booking dialog', async ({ page }) => {

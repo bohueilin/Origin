@@ -92,7 +92,7 @@ export async function generate(outDir) {
   add('record-decision-edited.json', json(decisionEdited))
   add('record-matched-edited-resigned.json', json(await resigned(fresh, b, (r) => { r.evaluation.summary.matched += 1 })))
   add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true }, { acceptUntrusted: true })
-  // Release 8, O24: a coordinated edit that still replays. The stated policy, its decisions, its
+  // Release 8, re-signing cases: a coordinated edit that still replays. The stated policy, its decisions, its
   // summary and every digest over them are changed together (to the Least-privilege record's),
   // then re-signed with another key: every check passes and the verdict is UNTRUSTED, not VOID.
   const otherPolicy = moderateRecord(ISSUED, fresh.evidence_id, 'least-privilege')
@@ -117,7 +117,7 @@ export async function generate(outDir) {
   LOOKALIKES.forEach((name, i) => add(`tr-a002-lookalike-${String(i + 1).padStart(2, '0')}.json`, json(fixtureTrace(rechained(PUBLISHED, name)))))
   add('tr-a003-rechained.json', json(fixtureTrace(rechained(PUBLISHED, 'TR-A003'))))
   add('tr-a002-renamed-tr-a003.json', json(fixtureTrace({ ...structuredClone(PUBLISHED), artifact: 'TR-A003' })))
-  // Release 8, O20: an accented and a CJK name are ordinary names (VALID on an intact chain); a
+  // Release 8, trace-name classes: an accented and a CJK name are ordinary names (VALID on an intact chain); a
   // name with a line break is unsupported (VOID on its own line).
   add('trace-name-accented.json', json(fixtureTrace(rechained(PUBLISHED, '\u00C9pisode 1'))))
   add('trace-name-cjk.json', json(fixtureTrace(rechained(PUBLISHED, '\u8F68\u8FF9 1'))))

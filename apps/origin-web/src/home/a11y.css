@@ -35,8 +35,14 @@
 /* Release 8, step 8: the shared sheet gives its 44 px minimums only up to 600 px, so from 601
    to 760 px (a phone held sideways) buttons were 43 px tall, the Labs card links 30 px and the
    footer links 30 px. These are the same minimums, plus the footer links' padding from that
-   block. Screen only, so print is unchanged. */
+   block. Screen only, so print is unchanged. The home page's text links get theirs from
+   cinematic.css only up to 680 px, so from 681 px they were 29 px tall: they join the list. */
 @media screen and (min-width: 601px) and (max-width: 760px) {
-  html body :is(.btn, .btn--sm, .chip, .walk__mode, .walk__tab) { min-height: 44px; }
+  html body :is(.btn, .btn--sm, .chip, .walk__mode, .walk__tab, .cin-text-link) { min-height: 44px; }
   html body .site-footer__nav a { padding: 11px 0; }
 }
+
+/* Release 8: while the booking dialog is open the page behind it does not scroll, and the
+   gutter stays, so nothing behind the backdrop shifts sideways when the scrollbar goes. */
+html:has(#lead-modal[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#lead-modal { overscroll-behavior: contain; }

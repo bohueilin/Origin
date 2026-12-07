@@ -87,7 +87,7 @@ function devCleanUrls(): Plugin {
 
 // Build-time facts for "Copy the re-check command" (src/shared/recheck.ts): whether this tree has
 // the record command, and the commit a release build was stamped at, read from the same gate
-// summary the home and /trust stamps read. Only all 40 characters count (O18); a local run's
+// summary the home and /trust stamps read. Only all 40 characters count; a local run's
 // summary names no release commit. scripts/check-release-pins.mjs checks the built result.
 function recheckBuild(): { cli: boolean; commit: string | null } {
   let commit: string | null = null

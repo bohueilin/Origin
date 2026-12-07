@@ -449,7 +449,7 @@ function verifyReceiptArtifact(receipt) {
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
 export const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
-// A trace's artifact name is in one of four classes, decided in this order (Release 8, O20):
+// A trace's artifact name is in one of four classes, decided in this order (Release 8):
 // - unsupported: present but not text, empty, holding a control character, only white space, or
 //   only invisible characters. Type and control characters are checked before any normalization.
 // - reserved: reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters and the
@@ -465,7 +465,7 @@ const INVISIBLE = /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u280
 // is read before upper-casing changes it, and one that imitates only a capital is read after.
 const foldName = (name) => name.normalize('NFKC').replace(INVISIBLE, '').replace(/[\p{Pd}\u2212]/gu, '-').trim()
 const skeleton = (folded) => [...folded].map((c) => LOOKALIKE_TABLE.get(c.codePointAt(0)) ?? c).join('')
-const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+export const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
 
 /** The class of a trace's artifact name, and for an unsupported name the reason, as the report states it. */
 export function classifyTraceName(name) {

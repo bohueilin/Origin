@@ -48,6 +48,8 @@ test('/proving-ground 2D opens paused on its first frame and plays only on Play'
 })
 
 test('/proving-ground 3D opens paused on its first frame and plays only on Play', async ({ page }) => {
+  // A CI runner took 21.1 s and 24.3 s for this test in the phone project (7.2 s and 7.7 s on desktop).
+  test.setTimeout(45_000)
   await page.goto('/proving-ground')
   const webgl = await page.evaluate(() => {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')) } catch { return false }
@@ -59,7 +61,9 @@ test('/proving-ground 3D opens paused on its first frame and plays only on Play'
   await expect(mount).toBeInViewport()
   // The first frame is drawn once the canvas is visible: every fleet placed, nothing delivered.
   // data-frames counts the frames the scene has drawn.
-  await expect(mount, 'the first frame is drawn with the canvas in view').toHaveAttribute('data-frames', /^[1-9]/)
+  // Software WebGL on CI draws the phone project's frames several times slower than a desktop GPU;
+  // this wait took up to 1.8 s here under software WebGL.
+  await expect(mount, 'the first frame is drawn with the canvas in view').toHaveAttribute('data-frames', /^[1-9]/, { timeout: 20_000 })
   await expect(page.locator('.pg3d-prog-txt')).toHaveText(/^0 of \d+ items delivered$/)
   const progress = async () => `${await page.locator('.pg3d-prog-fill').evaluate((el) => (el as HTMLElement).style.transform)} ${await page.locator('.pg3d-prog-txt').textContent()}`
   const first = await progress()
@@ -81,7 +85,9 @@ test('/proving-ground 3D opens paused on its first frame and plays only on Play'
       ? 'no frame was drawn with the canvas in view: drawing is slow'
       : 'no frame was drawn: the canvas is out of view'
   }, drawn)
-  await expect.poll(frameAfterPlay, { message: 'Play draws a frame' }).toBe('a frame was drawn')
+  // Software WebGL on CI draws the phone project's frames several times slower than a desktop GPU;
+  // this wait took 0.3 to 1.4 s here under software WebGL.
+  await expect.poll(frameAfterPlay, { message: 'Play draws a frame', timeout: 20_000 }).toBe('a frame was drawn')
   // Any frame drawn while playing moves the progress line.
   expect(await progress(), 'Play starts the playback').not.toBe(first)
 })

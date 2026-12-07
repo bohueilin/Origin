@@ -50,6 +50,17 @@ test('every file and file:line the page names exists', () => {
   assert.ok(page.includes('apps/origin-web/docs/schemas/action-run-evidence-1.1.0.schema.json'), 'the page links the schema')
 })
 
+test('each evidence.ts digest row and each clock line points at the code it names', () => {
+  const at = (path, line) => readFileSync(join(ROOT, path), 'utf8').split('\n')[Number(line) - 1]
+  const rows = [...page.matchAll(/^\| `[\w.[\]]*?(\w+)`.*`(apps\/origin-web\/src\/reference-check\/evidence\.ts):(\d+)`/gm)]
+  assert.equal(rows.length, 7)
+  for (const [, field, path, line] of rows) assert.ok(at(path, line).includes(field), `${path}:${line} does not hold ${field}`)
+  for (const [path, text] of [['apps/origin-web/src/verify/VerifyPage.tsx', 'new Date()'], ['apps/origin-web/src/reference-check/ReferenceCheckPage.tsx', 'maxAgeMs'], ['apps/origin-web/scripts/verify-record.mjs', 'new Date()']]) {
+    const line = page.match(new RegExp(`${path.replaceAll('.', '\\.')}:(\\d+)`))[1]
+    assert.ok(at(path, line).includes(text), `${path}:${line} does not hold ${text}`)
+  }
+})
+
 test('the page reads as the Honesty Lock requires', () => {
   assert.deepEqual(checkText(page), [])
   assert.match(page, /reads \*\*UNTRUSTED\*\* when intact and inside its freshness\s+window[^.]*VOID past it/)
@@ -108,7 +119,7 @@ test('schema-valid is not verified: the break fixtures the schema cannot judge',
 
 test('every repository link the record pages and the explainer add points at a file in this tree', () => {
   const sources = ['apps/origin-web/src/shared/recheck.ts', 'apps/origin-web/reference-check-vs-runtime.html']
-  const paths = sources.flatMap((s) => [...readFileSync(join(ROOT, s), 'utf8').matchAll(/blob\/main\/([\w./-]+)/g)].map((m) => m[1]))
+  const paths = sources.flatMap((s) => [...readFileSync(join(ROOT, s), 'utf8').matchAll(/blob\/(?:main|\$\{[^}]+\})\/([\w./-]+)/g)].map((m) => m[1]))
   for (const path of ['docs/RECORD_FORMAT.md', 'apps/origin-web/src/verify/detect.mjs']) assert.ok(paths.includes(path), `${path} is not linked`)
   for (const path of paths) assert.ok(existsSync(join(ROOT, path)), `${path} does not exist`)
 })

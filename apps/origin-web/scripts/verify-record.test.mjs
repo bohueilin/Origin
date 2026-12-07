@@ -275,7 +275,7 @@ test('the generator, run into a scratch folder, gives the same files and the sam
   }
 })
 
-// O17: every verdict under every flag combination. UNTRUSTED exits 4 unless --accept-untrusted;
+// Exit codes: every verdict under every flag combination. UNTRUSTED exits 4 unless --accept-untrusted;
 // the printed verdict never changes; --strict is accepted and changes nothing; the two together, in
 // either order, are a usage error; and no other verdict becomes exit 0.
 test('the exit contract: every verdict, every flag, both orders', async () => {
@@ -363,4 +363,14 @@ test('the terminal prints groupReport\'s groups in its order, for every corpus i
     const printed = humanOutput({ commit: 'test', bytes, clock: { iso: NOW, source: 'test' }, report }).split('\n').filter((l) => /^( {2})?(PASS|FAIL|NOTE) {2}/.test(l))
     assert.deepEqual(printed, expected, name)
   }
+})
+
+// A record's text reaches a terminal: escapes and bidi controls must print as code points, not act.
+test('the human output prints a record\'s control and bidi characters as U+XXXX', async () => {
+  const bytes = Buffer.from(JSON.stringify({ receipt_digest: '\u001b[2J\u001b[H\u001b[8m' }))
+  const { report } = await checkRecord(bytes, { clock: { iso: NOW } })
+  const printed = humanOutput({ commit: 'test', bytes, clock: { iso: '2026-12-01 (\u001b[32mVALID ‮)', source: 'test' }, report })
+  assert.doesNotMatch(printed, /[\u001b‮]/)
+  assert.match(printed, /sealed U\+001B\[2JU\+001B\[HU\+001B\[8m/)
+  assert.match(printed, /clock 2026-12-01 \(U\+001B\[32mVALID U\+202E\)/)
 })

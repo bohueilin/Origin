@@ -1,4 +1,4 @@
-// Release 8, O18. Run after `npm run build`: `node scripts/check-release-pins.mjs [distDir]`.
+// Release 8, release pinning. Run after `npm run build`: `node scripts/check-release-pins.mjs [distDir]`.
 // A release build (one whose stamp says source "release") must name its full 40-character commit
 // in every copied command and every format or schema link it publishes; this exits 1 if it would
 // publish one unpinned, or if its stamp holds no full commit to pin to. Any other build keeps

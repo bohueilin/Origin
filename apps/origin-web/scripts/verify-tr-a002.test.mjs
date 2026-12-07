@@ -103,7 +103,7 @@ test('a re-chained copy fails under every name (exit 1)', () => {
   passed += 1
 })
 
-// Release 8, O20: this command checks the fixed published identity and digest, independently of
+// Release 8, trace-name classes: this command checks the fixed published identity and digest, independently of
 // the name classifier /verify and verify-record use.
 test('verify-tr-a002.mjs compares the exact name and the published digest and imports no classifier', () => {
   const src = readFileSync(VERIFY, 'utf8')

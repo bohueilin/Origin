@@ -9,7 +9,7 @@ import { iamBatteryInput } from '@origin/verifier-core/iamGym'
 import { VerifyPage } from './VerifyPage'
 import { OTHER_EXITS, VERDICTS } from '../../scripts/lib/verdictTerms.mjs'
 
-// Bar S6 across the four surfaces scripts/lib/verdictTerms.mjs feeds: /verify's verdict guide (rendered),
+// One list of verdicts across the four surfaces scripts/lib/verdictTerms.mjs feeds: /verify's verdict guide (rendered),
 // the format page and /docs (their generated tables, read) and the terminal help (run). Each must
 // state the module's verdict words and meanings, the exit codes where it shows them, and no battery
 // size other than the batteries' own.
@@ -52,7 +52,7 @@ const surfaces: Record<string, { rows: Row[]; prose: string }> = {
   },
 }
 
-describe('one list of verdicts, meanings and exit codes on every surface (bar S6)', () => {
+describe('one list of verdicts, meanings and exit codes on every surface', () => {
   it('/verify\'s guide shows every verdict word and meaning from the module, in its order', () => {
     expect(surfaces['/verify guide'].rows).toEqual(VERDICTS.map((v) => ({ verdict: v.verdict, meaning: v.meaning })))
   })

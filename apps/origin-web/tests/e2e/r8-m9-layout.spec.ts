@@ -142,7 +142,7 @@ for (const width of [360, 375, 430]) test(`M9.7: four alignment faults are gone 
 // The brand's box now holds the name's height, so the name arriving moves nothing.
 const HEADER_PAGES = ['/', '/brief', '/app', '/labs', '/operations', '/over-grant', '/proof', '/proving-ground', '/security', '/reference-check-vs-runtime', '/simulation', '/reference-check', '/verify', '/trust']
 test('W03: the header brand stays put whether or not its name is there yet', async ({ page }) => {
-  // Slow: 84 page loads (14 pages at 6 widths), about 28 s here.
+  // Slow: 84 page loads (14 pages at 6 widths), 36 to 45 s on a CI runner (about 28 s here).
   test.setTimeout(120_000)
   for (const route of HEADER_PAGES) {
     for (const width of [1919, 1280, 761, 700, 375, 360]) {

@@ -848,17 +848,19 @@ test('release 8 M2: two IAM requests on one resource that the oracle answers dif
 
 test('release 8 M2: the matrix adds no status region and never touches the visitor\'s result', async ({ page }) => {
   await page.goto('/reference-check')
-  // T2C1: the page's one result region is mounted empty from the first render, so its first
-  // result is announced; the matrix adds none and leaves it empty.
-  await expect(page.getByRole('status')).toHaveCount(1)
-  await expect(page.getByRole('status')).toHaveText('')
+  // T2C1: the tool's one result region is mounted empty from the first render, so its first
+  // result is announced; the matrix adds none and leaves it empty. Scoped to the tool: the
+  // recording's player has its own status line.
+  const status = page.getByLabel('Reference check', { exact: true }).getByRole('status')
+  await expect(status).toHaveCount(1)
+  await expect(status).toHaveText('')
   await expect(card(page).locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0)
   await card(page).getByRole('button', { name: /^sup-02/ }).click()
-  await expect(page.getByRole('status')).toHaveCount(1)
-  await expect(page.getByRole('status')).toHaveText('')
+  await expect(status).toHaveCount(1)
+  await expect(status).toHaveText('')
   await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveCount(1)
+  await expect(status).toHaveCount(1)
   await expect(page.locator('.rc-table')).toHaveCount(1)
   // With the result and the matrix both on the page it still does not scroll sideways.
   expect(await sideways(page)).toBeLessThanOrEqual(0)
@@ -873,7 +875,7 @@ test('release 8 M2: the matrix adds no status region and never touches the visit
   // Changing a control clears the result, as before, and leaves the matrix as it was.
   await page.getByLabel('Refuse to disclose personal data (PII)').uncheck()
   await expect(page.locator('.rc-verdict')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('')
+  await expect(status).toHaveText('')
   expect(await card(page).locator('tr.rcm-detail').evaluateAll((trs) => trs.map((tr) => tr.id))).toEqual(['rcm-detail-sup-02'])
   await expectMatrix(page, 'support')
 })

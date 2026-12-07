@@ -1,4 +1,4 @@
-// Release 8, O18: on a release build every copied command and every format or schema link names
+// Release 8, release pinning: on a release build every copied command and every format or schema link names
 // the full 40-character commit the deploy stamped into public/trust/gates-summary.json. Shared by
 // vite.config.ts (which pins), scripts/check-release-pins.mjs (which refuses a release build that
 // would publish an unpinned one) and scripts/pinning.test.mjs.

@@ -144,7 +144,7 @@ test('operations holds the last frame and a new wave or shift starts playback ag
 })
 
 test('3D playback pauses rendering off screen and hidden, finishes once, and replays on request', async ({ page }) => {
-  // Slow: a complete 3D run in software WebGL, up to 11 s here and slower in CI.
+  // Slow: a complete 3D run in software WebGL, up to 25 s on a CI runner (11 s here).
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install()
@@ -218,7 +218,7 @@ const SCENE_CHANGES: Record<string, (page: Page) => Promise<void>> = {
 
 for (const [field, change] of Object.entries(SCENE_CHANGES)) {
   test(`changing ${field} opens a fresh, paused 3D preview after completion, which Play runs`, async ({ page }) => {
-    // Slow: two complete 3D previews in software WebGL, about 11 s here and slower in CI.
+    // Slow: two complete 3D previews in software WebGL, up to 36 s on a CI runner (about 11 s here).
     test.setTimeout(60_000)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.clock.install()

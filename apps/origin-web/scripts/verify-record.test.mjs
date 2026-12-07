@@ -138,17 +138,7 @@ test('the CLI, its hook and its battery writer import nothing that can reach a n
   }
 })
 
-test('with module.register absent (an old Node), the CLI exits 64 and says what it needs', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'verify-record-'))
-  try {
-    writeFileSync(join(dir, 'no-register.mjs'), "import module from 'node:module'\ndelete module.register\n")
-    const r = await run(['--import', join(dir, 'no-register.mjs'), CLI, join(BREAK, 'record-moderate-fresh.json')])
-    assert.equal(r.code, 64)
-    assert.equal(r.stderr, 'verify-record needs Node 20.6 or newer.\n')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
+// The Node capability the CLI needs, and its resolve hook: scripts/verify-record-runtime.test.mjs.
 
 test('the README output block is a real run of the README command, byte for byte except the commit', async () => {
   const readme = readFileSync(join(APP, 'README.md'), 'utf8')

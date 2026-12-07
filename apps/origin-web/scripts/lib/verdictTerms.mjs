@@ -15,7 +15,7 @@ export const VERDICTS = [
 // Exit codes that are not a verdict of their own.
 export const OTHER_EXITS = [
   { exit: 0, when: 'UNTRUSTED, with --accept-untrusted' },
-  { exit: 64, when: 'a usage error, or Node older than 20.6' },
+  { exit: 64, when: 'a usage error, or a Node without module.registerHooks' },
 ]
 
 // Each format as /verify's detection table names it, in its order, with what its verdicts mean.

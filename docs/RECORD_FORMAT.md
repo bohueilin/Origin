@@ -33,7 +33,7 @@ owner's approval; a change to them is a change to this table.
 | NOT VERIFIABLE | 2 | This verifier could not check it at all; nothing was verified. |
 | UNRECOGNIZED | 3 | Not a format this verifier knows; nothing was verified. |
 |  | 0 | UNTRUSTED, with --accept-untrusted |
-|  | 64 | a usage error, or Node older than 20.6 |
+|  | 64 | a usage error, or a Node without module.registerHooks |
 <!-- generated:verdicts end -->
 
 ## 2. What a record is and is not
@@ -289,7 +289,7 @@ reads VOID; its digest and signature still check.
 
 The clock is the device's: `/verify` reads it when Verify is pressed
 (`apps/origin-web/src/verify/VerifyPage.tsx:493`), and the record command reads it when it runs
-(`apps/origin-web/scripts/verify-record.mjs:203`) unless `--now` gives another time or
+(`apps/origin-web/scripts/verify-record.mjs:209`) unless `--now` gives another time or
 `--now-from-record` uses the record's own `observed_at`.
 
 ## 10. Replay
@@ -314,7 +314,7 @@ format revision: a signed signer label, and the handling of a foreign `alg`.
 
 ## 12. Re-check it yourself
 
-From a clone of this repository, with Node 20.6 or newer and nothing to install:
+From a clone of this repository, with Node (tested on 22 and 25) and nothing to install:
 
 ```bash
 node apps/origin-web/scripts/verify-record.mjs record.json

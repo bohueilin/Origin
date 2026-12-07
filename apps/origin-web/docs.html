@@ -122,7 +122,7 @@
 
           <section class="dx-step" id="terminal" aria-labelledby="step-terminal">
             <h2 id="step-terminal">3. Re-check it in a terminal</h2>
-            <p>You need git and Node 20.6 or newer (tested on 22 and 25); there is nothing to install. The re-check command runs Origin's own verifier code, the code /verify runs, from a clone of Origin's repository, so it is a second way to run that code, not a separate check.</p>
+            <p>You need git and Node (tested on 22 and 25); there is nothing to install. The re-check command runs Origin's own verifier code, the code /verify runs, from a clone of Origin's repository, so it is a second way to run that code, not a separate check.</p>
             <p>From an empty folder, clone the repository, then run the command on your record; record.json stands for the path to the file you downloaded and edited, for example ../record.json if you saved it in that folder.</p>
             <div class="dx-cmd">
               <pre class="dx-pre"><code id="cmd-clone" data-run><span>git</span> <span>clone</span> <span>https:/</span><wbr><span>/</span><wbr><span>github.com/</span><wbr><span>bohueilin/</span><wbr><span>Origin.git</span> <span>origin</span> <span>&amp;&amp;</span> <span>cd</span> <span>origin</span></code>
@@ -214,7 +214,7 @@ What this establishes: Do not rely on this record: the unsigned envelope content
 <tr><td>NOT VERIFIABLE</td><td>2</td><td>This verifier could not check it at all; nothing was verified.</td></tr>
 <tr><td>UNRECOGNIZED</td><td>3</td><td>Not a format this verifier knows; nothing was verified.</td></tr>
 <tr><td></td><td>0</td><td>UNTRUSTED, with --accept-untrusted</td></tr>
-<tr><td></td><td>64</td><td>a usage error, or Node older than 20.6</td></tr>
+<tr><td></td><td>64</td><td>a usage error, or a Node without module.registerHooks</td></tr>
 </tbody></table>
 <!-- generated:verdicts end -->
           </section>

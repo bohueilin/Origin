@@ -127,7 +127,7 @@ page groups them. One part differs: where the page draws a scorecard for a repro
 counts beside the re-run, and a rating), the command prints the verifier's one-line result. It runs Origin's own verifier code, the same module the page runs, so it is a
 second way to run that code, not a separate implementation. It makes no network request.
 
-Setup: a clone of this repository and Node 20.6 or newer (tested on 22 and 25). No install: a
+Setup: a clone of this repository and Node (tested on 22 and 25). No install: a
 small resolve hook (`scripts/lib/workspace-resolve.mjs`) finds the workspace packages from the
 script's own location. From the repository root:
 

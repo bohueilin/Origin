@@ -11,16 +11,22 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { OTHER_EXITS, VERDICTS } from './lib/verdictTerms.mjs'
+import { resolve as workspaceResolve } from './lib/workspace-resolve.mjs'
 
 const USAGE = 64
 const HERE = dirname(fileURLToPath(import.meta.url))
+// Importing this file (the parity gate does) runs nothing and installs no hook.
+const IS_COMMAND = Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 
-// The feature the hook needs, not a version number (module.register arrived in Node 20.6).
-if (typeof module.register !== 'function') {
-  console.error('verify-record needs Node 20.6 or newer.')
-  process.exit(USAGE)
+// Run as a command, the hook goes in before the verifier's modules load. registerHooks is
+// process-wide, so an importer keeps its own resolution. The check names the API, not a version.
+if (IS_COMMAND) {
+  if (typeof module.registerHooks !== 'function') {
+    console.error('verify-record needs module.registerHooks, which this Node does not provide.')
+    process.exit(USAGE)
+  }
+  module.registerHooks({ resolve: workspaceResolve })
 }
-module.register('./lib/workspace-resolve.mjs', import.meta.url)
 
 const { NotVerifiable, KIND_LABELS, parseArtifact, verifyArtifact } = await import('../src/verify/detect.mjs')
 const { GROUP_TITLES, codeWords, groupReport, lineLabel } = await import('../src/verify/reportGroups.mjs')
@@ -36,8 +42,8 @@ const HELP = `Usage:
   node apps/origin-web/scripts/verify-record.mjs --selftest
 
 Runs the checks /verify runs, with the same code, and prints the page's lines; where the page
-draws a scorecard for a reproduced result, this prints the verifier's one-line result. Needs Node
-20.6 or newer; tested on 22 and 25. No install, no network.
+draws a scorecard for a reproduced result, this prints the verifier's one-line result. Tested on
+Node 22 and 25. No install, no network.
 
 A record is fresh for the window it declares (30 days for a record made on /reference-check).
 After that it reads VOID; pass --now to check it as of another time.
@@ -226,5 +232,4 @@ async function main() {
   process.exit(result.exit)
 }
 
-// Importing this file (the parity gate does) runs nothing.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main()
+if (IS_COMMAND) await main()

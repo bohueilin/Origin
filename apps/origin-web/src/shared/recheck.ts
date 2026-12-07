@@ -9,7 +9,7 @@ export const RECHECK_BUILD = typeof __ORIGIN_RECHECK__ === 'undefined' ? { cli: 
 
 /** The sentence beside the control. `file` says what record.json stands for on this page. */
 export const recheckHint = (file: string) =>
-  `The re-check command runs Origin's own verifier code, the code /verify runs, from a clone of Origin's repository in a terminal; record.json stands for ${file}. It needs git and Node 20.6 or newer, and nothing to install.`
+  `The re-check command runs Origin's own verifier code, the code /verify runs, from a clone of Origin's repository in a terminal; record.json stands for ${file}. It needs git and Node (tested on 22 and 25), and nothing to install.`
 
 /** The record exactly as the download writes it, so a copy and a download are the same bytes. */
 export const recordText = (record: unknown) => JSON.stringify(record, null, 2)

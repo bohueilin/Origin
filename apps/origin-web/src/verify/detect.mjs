@@ -28,6 +28,7 @@ import { keyThumbprint, verifySigil } from '@origin/verifier-core/sigil'
 import { verifyCredential } from '@origin/verifier-core/crucible'
 import { verifyReceiptInBatch } from '@origin/verifier-core/merkleBatch'
 import { verifyActionRunEvidence } from '@origin/verifier-core/action-run-evidence'
+import { LOOKALIKE_TABLE } from './traceNameTable.mjs'
 import { NOT_TESTED, replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -442,15 +443,40 @@ function verifyReceiptArtifact(receipt) {
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
 export const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
-// Origin's trace names are printable ASCII. A name with any other character (a letter from another
-// script, a fullwidth or math form, a dash other than "-", an invisible character) cannot be told
-// apart from TR-A002 by eye, so it is checked against the published digest as a TR-A002 claim. An
-// ASCII name reads as TR-A002 once trimmed and upper-cased, with the letter O read as zero.
-const readsAsTrA002 = (name) =>
-  typeof name === 'string' && (/[^\x20-\x7E]/.test(name) || name.trim().toUpperCase().replaceAll('O', '0') === 'TR-A002')
+// A trace's artifact name is in one of four classes, decided in this order (Release 8, O20):
+// - unsupported: present but not text, empty, holding a control character, only white space, or
+//   only invisible characters. Type and control characters are checked before any normalization.
+// - reserved: reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters and the
+//   invisible code points below, with every dash and the minus sign read as "-", ignoring case.
+// - lookalike: not reserved, but reads as TR-A002 once each character Unicode lists as confusable
+//   with T, R, A, 0, 2, O or "-" (traceNameTable.mjs, generated from a pinned Unicode file) is
+//   read as that character.
+// - ordinary: any other name, judged by the chain checks only.
+// An absent name is none of these: the trace is checked as it always was. The fold works on a copy;
+// the name in the input is never rewritten. A glyph outside the table reads as an ordinary name.
+const INVISIBLE = /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\u{E0100}-\u{E01EF}]/gu
+const foldName = (name) => name.normalize('NFKC').replace(INVISIBLE, '').replace(/[\p{Pd}\u2212]/gu, '-').toUpperCase().trim()
+const skeleton = (folded) => [...folded].map((c) => LOOKALIKE_TABLE.get(c.codePointAt(0)) ?? c).join('')
+const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+
+/** The class of a trace's artifact name, and for an unsupported name the reason, as the report states it. */
+export function classifyTraceName(name) {
+  if (name === undefined) return { class: 'absent' }
+  const unsupported = (reason) => ({ class: 'unsupported', reason })
+  if (typeof name !== 'string' || /\p{Cs}/u.test(name)) return unsupported('the artifact name is not text')
+  if (name === '') return unsupported('the artifact name is empty')
+  const control = /\p{Cc}/u.exec(name)
+  if (control) return unsupported(`the artifact name contains a control character (${hexPoint(control[0])})`)
+  if (name.trim() === '') return unsupported('the artifact name is only white space')
+  const folded = foldName(name)
+  if (folded === '') return unsupported('the artifact name is only invisible characters')
+  if (folded === 'TR-A002') return { class: 'reserved' }
+  if (skeleton(folded) === skeleton('TR-A002')) return { class: 'lookalike' }
+  return { class: 'ordinary' }
+}
 // A name's code points as U+XXXX, at most 40, so a visitor can see what the name really is.
 const codePoints = (name) => {
-  const all = [...name].map((c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
+  const all = [...name].map(hexPoint)
   return all.slice(0, 40).join(' ') + (all.length > 40 ? ' …' : '')
 }
 
@@ -511,8 +537,12 @@ function verifyTraceArtifact(trace) {
   if (at) throw malformed(`event ${at} is not a JSON object`)
   const v = verifyChain(trace)
   // A failed TR-A002 line voids the trace with no code; code 2 stays reserved for a chain break.
-  const isTrA002 = readsAsTrA002(trace.artifact) || trace.final_digest === TR_A002_FINAL_DIGEST
-  const published = isTrA002 ? trA002Lines(trace, v.ok) : traceLines(trace, v.ok)
+  const name = classifyTraceName(trace.artifact)
+  const isTrA002 = name.class === 'reserved' || name.class === 'lookalike' || (name.class !== 'unsupported' && trace.final_digest === TR_A002_FINAL_DIGEST)
+  // An unsupported name fails on its own line, so it is not also listed as an unchecked field.
+  const { artifact, ...unnamed } = trace
+  const published = name.class === 'unsupported' ? [bad('artifact', name.reason), ...traceLines(unnamed, v.ok)]
+    : isTrA002 ? trA002Lines(trace, v.ok) : traceLines(trace, v.ok)
   const failed = published.find((line) => line.tone === 'bad')
   const lines = [info('detected', 'EpisodeTrace (events[] + final_digest) → verifyChain, offline')]
   if (v.ok) {
@@ -524,7 +554,7 @@ function verifyTraceArtifact(trace) {
     for (const f of v.failures) lines.push(bad('code 2', `chain break — ${f}`))
   }
   lines.push(...published)
-  if (typeof trace.artifact === 'string') lines.push(info('artifact name', `checked code points: ${codePoints(trace.artifact)}`))
+  if (typeof trace.artifact === 'string' && trace.artifact !== '') lines.push(info('artifact name', `checked code points: ${codePoints(trace.artifact)}`))
   const valid = v.ok && !failed
   return {
     kind: 'trace',
@@ -534,7 +564,7 @@ function verifyTraceArtifact(trace) {
     headline: !v.ok
       ? `Episode hash chain is broken (${v.failures.length} failure${v.failures.length === 1 ? '' : 's'}) — the log was altered after sealing.`
       : failed
-        ? `TR-A002 is void: ${failed.text}. The hash chain itself verifies.`
+        ? `${name.class === 'unsupported' ? 'This trace' : 'TR-A002'} is void: ${failed.text}. The hash chain itself verifies.`
         : 'Episode hash chain verifies end-to-end and is sealed.',
     lines,
     scope: valid

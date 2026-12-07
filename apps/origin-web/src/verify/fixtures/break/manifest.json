@@ -297,6 +297,27 @@
       "verify_tr_a002_exit": 1
     },
     {
+      "file": "trace-name-accented.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VALID",
+      "first_failed": null,
+      "exit": 0
+    },
+    {
+      "file": "trace-name-cjk.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VALID",
+      "first_failed": null,
+      "exit": 0
+    },
+    {
+      "file": "trace-name-line-break.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "VOID",
+      "first_failed": "artifact",
+      "exit": 1
+    },
+    {
       "file": "proto-constructor-keys.json",
       "now": "2026-11-20T13:00:00.000Z",
       "verdict": "UNRECOGNIZED",

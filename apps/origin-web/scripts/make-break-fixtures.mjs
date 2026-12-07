@@ -112,6 +112,11 @@ export async function generate(outDir) {
   LOOKALIKES.forEach((name, i) => add(`tr-a002-lookalike-${String(i + 1).padStart(2, '0')}.json`, json(fixtureTrace(rechained(PUBLISHED, name)))))
   add('tr-a003-rechained.json', json(fixtureTrace(rechained(PUBLISHED, 'TR-A003'))))
   add('tr-a002-renamed-tr-a003.json', json(fixtureTrace({ ...structuredClone(PUBLISHED), artifact: 'TR-A003' })))
+  // Release 8, O20: an accented and a CJK name are ordinary names (VALID on an intact chain); a
+  // name with a line break is unsupported (VOID on its own line).
+  add('trace-name-accented.json', json(fixtureTrace(rechained(PUBLISHED, '\u00C9pisode 1'))))
+  add('trace-name-cjk.json', json(fixtureTrace(rechained(PUBLISHED, '\u8F68\u8FF9 1'))))
+  add('trace-name-line-break.json', json(fixtureTrace(rechained(PUBLISHED, 'TR-A002\n'))))
 
   add('proto-constructor-keys.json', '{"__proto__":{"pubkey_jwk":{},"signature":"x","payload_digest":"y"},"constructor":{"prototype":{"verdict":"VALID"}},"receipt":{"__proto__":{"receipt_digest":"0"}}}\n')
   add('deep-nesting.json', `{"receipt_digest":"${'0'.repeat(64)}","nested":${'['.repeat(10000)}${']'.repeat(10000)}}\n`)

@@ -167,6 +167,7 @@ What this establishes: Do not rely on this record: the unsigned envelope content
               <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
             </div>
             <p>One file can get different exits from the two commands in the repository, because they answer different questions: <code>verify-record</code> asks whether a record's checks pass, and for a trace whether its hash chain re-derives; <code>apps/origin-web/scripts/verify-tr-a002.mjs</code> asks whether a file is the published TR-A002 trace. A re-chained copy of TR-A002 renamed TR-A003 reads VALID in <code>verify-record</code>, because its chain re-derives (for an unsigned trace, VALID means only that), and exits 1 in <code>verify-tr-a002.mjs</code>.</p>
+            <p>A trace whose name reads as TR-A002 (another case, another dash, an invisible character, or a look-alike letter from another script) reads VOID unless it is exactly TR-A002 with the published digest; a name that is empty, not text, or holds a control character reads VOID; any other name, in any script, is checked by its chain alone and shown with its code points.</p>
           </section>
 
           <section class="dx-step" aria-labelledby="step-format">

@@ -58,6 +58,11 @@ Use [CUTOVER.md](CUTOVER.md) for the full checklist. At minimum:
    runtime configuration version, and smoke-test evidence.
 5. Roll back through the same protected path if a launch threshold fails.
 
+A release build fails unless its stamp names the full 40-character commit
+(`apps/origin-web/scripts/check-release-pins.mjs`, the last step of `npm run build`). The deploy
+workflow stamps 7 characters today, so a dispatch fails at its build step until the workflow
+writes the full commit.
+
 Never paste secrets into source, artifacts, workflow inputs, or `VITE_*` variables.
 Source completion is not authority to deploy, and a successful upload is not proof
 of production correctness.

@@ -1,4 +1,4 @@
-// The last build step: writes the script hashes into dist/_headers from the built HTML.
+// The last build step that writes files: writes the script hashes into dist/_headers from the built HTML.
 // Runs after every HTML rewrite, so the hashes match the bytes that are served. A built page that
 // gets the strict policy (no named rule detaches it) has each classic or module inline script
 // hashed; an inline event handler, a javascript: link or a script from another host on such a page

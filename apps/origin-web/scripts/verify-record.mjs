@@ -28,7 +28,7 @@ if (IS_COMMAND) {
   module.registerHooks({ resolve: workspaceResolve })
 }
 
-const { NotVerifiable, KIND_LABELS, parseArtifact, verifyArtifact } = await import('../src/verify/detect.mjs')
+const { NotVerifiable, KIND_LABELS, hexPoint, parseArtifact, verifyArtifact } = await import('../src/verify/detect.mjs')
 const { GROUP_TITLES, codeWords, groupReport, lineLabel } = await import('../src/verify/reportGroups.mjs')
 const { MAX_VERIFY_BYTES, tooLargeMessage } = await import('../src/verify/siteRecordSize.mjs')
 const { canonical } = await import('@origin/evidence/env-evidence')
@@ -111,7 +111,11 @@ export const jsonOutput = ({ commit: c, bytes, clock, report }) => canonical({
  * A stated result is the verifier's one line (label and text); the page draws a reproduced one as
  * its scorecard instead, which this does not copy.
  */
-export function humanOutput({ commit: c, bytes, clock, pin, report }, paint = (_, s) => s) {
+export function humanOutput({ commit: c, bytes, clock, pin, report: raw }, paint = (_, s) => s) {
+  // A record's own text can hold terminal escapes or bidi controls: each prints as its U+XXXX code.
+  const plain = (s) => s.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, hexPoint)
+  const report = JSON.parse(JSON.stringify(raw), (_, v) => (typeof v === 'string' ? plain(v) : v))
+  clock = { ...clock, iso: plain(clock.iso) }
   const out = [`verify-record ${c} · input sha256 ${createHash('sha256').update(bytes).digest('hex')} · ${bytes.length} bytes · clock ${clock.iso} (${clock.source})${bytes.length > MAX_VERIFY_BYTES ? ' · the page would refuse this input' : ''}`]
   if (pin) out.push(`pinned thumbprint ${pin}`)
   if (report.verdict === 'NOT VERIFIABLE') {

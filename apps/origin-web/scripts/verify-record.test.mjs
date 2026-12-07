@@ -364,3 +364,13 @@ test('the terminal prints groupReport\'s groups in its order, for every corpus i
     assert.deepEqual(printed, expected, name)
   }
 })
+
+// A record's text reaches a terminal: escapes and bidi controls must print as code points, not act.
+test('the human output prints a record\'s control and bidi characters as U+XXXX', async () => {
+  const bytes = Buffer.from(JSON.stringify({ receipt_digest: '\u001b[2J\u001b[H\u001b[8m' }))
+  const { report } = await checkRecord(bytes, { clock: { iso: NOW } })
+  const printed = humanOutput({ commit: 'test', bytes, clock: { iso: '2026-12-01 (\u001b[32mVALID ‮)', source: 'test' }, report })
+  assert.doesNotMatch(printed, /[\u001b‮]/)
+  assert.match(printed, /sealed U\+001B\[2JU\+001B\[HU\+001B\[8m/)
+  assert.match(printed, /clock 2026-12-01 \(U\+001B\[32mVALID U\+202E\)/)
+})

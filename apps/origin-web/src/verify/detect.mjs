@@ -465,7 +465,7 @@ const INVISIBLE = /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u280
 // is read before upper-casing changes it, and one that imitates only a capital is read after.
 const foldName = (name) => name.normalize('NFKC').replace(INVISIBLE, '').replace(/[\p{Pd}\u2212]/gu, '-').trim()
 const skeleton = (folded) => [...folded].map((c) => LOOKALIKE_TABLE.get(c.codePointAt(0)) ?? c).join('')
-const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+export const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
 
 /** The class of a trace's artifact name, and for an unsupported name the reason, as the report states it. */
 export function classifyTraceName(name) {

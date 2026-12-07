@@ -70,3 +70,31 @@ test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, bot
   // No replay ran after a failed integrity check, so there is no score table.
   expect(card.score).toBe(0)
 })
+
+test('C1: a hand-edited 1.1.0 record at 375 x 812 keeps both digests open and both summaries in the first screen', async ({ page }) => {
+  await page.goto('/verify')
+  await expect(page.locator('#verify-root .skel')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Signed browser policy evaluation (untrusted)', exact: true }).click()
+  await expect(box(page)).not.toHaveValue('')
+  // An edit by hand, not the tamper box: one field changes and nothing is re-signed.
+  const record = JSON.parse(await box(page).inputValue())
+  expect(record.schema_version).toBe('1.1.0')
+  record.outcome_attestation.attester = 'edited by hand'
+  await box(page).fill(JSON.stringify(record, null, 2))
+  await page.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(page.getByRole('status', { name: 'Verification result' }).locator('.vfy-verdict b')).toHaveText('VOID')
+
+  const card = await page.evaluate(() => {
+    const result = document.querySelector('.vfy-result')!
+    const top = result.getBoundingClientRect().top
+    const open = [...result.querySelectorAll('.vfy-log li')].filter((li) => !li.closest('.vfy-group'))
+    return {
+      summaries: [...result.querySelectorAll('.vfy-group > summary')].map((el) => el.getBoundingClientRect().bottom - top),
+      openLabels: open.map((li) => li.querySelector('b')!.textContent),
+    }
+  })
+  expect(card.summaries).toHaveLength(2)
+  for (const s of card.summaries) expect(s).toBeLessThanOrEqual(812)
+  const at = card.openLabels.indexOf('digest')
+  expect(card.openLabels.slice(at, at + 3)).toEqual(['digest', 'stated digest', 'recomputed digest'])
+})

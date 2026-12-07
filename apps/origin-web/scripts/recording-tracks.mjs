@@ -33,7 +33,7 @@ export function vttFor(run, seconds) {
 }
 
 // Movie duration from the MP4 'mvhd' box (version 0: 32-bit fields, version 1: 64-bit).
-export function mp4Seconds(buf) {
+function mp4Seconds(buf) {
   const at = buf.indexOf('mvhd')
   if (at < 0) throw new Error('mp4 without mvhd')
   const v1 = buf[at + 4] === 1

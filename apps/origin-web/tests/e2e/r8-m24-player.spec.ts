@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Release 8, M24.5: the recording player. With preload none, Chromium ignores a click on the
 // picture until the recording has loaded, so the tray script plays it on that first click. Space
-// on the focused player still toggles once (the browser's own handling, not doubled). A recording
+// or Enter on the focused player still toggles once (the browser's own handling, not doubled). A recording
 // that does not load shows one status line in the tray and opens the provenance disclosure.
 
 const RECORDINGS: [route: string, shot: string][] = [['/', 'shot01'], ['/verify', 'shot01'], ['/over-grant', 'shot02'], ['/reference-check', 'shot04']]
@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 const paused = (page: Page, shot: string) => page.locator(`video[poster*="${shot}-"]`).evaluate((el: HTMLVideoElement) => el.paused)
 
 for (const [route, shot] of RECORDINGS) {
-  test(`r8 M24.5: on ${route} a click on the picture plays and pauses, and Space toggles once`, async ({ page }) => {
+  test(`r8 M24.5: on ${route} a click on the picture plays and pauses, and Space and Enter each toggle once`, async ({ page }) => {
     const mp4: string[] = []
     page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('.mp4')) mp4.push(r.url()) })
     for (const [width, height] of VIEWPORTS) {
@@ -43,6 +43,12 @@ for (const [route, shot] of RECORDINGS) {
       await page.keyboard.press('Space')
       await page.waitForTimeout(300)
       expect(await paused(page, shot), `${where}: one Space press pauses`).toBe(true)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(300)
+      expect(await paused(page, shot), `${where}: one Enter press plays`).toBe(false)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(300)
+      expect(await paused(page, shot), `${where}: one Enter press pauses`).toBe(true)
     }
   })
 

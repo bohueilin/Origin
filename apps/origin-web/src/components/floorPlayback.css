@@ -59,10 +59,9 @@
    header, and square on a phone, so the framed floor fills it without wide empty wings or
    bands. The explicit min-height also keeps the drawn canvas from propping the box open while
    it shrinks. */
-/* .pg3d-held is the same box, empty, until the 3D view loads (ProvingGroundPage.tsx). */
-.pg3d :is(.pg3d-canvas, .pg3d-held) { height: auto; aspect-ratio: 17 / 10; min-height: 520px; max-height: calc(100vh - 110px); }
+.pg3d .pg3d-canvas { height: auto; aspect-ratio: 17 / 10; min-height: 520px; max-height: calc(100vh - 110px); }
 @media (max-width: 640px) {
-  .pg3d :is(.pg3d-canvas, .pg3d-held) { aspect-ratio: 1; min-height: 0; }
+  .pg3d .pg3d-canvas { aspect-ratio: 1; min-height: 0; }
 }
 
 /* Release 8, M3: playback controls and the tick readout, shared by the 2D and 3D views. */
@@ -79,7 +78,7 @@
 :is(.sim-controls, .pg3d-controls) button:is(:hover, :active) { transform: none; }
 /* The hover look is for a pointer that can hover, over a button that can act: a touch screen
    keeps :hover on the last button tapped, where the look would read as a selected state. The 3D
-   buttons' own hover rules (ProvingGround3D.css) say so themselves. The 2D buttons are .btn, whose hover
+   buttons' own hover rules (App.css) say so themselves. The 2D buttons are .btn, whose hover
    comes from sheets other pages share (home.css, App.css), so their resting look is restated
    here for a button with nothing to do and for a screen with no hovering pointer. */
 .sim-controls .btn[aria-disabled="true"]:hover { background: var(--panel-2); border-color: var(--con-line); box-shadow: none; }

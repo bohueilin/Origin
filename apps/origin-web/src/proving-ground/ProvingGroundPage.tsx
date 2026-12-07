@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '../shared/product-workspace.css'
 import { ReflectAlign } from '../components/ReflectAlign'
 import { MultiRobotSim } from '../components/MultiRobotSim'
+import { ProvingGround3D } from '../components/ProvingGround3D'
 import { starterUnderstanding } from './starterFloor'
 import { fleetReadiness } from './fleetReadiness'
 import { FloorCountStrip } from './FloorCountStrip'
@@ -22,8 +23,6 @@ import { verifyHref } from '../shared/shareLink'
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
-
-type View3D = typeof import('../components/ProvingGround3D').ProvingGround3D
 
 const VERDICT_DOT: Record<string, string> = { finish: '#0f7a57', escalate: '#8a5800', refuse: '#b23a30' } // the site's --verify / --warn / --danger tokens
 
@@ -46,22 +45,6 @@ export function ProvingGroundPage() {
   const [signing, setSigning] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
-  // The 3D view (three.js and its own stylesheet) loads only when the playback section comes
-  // within one viewport; until then an empty frame of the canvas's size holds its place. No
-  // Suspense: its reveal waits on a timer, which a test's paused clock would hold.
-  const playbackRef = useRef<HTMLDivElement | null>(null)
-  const [near, setNear] = useState(() => !('IntersectionObserver' in window))
-  const [ProvingGround3D, setProvingGround3D] = useState<View3D | null>(null)
-  useEffect(() => {
-    const section = playbackRef.current
-    if (near || !section) return
-    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setNear(true) }, { rootMargin: '100% 0px' })
-    io.observe(section)
-    return () => io.disconnect()
-  }, [near])
-  useEffect(() => {
-    if (near && view === '3d' && !ProvingGround3D) void import('../components/ProvingGround3D').then((m) => setProvingGround3D(() => m.ProvingGround3D))
-  }, [near, view, ProvingGround3D])
   const signRef = useRef<HTMLButtonElement | null>(null)
   const downloadRef = useRef<HTMLButtonElement | null>(null)
   // Set when signing ends with focus still on Sign; Download takes it once it has rendered.
@@ -144,7 +127,7 @@ export function ProvingGroundPage() {
       </div>
 
       {/* 2 · Watch the SAME floor in 2D / 3D — descriptive playback of the deployment */}
-      <div className="pg-stage pg-section" id="pg-playback" tabIndex={-1} ref={playbackRef}>
+      <div className="pg-stage pg-section" id="pg-playback" tabIndex={-1}>
         <div className="pg-stage__bar">
           <div><p className="pg-h">02 · Watch the playback</p><h2>The floor you just drew.</h2></div>
           <div className="pg-toggle" role="group" aria-label="Playback view">
@@ -154,9 +137,7 @@ export function ProvingGroundPage() {
         </div>
         {view === '2d'
           ? <MultiRobotSim siteMap={siteMap} embodiment={embodiment} initialTick={startTick} onTick={noteTick} verdictLabel={uniformVerdict ? episodes[0]?.evaluation.verdict : 'mixed per robot type — see episodes below'} />
-          : ProvingGround3D
-            ? <ProvingGround3D siteMap={siteMap} embodiment={embodiment} domain={domain} initialTick={startTick} onTick={noteTick} />
-            : <div className="pg3d"><div className="pg3d-held" /></div>}
+          : <ProvingGround3D siteMap={siteMap} embodiment={embodiment} domain={domain} initialTick={startTick} onTick={noteTick} />}
         <p className="pg-note">
           The animation is <b>descriptive</b> — robot placements drive what you watch, never the verdict.
           The deterministic oracle scores the floor's geometry and robot types; move every robot and the

@@ -86,9 +86,6 @@ test('the inspect control comes after the playback, in the markup and on screen'
   // With the button in view the results card already starts just below it, so being in view
   // proves nothing: the click itself must bring the card up the window.
   await inspect.scrollIntoViewIfNeeded()
-  // The 3D view loads once the playback above comes near (M18.2) and is taller than its held
-  // frame; let it mount before measuring, or it lands during the click's scroll.
-  await expect(page.locator('#pg-playback').locator('.pg3d-canvas canvas, .sim-grid').first()).toBeAttached()
   const resultsTop = () => page.locator('#pg-results').evaluate((el) => el.getBoundingClientRect().top)
   const before = await resultsTop()
   await inspect.click()

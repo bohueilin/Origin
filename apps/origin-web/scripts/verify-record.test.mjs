@@ -275,7 +275,7 @@ test('the generator, run into a scratch folder, gives the same files and the sam
   }
 })
 
-// O17: every verdict under every flag combination. UNTRUSTED exits 4 unless --accept-untrusted;
+// Exit codes: every verdict under every flag combination. UNTRUSTED exits 4 unless --accept-untrusted;
 // the printed verdict never changes; --strict is accepted and changes nothing; the two together, in
 // either order, are a usage error; and no other verdict becomes exit 0.
 test('the exit contract: every verdict, every flag, both orders', async () => {

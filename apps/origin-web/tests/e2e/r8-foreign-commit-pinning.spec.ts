@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { recheckCommand } from '../../src/shared/recheck'
 import { releaseCommit } from '../../scripts/lib/pinning.mjs'
 
-// Release 8, O18 pinning: a record that names another commit, and a command to fetch it, is checked
+// Release 8, release pinning: a record that names another commit, and a command to fetch it, is checked
 // on /verify. The page requests nothing that names that commit or its host, and the re-check
 // command it copies names only this build's commit (none on a local build). The record command's
 // side is scripts/pinning.test.mjs.

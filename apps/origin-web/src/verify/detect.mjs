@@ -449,7 +449,7 @@ function verifyReceiptArtifact(receipt) {
 const TR_A002_CHECKED = new Set(['artifact', 'event_count', 'sandbox', 'events', 'final_digest', 'log_digest'])
 // The published chain's final_digest: a copy whose unchained `artifact` field was renamed is still checked.
 export const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
-// A trace's artifact name is in one of four classes, decided in this order (Release 8, O20):
+// A trace's artifact name is in one of four classes, decided in this order (Release 8):
 // - unsupported: present but not text, empty, holding a control character, only white space, or
 //   only invisible characters. Type and control characters are checked before any normalization.
 // - reserved: reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters and the

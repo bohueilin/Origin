@@ -1,4 +1,4 @@
-// node --test scripts/pinning.test.mjs (Release 8, O18): a release build pins /docs's clone command
+// node --test scripts/pinning.test.mjs (Release 8, release pinning): a release build pins /docs's clone command
 // and its format and schema links to the stamped 40-character commit, scripts/check-release-pins.mjs
 // finds anything left unpinned, and a record that names another commit makes the record command
 // neither fetch nor run that commit.

@@ -42,7 +42,7 @@
   html body .site-footer__nav a { padding: 11px 0; }
 }
 
-/* Release 8, B4: while the booking dialog is open the page behind it does not scroll, and the
+/* Release 8: while the booking dialog is open the page behind it does not scroll, and the
    gutter stays, so nothing behind the backdrop shifts sideways when the scrollbar goes. */
 html:has(#lead-modal[open]) { overflow: hidden; scrollbar-gutter: stable; }
 #lead-modal { overscroll-behavior: contain; }

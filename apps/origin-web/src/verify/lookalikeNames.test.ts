@@ -7,7 +7,7 @@ import { makeExample } from './examples.mjs'
 import { LOOKALIKE_TABLE, SOURCE } from './traceNameTable.mjs'
 import { LOOKALIKES, rechained } from '../../scripts/lib/lookalikeNames.mjs'
 
-// Release 8, O20: a trace's artifact name is unsupported, reserved, a look-alike or ordinary, in
+// Release 8, trace-name classes: a trace's artifact name is unsupported, reserved, a look-alike or ordinary, in
 // that order. Every check states its verification time; a trace has no freshness window, so the
 // time changes nothing, and wall-clock freshness is tested in freshnessBoundaries.test.ts.
 const NOW = { now: '2026-12-01T00:00:00.000Z' }

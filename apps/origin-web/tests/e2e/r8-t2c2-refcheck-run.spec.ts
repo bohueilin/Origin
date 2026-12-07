@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// Release 8, T2C2 (M10.1 to M10.5), bars B2 and B3 at 375 x 812.
-// B2: from home, at most two presses to a result. The /reference-check hero has its own Run
+// Release 8, T2C2 (M10.1 to M10.5), at 375 x 812.
+// From home, at most two presses to a result. The /reference-check hero has its own Run
 // control inside the first screen; it runs the settings shown below and moves focus to the
 // result, whose count reads "N of 12".
-// B3: the result card reads without "lift", "unbounded", "baseline", "envelope" or "credential",
+// The result card reads without "lift", "unbounded", "baseline", "envelope" or "credential",
 // after every preset in both scenarios and after Change a tool. Its plain line compares the run
 // with the Permissive preset; a full Least-privilege match says why and what that preset scores.
 
@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 const BANNED = /\b(lift|unbounded|baseline|envelope|credential)s?\b/i
 const hero = (page: Page) => page.locator('.product-hero').getByRole('button', { name: 'Run the reference check', exact: true })
 
-test('release 8 T2C2 (B2): two presses from home to a focused result, at 375 x 812', async ({ page }) => {
+test('release 8 T2C2: two presses from home to a focused result, at 375 x 812', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   // Press 1: the home hero's settled action.
@@ -95,7 +95,7 @@ test('release 8 T2C2 (M10.1): the hero control is in the first screen at four si
   }
 })
 
-test('release 8 T2C2 (B3): the result card reads without the banned words, at 375 x 812', async ({ page }) => {
+test('release 8 T2C2: the result card reads without the banned words, at 375 x 812', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/reference-check')
   const card = page.locator('.rc-output')

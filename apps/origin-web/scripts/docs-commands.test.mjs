@@ -144,7 +144,7 @@ test('every /docs command runs verbatim in a copy with no install, and every out
   }
 })
 
-// Release 8, O24: each edit step 2 lists reads as the break fixture that makes that edit, with the
+// Release 8, re-signing cases: each edit step 2 lists reads as the break fixture that makes that edit, with the
 // verdict the page names and the check it says fails. Re-signing does not always give VOID.
 test('step 2 names, for each edit, the verdict and failed check its break fixture gives', async () => {
   const { checkRecord, firstFailed } = await import('./verify-record.mjs')
@@ -160,7 +160,7 @@ test('step 2 names, for each edit, the verdict and failed check its break fixtur
   assert.ok(items.some(([, edit, verdict]) => /re-sign it/.test(edit) && verdict === 'UNTRUSTED'))
 })
 
-// Plan 5.3, battery step: what the hash shows, and what it does not.
+// Battery step: what the hash shows, and what it does not.
 test('step 3 says what the battery hash shows and what it does not', () => {
   const step = HTML.match(/<p>The battery is the 12 synthetic requests[^\n]*<\/p>/)[0]
   assert.match(step, /the hash equals the record's <code>subject\.environment_digest<\/code>/)

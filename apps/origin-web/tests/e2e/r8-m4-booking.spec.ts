@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-// Release 8, M4.3 (owner decision O16, 2026-12-05), bar B4: one press on Book opens the booking
+// Release 8, M4.3 (decided 2026-12-05): one press on Book opens the booking
 // dialog from /reference-check, /brief, /trust, /proof and /app. Each link goes to /?book;
 // the home script opens the dialog on arrival and drops the marker from the address. The
 // dialog's fields compute to 16 px (an iPhone zooms into a focused field set smaller).
@@ -19,7 +19,7 @@ const sizeFor = (project: string) => project.startsWith('mobile') ? { width: 375
 const ROUTES = ['/reference-check', '/brief', '/trust', '/proof', '/app']
 
 for (const motion of ['reduce', 'no-preference'] as const) for (const route of ROUTES) {
-  test(`B4: one press on Book opens the booking dialog from ${route} (motion ${motion})`, async ({ page, baseURL }, info) => {
+  test(`one press on Book opens the booking dialog from ${route} (motion ${motion})`, async ({ page, baseURL }, info) => {
     await page.emulateMedia({ reducedMotion: motion })
     await page.setViewportSize(sizeFor(info.project.name))
     await page.goto(route)
@@ -36,7 +36,7 @@ for (const motion of ['reduce', 'no-preference'] as const) for (const route of R
   })
 }
 
-test('B4: the dialog fields compute to 16 px, and a reload of the booking address does not reopen it', async ({ page }) => {
+test('the dialog fields compute to 16 px, and a reload of the booking address does not reopen it', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/?book')
   await expect(page.locator('#lead-modal')).toHaveAttribute('open', '')
@@ -49,7 +49,7 @@ test('B4: the dialog fields compute to 16 px, and a reload of the booking addres
 })
 
 // While the dialog is open the page behind it does not scroll; once it closes, the same wheel does.
-test('B4: the page behind the open booking dialog does not scroll', async ({ page }, info) => {
+test('the page behind the open booking dialog does not scroll', async ({ page }, info) => {
   await page.setViewportSize(sizeFor(info.project.name))
   await page.goto('/?book')
   await expect(page.locator('#lead-modal')).toHaveAttribute('open', '')

@@ -1,17 +1,21 @@
-// How /verify lays out a report's lines (plain ESM, so a terminal printer can share it): every
-// failed line stays open, in the report's order; passed checks and everything else (lines that
-// say what was not checked, and information lines) fold into two groups. The report is not
-// reordered or changed.
+// How /verify lays out a report's lines (plain ESM, so scripts/verify-record.mjs prints the same
+// groups): every failed line stays open, in the report's order, and so do the stated and recomputed
+// digests a failed digest prints; passed checks and everything else (lines that say what was not
+// checked, and information lines) fold into two groups. The report is not reordered or changed.
 import { KIND_LABELS } from './detect.mjs'
 
 export const GROUP_TITLES = { checked: 'Checked', notes: 'Not checked, and notes' }
 
+// The two values a failed digest prints (the report gives them only then).
+export const isDigestValue = (line) => line.label === 'stated digest' || line.label === 'recomputed digest'
+
 export function groupReport(report) {
   const { lines } = report
+  const open = (line) => line.tone === 'bad' || isDigestValue(line)
   return {
-    open: lines.filter((line) => line.tone === 'bad'),
+    open: lines.filter(open),
     checked: lines.filter((line) => line.tone === 'ok'),
-    notes: lines.filter((line) => line.tone !== 'bad' && line.tone !== 'ok'),
+    notes: lines.filter((line) => !open(line) && line.tone !== 'ok'),
   }
 }
 

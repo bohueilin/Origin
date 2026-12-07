@@ -72,7 +72,7 @@ const pageView = (page: Page) => page.evaluate((): View => {
     result,
     headline: root.querySelector('p.section__lede')?.textContent ?? null,
     lines: [...root.querySelectorAll('.vfy-log li')].map((li) =>
-      `${li.querySelector('.vfy-pill')!.className.match(/vfy-pill--(\w+)/)![1]} ${li.querySelector(':scope > span:not(.vfy-pill)')!.textContent}`),
+      `${li.querySelector('.vfy-pill')!.className.match(/vfy-pill--(\w+)/)![1]} ${[...li.querySelectorAll(':scope > span:not(.vfy-pill)')].map((s) => s.textContent).join('')}`),
     scope: [...root.querySelectorAll('p.vfy-note')].find((p) => p.querySelector('b')?.textContent === 'What this establishes:')?.textContent ?? null,
   }
 })

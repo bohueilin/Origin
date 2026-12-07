@@ -920,10 +920,10 @@ test('wave 4a: home sub-heading, #problem comparison and the fold at 375x812', a
 
 // ── Wave 4b: offer terms, contact lines and copy control ──
 // The /reference-check Book card states the offer and a mailto line (no copy control, so the
-// verdict stays the page's only status) and books from the home #offer section. The home
-// lead dialog links the privacy policy and makes no storage claim.
+// verdict stays the page's only status) and, since O16 (2026-12-05), opens the home booking
+// dialog in one press. The home lead dialog links the privacy policy and makes no storage claim.
 
-test('wave 4b: the /reference-check Book card states the offer, a mailto line and books from /#offer', async ({ page }) => {
+test('wave 4b: the /reference-check Book card states the offer, a mailto line and opens the booking dialog', async ({ page }) => {
   await page.goto('/reference-check')
   await runReferenceCheck(page)
   await expect(page.getByRole('status')).toContainText('synthetic decisions match the oracle')
@@ -937,10 +937,10 @@ test('wave 4b: the /reference-check Book card states the offer, a mailto line an
   await expect(card.locator('button, [data-copy]')).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveCount(1)
   const book = card.getByRole('link', { name: 'Book an Agent Evidence Review', exact: true })
-  await expect(book).toHaveAttribute('href', '/#offer')
+  await expect(book).toHaveAttribute('href', '/?book')
   await book.click()
-  await expect(page).toHaveURL(/\/#offer$/)
-  await expect(page.locator('#offer')).toHaveCount(1)
+  await expect(page.locator('#lead-modal')).toHaveAttribute('open', '')
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test('wave 4b: the home lead dialog links the privacy policy and makes no storage claim', async ({ page }) => {

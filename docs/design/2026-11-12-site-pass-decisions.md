@@ -138,7 +138,7 @@ Any fee is a later decision.
 
 **Contact.** The address `bohueilin@originphysicalai.com` appears as plain text and a mailto link on `/`, `/trust`, `/proof` and the `/reference-check` Book card, and the first three show it without JavaScript.
 - **Copy control:** on the first three pages, a "Copy address" control appears only when the browser offers a clipboard. It is styled as a text link, so each section keeps one filled action. It sends nothing to analytics.
-- **`/reference-check` Book card:** its heading now reads "Need more than this browser demo?", because the review produces a written report, not an evaluation. Its Book link goes to the offer.
+- **`/reference-check` Book card:** its heading now reads "Need more than this browser demo?", because the review produces a written report, not an evaluation. Its Book link went to the offer until the owner's decision O16 of 2026-12-05 reversed that: it now opens the booking dialog in one press, as the Book links on `/brief`, `/trust`, `/proof` and `/app` do. Each goes to `/?book`; the home page opens its dialog on arrival and drops the marker from the address, so a reload or a shared link does not reopen it. The marker carries no personal data. The dialog's fields are 16 px (an iPhone zooms into a focused field set smaller), set in a bundled stylesheet with the existing token; the shared home stylesheet is unchanged.
 
 **Lead dialog.** The dialog's note no longer says leads are stored with a database provider. It now reads "Sent over TLS to Origin; see the privacy policy. No spam.", with a link to the privacy policy.
 

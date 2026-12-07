@@ -26,3 +26,8 @@
   outline: 3px solid var(--signal);
   outline-offset: 2px;
 }
+
+/* Release 8, M4.3: 16 px fields, because an iPhone zooms into a focused field set smaller. */
+#lead-form .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  font-size: var(--fs-16);
+}

@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net'
 
 const CUTS: Record<string, string[]> = {
   '/reference-check': ['<a href="/#demo"', '<a href="/trust"', '<button type="button" class="site-header__burger"'],
-  '/brief': ['<a href="/#demo"', '<a href="/trust"', '<button type="button" class="site-header__burger"', 'href="/#offer">Book'],
+  '/brief': ['<a href="/#demo"', '<a href="/trust"', '<button type="button" class="site-header__burger"', 'href="/?book">Book'],
 }
 
 for (const width of [1280, 375]) test(`release 8 T2A: /brief and /reference-check do not move when painted mid-arrival, at ${width}`, async ({ page, baseURL }, testInfo) => {

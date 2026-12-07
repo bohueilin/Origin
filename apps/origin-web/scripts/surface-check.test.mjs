@@ -8,14 +8,15 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, wri
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PROVING_GROUND_MAX_BYTES, PUBLIC_ROUTES, SHARED_STYLESHEETS, checkSurface, unlinkedFiles } from './surface-check.mjs'
+import { PROVING_GROUND_MAX_BYTES, PUBLIC_ROUTES, SECURITY_POLICY, SHARED_STYLESHEETS, checkSurface, unlinkedFiles } from './surface-check.mjs'
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..')
 const NOW = Date.parse('2026-11-30T12:00:00Z')
 const DAY = 86_400_000
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 8)
 
-/** A minimal build: the real _headers and security.txt, one clean chunk per route, versioned links. */
+/** A minimal build: the real _headers and security.txt, one clean chunk per route, versioned links,
+ * and the real /trust report line. */
 function fixture() {
   const dist = mkdtempSync(join(tmpdir(), 'surface-'))
   mkdirSync(join(dist, 'assets'))
@@ -26,6 +27,7 @@ function fixture() {
   writeFileSync(join(dist, 'assets/page-a1.js'), 'console.log("page")')
   const link = `<link rel="stylesheet" href="/lab-shell.css?v=${hash(join(dist, 'lab-shell.css'))}" />`
   for (const route of PUBLIC_ROUTES) writeFileSync(join(dist, `${route}.html`), `<head>${link}<script type="module" src="/assets/page-a1.js"></script></head>`)
+  appendFileSync(join(dist, 'trust.html'), readFileSync(join(WEB, 'trust.html'), 'utf8').match(/<p\b[^>]*id="report-a-flaw"[^>]*>[\s\S]*?<\/p>/)[0])
   return dist
 }
 // The shipped Expires sits between 30 days and a year after the fixture's build date.
@@ -114,6 +116,39 @@ test('security.txt: Expires within 30 days, a year out, or a missing field fails
   const path = join(dist, '.well-known/security.txt')
   writeFileSync(path, readFileSync(path, 'utf8').replace(/^Canonical: .*\n/m, ''))
   assert.match(checkSurface(dist, NOW).join('\n'), /no Canonical field/)
+})
+
+// Release 8, M17.3: one role mailbox in security.txt, on /trust and in SECURITY.md, and a Policy line
+// naming the repository's SECURITY.md.
+const edit = (path, from, to) => writeFileSync(path, readFileSync(path, 'utf8').replace(from, to))
+const PERSONAL_BOX = 'someone@originphysicalai.com'
+
+test('security.txt without the Policy line, or with another Policy, fails', () => {
+  let dist = fixture()
+  edit(join(dist, '.well-known/security.txt'), /^Policy: .*\n/m, '')
+  assert.match(checkSurface(dist, NOW).join('\n'), /security\.txt has no "Policy: https:\/\/github\.com\/bohueilin\/Origin\/blob\/main\/SECURITY\.md" line/)
+  dist = fixture()
+  edit(join(dist, '.well-known/security.txt'), SECURITY_POLICY, 'https://example.com/policy')
+  assert.match(checkSurface(dist, NOW).join('\n'), /has no "Policy: /)
+})
+
+test('a non-role mailbox in security.txt, on /trust or in SECURITY.md fails', () => {
+  let dist = fixture()
+  edit(join(dist, '.well-known/security.txt'), 'security@', 'someone@')
+  let problems = checkSurface(dist, NOW).join('\n')
+  assert.match(problems, /has no "Contact: mailto:security@originphysicalai\.com" line/)
+  assert.match(problems, /security\.txt names someone@originphysicalai\.com, not the role mailbox/)
+  dist = fixture()
+  edit(join(dist, 'trust.html'), />security@originphysicalai\.com</, `>${PERSONAL_BOX}<`)
+  assert.match(checkSurface(dist, NOW).join('\n'), /the \/trust report line names someone@originphysicalai\.com, not the role mailbox/)
+  dist = fixture()
+  edit(join(dist, 'trust.html'), /<p\b[^>]*id="report-a-flaw"[\s\S]*$/, '')
+  assert.match(checkSurface(dist, NOW).join('\n'), /trust\.html has no #report-a-flaw line/)
+  const repo = mkdtempSync(join(tmpdir(), 'surface-repo-'))
+  dist = fixture()
+  assert.match(checkSurface(dist, NOW, repo).join('\n'), /SECURITY\.md is missing/)
+  writeFileSync(join(repo, 'SECURITY.md'), readFileSync(join(WEB, '../../SECURITY.md'), 'utf8').replace('security@', 'someone@'))
+  assert.match(checkSurface(dist, NOW, repo).join('\n'), /SECURITY\.md names someone@originphysicalai\.com, not the role mailbox/)
 })
 
 test('the unlinked /factoryceo files coming back fails', () => {

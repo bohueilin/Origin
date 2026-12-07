@@ -2,6 +2,7 @@
 // ship in the client bundle; the admin API key never leaves the server / CLI).
 // Auth is optional: if the env values are absent the client is null and the app
 // runs fully anonymously (floor plans stay in localStorage).
+import './zodJitless' // must stay before the SDK import
 import { createClient } from '@insforge/sdk'
 
 const url = (import.meta.env.VITE_INSFORGE_URL as string | undefined)?.trim()

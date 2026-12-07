@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:client": "vite",
-    "build": "tsc -b && vite build && node scripts/batteries.mjs",
+    "build": "tsc -b && vite build && node scripts/batteries.mjs && node scripts/csp-hashes.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "node server/main.ts",
@@ -31,6 +31,8 @@
     "test:e2e": "playwright test",
     "test:e2e:fonts": "node scripts/e2e-fonts.mjs",
     "test:e2e:engines": "node scripts/e2e-engines.mjs",
+    "test:csp": "playwright test --config playwright.csp.config.ts",
+    "csp:check": "node --test scripts/csp-route-matrix.test.mjs",
     "og:generate": "node scripts/generate-og-card.mjs",
     "og:cards": "node scripts/og-cards.mjs",
     "og:cards:check": "node scripts/og-cards.mjs --check",

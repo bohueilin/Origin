@@ -34,6 +34,9 @@ document.querySelectorAll<HTMLElement>('[data-year]').forEach((el) => {
   el.textContent = String(new Date().getFullYear())
 })
 
+/* ---------- /brief print button (bound here: no inline handler under the script policy) ---------- */
+document.querySelector('[data-print]')?.addEventListener('click', () => window.print())
+
 /* ---------- sticky header elevation ---------- */
 const header = document.querySelector<HTMLElement>('.site-header')
 if (header) {

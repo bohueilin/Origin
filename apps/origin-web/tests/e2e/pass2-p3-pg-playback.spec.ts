@@ -68,7 +68,6 @@ test('the 2D playback carries the editor axes, aligned with its cells and reacha
 })
 
 test('robot names sit beside their glyphs on a paper backing, never on a robot or another name', async ({ page }) => {
-  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install()
   await open2D(page)
@@ -130,7 +129,6 @@ test('2D and 3D give each fleet one colour, and no retired teal or blue tone rem
 })
 
 test('every robot keeps its name in a packed corner: beside it when a side is free, else inside its cell', async ({ page }) => {
-  test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   // A paused clock moves the playback one step per runFor, so every frame is checked.
   await page.clock.install()

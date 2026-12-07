@@ -803,7 +803,6 @@ async function expectHeld(page: Page, how: 'click' | 'tap' | 'keys', at: string)
 }
 for (const [width, height] of [[375, 812], [768, 1024], [1280, 800], [1919, 998]] as const) test(`release 8 M2: a request's button stays put when it is clicked or keyed at ${width} px, with and without scroll anchoring`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  test.slow()
   await page.setViewportSize({ width, height })
   await expectHeld(page, 'click', `${width} px`)
   await expectHeld(page, 'keys', `${width} px`)

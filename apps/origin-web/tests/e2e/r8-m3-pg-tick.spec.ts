@@ -118,7 +118,6 @@ const sim = (page: Page, name: string) => page.locator('.sim-controls').getByRol
 const pg3d = (page: Page, name: string) => page.locator('.pg3d-controls').getByRole('button', { name, exact: true })
 
 test('M3: in 2D the readout at every tick is the plan\'s state and the state the grid draws', async ({ page }) => {
-  test.setTimeout(120_000)
   const { plan, last, items } = await starterPlan()
   expect(last, 'the starter plan has ticks to step through').toBeGreaterThan(5)
   await open2D(page)
@@ -268,7 +267,6 @@ async function expectReadoutIsPicture(page: Page, what: string, itemBoxes?: numb
 }
 
 test('M3: in 3D the readout is the picture after a Step, after a Pause mid-move and after Back to tick 0, and matches the plan', async ({ page }) => {
-  test.setTimeout(120_000)
   const { plan, last } = await starterPlan()
   await open3D(page)
   const opened = await expectReadoutIsPicture(page, 'on load')
@@ -433,7 +431,6 @@ test('M3: Reset view returns the default framing after a drag, and a later resiz
 const ARM = 2
 
 test('M3: an arm in 3D reads its start cell with a note under the table, across its pick; 2D reads the plan\'s cell', async ({ page }) => {
-  test.setTimeout(120_000)
   const { plan } = await starterPlan()
   const arm = plan.robots[ARM], carryFrom = arm.carryingAt.indexOf(true)
   expect(carryFrom, 'the tick the arm starts carrying').toBeGreaterThan(0)
@@ -469,7 +466,6 @@ test('M3: an arm in 3D reads its start cell with a note under the table, across 
 // A paused robot's facing is the tick's alone: paused during its first move it faces as on
 // load, and a paused arm stops its sweep at rest (0), however long it played.
 test('M3: in 3D a view paused during the first move, and a paused arm, face as the tick alone says', async ({ page }) => {
-  test.setTimeout(120_000)
   const { plan } = await starterPlan()
   await open3D(page, () => makeArm(page, plan.robots[ARM].start))
   const opened = await drawn3D(page)
@@ -503,7 +499,6 @@ async function loneRobotPlan() {
 }
 
 test('M3: with no robot placed, 2D says so; 3D names the robot it draws with a dash and a note, and its readout is the picture', async ({ page }) => {
-  test.setTimeout(120_000)
   const starter = await starterPlan()
   const { plan, floorItems } = await loneRobotPlan()
   const lone = plan.robots[0], carryFrom = lone.carryingAt.indexOf(true)
@@ -575,6 +570,7 @@ const layout = (page: Page) => page.evaluate(() => {
 
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px no control, readout line or anything below moves through every 2D tick and each 3D press, and the new buttons are 44 x 44`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+  // Slow: a layout read after every 2D tick and each 3D press, 13 to 37 s here, longest at 768 px and wider.
   test.setTimeout(120_000)
   const { last } = await starterPlan()
   await page.setViewportSize({ width, height })
@@ -638,7 +634,6 @@ for (const [width, height] of WIDTHS) test(`M3: at ${width} px no control, reado
 
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px nothing moves in 3D as an arm picks, or as the robot drawn on a floor with none placed picks`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  test.setTimeout(120_000)
   const starter = await starterPlan()
   const arm = starter.plan.robots[ARM]
   await page.setViewportSize({ width, height })
@@ -683,6 +678,7 @@ for (const [width, height] of WIDTHS) test(`M3: at ${width} px nothing moves in 
 // keeps one length. Held here on the floor that changes the words most: one item walled in.
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px the 3D progress track and label keep their boxes when the label gains "not reached in this plan"`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+  // Slow: the 3D run is played to its end in 50 ms clock steps, 20 to 40 s here, longest at 768 px and wider.
   test.setTimeout(120_000)
   const { items } = await starterPlan()
   await page.setViewportSize({ width, height })
@@ -726,6 +722,7 @@ for (const [width, height] of WIDTHS) test(`M3: at ${width} px the 3D progress t
 const PHONES = WIDTHS.filter(([width]) => width <= 430)
 for (const [width, height] of PHONES) test(`M3: at ${width} px the editor readout keeps its height on every cell with every tool and robot type, and a press below it lands`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+  // Slow: every cell is visited with every tool and robot type, about 1.5 min here at each phone width.
   test.setTimeout(240_000)
   await page.setViewportSize({ width, height })
   await open2D(page)
@@ -877,7 +874,6 @@ const changes = (from: Look, to: Look) => Object.keys(from).filter((property) =>
 
 test('M3: on a touch screen a tapped playback button looks as it did before the tap, in 2D and in 3D', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chromium', 'a touch screen with no hover-capable pointer')
-  test.setTimeout(60_000)
   /** A tap on words that do nothing, so that no button is the last element tapped. */
   const elsewhere = () => page.locator('#pg-playback .pg-h').tap()
   /** Taps the button, waits for what the tap does, and lists what differs from `rest`. A button

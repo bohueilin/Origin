@@ -47,7 +47,6 @@ for (const width of [360, 375, 430, 768]) test(`M9.6: no word splits across line
 const ROUTES = ['/', '/trust', '/labs', '/brief', '/verify', '/over-grant', '/security', '/reference-check', '/reference-check-vs-runtime', '/simulation', '/operations', '/proving-ground', '/proof', '/app', '/capture', '/foundry', '/404.html', '/legal/privacy-policy.html', '/legal/terms-of-service.html']
 
 for (const width of [360, 375, 430]) test(`M9.7: a tap anywhere on the text of each line of a link lands on that link, on every route, at ${width} px`, async ({ page }) => {
-  test.setTimeout(180_000)
   await page.setViewportSize({ width, height: 800 })
   const mismatches: string[] = []
   for (const route of ROUTES) {
@@ -143,6 +142,7 @@ for (const width of [360, 375, 430]) test(`M9.7: four alignment faults are gone 
 // The brand's box now holds the name's height, so the name arriving moves nothing.
 const HEADER_PAGES = ['/', '/brief', '/app', '/labs', '/operations', '/over-grant', '/proof', '/proving-ground', '/security', '/reference-check-vs-runtime', '/simulation', '/reference-check', '/verify', '/trust']
 test('W03: the header brand stays put whether or not its name is there yet', async ({ page }) => {
+  // Slow: 84 page loads (14 pages at 6 widths), about 28 s here.
   test.setTimeout(120_000)
   for (const route of HEADER_PAGES) {
     for (const width of [1919, 1280, 761, 700, 375, 360]) {

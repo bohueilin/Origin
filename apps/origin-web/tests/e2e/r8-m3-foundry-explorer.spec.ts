@@ -173,6 +173,8 @@ test('M3: /foundry labels the check, keeps the synthetic label and opens with no
 })
 
 test('M3: for each of the 92 free cells the page shows what the oracle and the margin report return', async ({ page }) => {
+  // Slow: every one of the 92 cells is pressed and read; up to 28 s on a CI runner, 15 s here.
+  test.setTimeout(180_000)
   const { result, free, map } = await modules()
   const base = result(null)
   expect(free).toHaveLength(base.swept)

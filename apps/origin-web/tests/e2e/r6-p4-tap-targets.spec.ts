@@ -85,12 +85,12 @@ for (const route of ROUTES) {
   })
 }
 
-// The edges of the 601 to 760 px block in a11y.css, on one route that has buttons and footer
-// links: if the block is narrowed, one of these fails.
-for (const width of [601, 760]) {
-  test(`gate 7: /trust at ${width} x 375, every tap target is at least 44 x 44`, async ({ page }, testInfo) => {
+// The edges of the 601 to 760 px block in a11y.css, on /trust (buttons and footer links) and on
+// / (text links that cinematic.css sizes only up to 680 px): if the block is narrowed, one fails.
+for (const route of ['/trust', '/']) for (const width of [601, 760]) {
+  test(`gate 7: ${route} at ${width} x 375, every tap target is at least 44 x 44`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-    await open(page, '/trust', width, 375)
-    expect(await smallTargets(page), `targets under 44 x 44 on /trust at ${width} px`).toEqual([])
+    await open(page, route, width, 375)
+    expect(await smallTargets(page), `targets under 44 x 44 on ${route} at ${width} px`).toEqual([])
   })
 }

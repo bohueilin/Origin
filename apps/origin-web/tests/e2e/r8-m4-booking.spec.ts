@@ -47,3 +47,20 @@ test('B4: the dialog fields compute to 16 px, and a reload of the booking addres
   await expect(page.locator('#offer [data-open-lead]')).toBeVisible()
   await expect(page.locator('#lead-modal')).not.toHaveAttribute('open', '')
 })
+
+// While the dialog is open the page behind it does not scroll; once it closes, the same wheel does.
+test('B4: the page behind the open booking dialog does not scroll', async ({ page }, info) => {
+  await page.setViewportSize(sizeFor(info.project.name))
+  await page.goto('/?book')
+  await expect(page.locator('#lead-modal')).toHaveAttribute('open', '')
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  await page.mouse.move(10, 400)
+  await page.mouse.wheel(0, 600)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await scrollY()).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#lead-modal')).not.toHaveAttribute('open', '')
+  const before = await scrollY()
+  await page.mouse.wheel(0, 600)
+  await expect.poll(scrollY).not.toBe(before)
+})

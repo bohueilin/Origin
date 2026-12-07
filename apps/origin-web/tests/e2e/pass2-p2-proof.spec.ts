@@ -145,7 +145,7 @@ test('pass 2 phase 2: event 11 carries an ink frame, a tinted ground and a mono 
 const OFF_PALETTE = ['rgb(217, 164, 65)', 'rgb(47, 158, 111)', 'rgb(188, 204, 255)', 'rgb(237, 198, 194)', 'rgb(253, 245, 244)',
   'rgb(251, 243, 224)', 'rgb(236, 217, 173)', 'rgb(138, 86, 0)', 'rgb(209, 73, 91)', 'rgb(253, 241, 242)',
   'rgb(178, 58, 48)', 'rgb(138, 88, 0)', 'rgb(15, 122, 87)']
-const STATIC = '.tr2-flow li, .tr2-flow li *, .tr2-digest, .tr2-digest *, #ladder .rung, #ladder .rung *, .tr2why__tile, .tr2why__tile *, .proof__label'
+const STATIC = '.tr2-flow li, .tr2-flow li *, .trace-list li, .trace-list li *, .tr2-digest, .tr2-digest *, #ladder .rung, #ladder .rung *, .tr2why__tile, .tr2why__tile *, .proof__label'
 
 test('pass 2 phase 2: scripted events and static labels on /proof use no status colour and read without colour', async ({ page }) => {
   await page.goto('/proof')
@@ -195,10 +195,10 @@ test('pass 2 phase 2: scripted events and static labels on /proof use no status 
   // Stepping through the trace on request outlines scripted events in ink, not status colours.
   const step = page.locator('[data-trace-step]')
   for (let i = 0; i < trace.event_count; i += 1) await step.click()
-  await expect(page.locator('[data-diagram="trace"] svg:visible .is-stepped[data-trace-node]')).toHaveCount(trace.event_count)
+  await expect(page.locator('[data-diagram="trace"] .diagram-desktop .is-stepped[data-trace-node]')).toHaveCount(trace.event_count)
   await expect(page.locator('[data-trace-block]')).toBeVisible()
   await page.waitForTimeout(300) // the outline colour eases over 200 ms on request
-  const stepped = await painted('[data-diagram="trace"] svg:visible [data-trace-node] > rect, [data-trace-block]')
+  const stepped = await painted('[data-diagram="trace"] svg:visible [data-trace-node] > rect, [data-trace-block], .trace-list li')
   for (const off of OFF_PALETTE) expect(stepped, off).not.toContain(off)
 })
 

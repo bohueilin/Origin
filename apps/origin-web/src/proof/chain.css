@@ -1,0 +1,16 @@
+/* Release 8, M23.1: below 641 px the TR-A002 drawing gives way to a compact list of the same
+   events (number, action, tool, verdict and the first 8 characters of the hash), below the
+   step control. Event 11 carries its words and a heavier frame, not a colour. */
+.evidence-diagram .trace-list { display: none; }
+@media screen and (max-width: 640px) {
+  .evidence-diagram[data-diagram="trace"] .diagram-scroll { display: none; }
+  .evidence-diagram .trace-list { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .trace-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; padding: 8px 12px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; font-size: var(--fs-14); line-height: 1.45; color: var(--ink); }
+  .trace-list__n { grid-column: 1; font-weight: 700; }
+  .trace-list__a, .trace-list__m { grid-column: 2; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-13); }
+  .trace-list__a { font-weight: 600; }
+  .trace-list__m { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-soft); }
+  .trace-list li[data-seq="11"] { border: 2px solid var(--ink); background: var(--paper-3); }
+  .trace-list__mark { grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; padding: 2px 8px; border: 1px solid var(--ink); border-radius: 3px; font-family: var(--font-mono); font-size: var(--fs-12); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .trace-list li.is-current { outline: 2px solid var(--ink); outline-offset: 2px; }
+}

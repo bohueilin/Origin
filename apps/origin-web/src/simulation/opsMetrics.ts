@@ -136,7 +136,7 @@ export const DEFAULT_TARGETS: OpsTargets = { min_utilization: 0.5, min_fulfilmen
 export interface OpsCredential {
   kind: 'fleet-operations-sla'
   passed: boolean
-  rsl_level: 'L0' | 'L1' | 'L2' | 'L3' | 'L4'
+  shift_tier: 'L0' | 'L1' | 'L2' | 'L3' | 'L4'
   reason: string
   targets: OpsTargets
   metrics: ShiftResult['totals']
@@ -149,7 +149,7 @@ export interface OpsCredential {
 export function verifyOperations(shift: ShiftResult, targets: OpsTargets = DEFAULT_TARGETS): OpsCredential {
   const t = shift.totals
   let passed: boolean
-  let level: OpsCredential['rsl_level']
+  let level: OpsCredential['shift_tier']
   let reason: string
 
   if (t.collision_events > targets.max_collisions) {
@@ -177,18 +177,21 @@ export function verifyOperations(shift: ShiftResult, targets: OpsTargets = DEFAU
   return {
     kind: 'fleet-operations-sla',
     passed,
-    rsl_level: level,
+    shift_tier: level,
     reason,
     targets,
     metrics: t,
     robots: shift.robots,
     digest_input: {
       kind: 'fleet-operations-sla',
+      evidence_lane: 'synthetic-demo',
+      execution_mode: 'simulated',
+      grants: 'none',
       robots: shift.robots,
       targets,
       totals: t,
       per_wave: shift.waves.map((w) => ({ wave: w.wave, seed: w.seed, verdict: w.verdict, utilization: w.metrics.fleet_utilization, orders: `${w.metrics.orders_fulfilled}/${w.metrics.orders_total}` })),
-      rsl_level: level,
+      shift_tier: level,
       passed,
     },
   }

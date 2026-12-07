@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const E2E = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'e2e')
+const TESTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests')
 const LIMIT = /\b(?:test|testInfo)\.setTimeout\(([^)]*)\)|\.configure\(.*\btimeout:\s*([^,}]*)|\btest\.slow\(/
 
 /**
@@ -26,9 +26,11 @@ function unexplained(name, text) {
 }
 
 test('every browser test limit of 60 s or more has a reason directly above it', () => {
-  const files = readdirSync(E2E).filter((f) => f.endsWith('.ts'))
-  assert.ok(files.length > 0, 'no browser test files found')
-  assert.deepEqual(files.flatMap((f) => unexplained(f, readFileSync(join(E2E, f), 'utf8'))), [])
+  for (const dir of ['e2e', 'csp', 'bundle']) {
+    const files = readdirSync(join(TESTS, dir)).filter((f) => f.endsWith('.ts'))
+    assert.ok(files.length > 0, `no browser test files found in tests/${dir}`)
+    assert.deepEqual(files.flatMap((f) => unexplained(`${dir}/${f}`, readFileSync(join(TESTS, dir, f), 'utf8'))), [])
+  }
 })
 
 test('the scan finds a long limit with no reason, and passes one with a reason or under 60 s', () => {

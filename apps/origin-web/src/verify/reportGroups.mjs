@@ -32,9 +32,12 @@ export const VERDICT_CODES = {
   trace: [[0, 'intact'], [2, 'chain tamper']],
 }
 
+// The words a code stands for in /verify's guide; undefined for a code the kind does not list.
+export const codeWord = (kind, code) => (VERDICT_CODES[kind] ?? []).find(([n]) => n === code)?.[1]
+
 // A code read beside its format, as "Origin Attestation code 1: payload tampered".
 export function codeWords(kind, code) {
-  const word = (VERDICT_CODES[kind] ?? []).find(([n]) => n === code)?.[1]
+  const word = codeWord(kind, code)
   return `${FORMAT_NAMES[kind] ?? KIND_LABELS[kind]} code ${code}${word ? `: ${word}` : ''}`
 }
 

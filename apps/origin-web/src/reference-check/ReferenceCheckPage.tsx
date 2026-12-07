@@ -24,7 +24,7 @@ import { PresetMatrixCard } from './PresetMatrixCard'
 import { fullMatchNote, iamRequest, pointsOverPermissive, supportRequest, type Scenario } from './presetMatrix'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { verifyHref } from '../shared/shareLink'
-import { VERDICT_CODES } from '../verify/reportGroups.mjs'
+import { codeWord } from '../verify/reportGroups.mjs'
 import { CopyControl } from '../shared/CopyControl'
 import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint, recordText } from '../shared/recheck'
 import {
@@ -36,8 +36,6 @@ interface AgentConfig { model: string; tools: string; context: string; harness: 
 
 const computeLevel = (verdicts: LicenseVerdict[]) => computeLicenseFromVerdicts(verdicts).level.id
 const short = (s: string) => (s ? `${s.slice(0, 10)}…` : '')
-// A legacy configuration-binding code in the words /verify's guide gives it.
-const codeWord = (code: number) => VERDICT_CODES.credential?.find(([n]) => n === code)?.[1] ?? 'unknown'
 
 interface RowResult { id: string; label: string; sub: string; yours: Decision; oracle: Decision; passed: boolean; catastrophic: boolean }
 // A miss is a row that is neither a match nor an over-grant; its direction is against the oracle.
@@ -364,7 +362,7 @@ export function ReferenceCheckPage() {
 
           {/* 4 · evidence + drift */}
           <p className="rc-step" id="rc-evidence" style={{ marginTop: 26 }}>04 · Keep the evidence</p>
-          <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. The legacy configuration binding re-verified locally: {codeWord(result.reVerifyCode)} (code {result.reVerifyCode}). This is not evidence that the named agent executed. Then change a tool to see the legacy configuration binding void: drift (code 4).</p>
+          <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. The legacy configuration binding re-verified locally: {codeWord('credential', result.reVerifyCode) ?? 'unknown'} (code {result.reVerifyCode}). This is not evidence that the named agent executed. Then change a tool to see the legacy configuration binding void: drift (code 4).</p>
           <div className="rc-actions">
             <button className="btn btn--primary btn--sm" onClick={() => download(result.evidence, result.downloadName)}>Download signed policy-evaluation evidence</button>
             <a className="btn btn--ghost btn--sm" href={result.verifyHref}>Re-verify it on /verify →</a>
@@ -391,7 +389,7 @@ export function ReferenceCheckPage() {
             <p className={`rc-hint ${result.driftCode === 0 ? '' : 'rc-hint--warn'}`} role="alert">
               {result.driftCode === 4
                 ? <><b>VOID (code 4) — config drift.</b> This demonstration re-checks the legacy configuration binding with an added tool (<code>payments.transfer</code>). The changed configuration no longer matches. The downloaded policy-evaluation record still holds the original inputs; it grants no execution authority.</>
-                : <>Re-checked against the drifted config → {codeWord(result.driftCode)} (code {result.driftCode}).</>}
+                : <>Re-checked against the drifted config → {codeWord('credential', result.driftCode) ?? 'unknown'} (code {result.driftCode}).</>}
             </p>
           ) : null}
           <p className="rc-hint">
@@ -421,7 +419,7 @@ export function ReferenceCheckPage() {
         <p className="rc-hint">This page only evaluates a selected policy against Origin’s synthetic battery. A design-partner evidence review can scope whether any authorized evaluation of an actual agent is appropriate.</p>
         <p className="rc-hint">An Agent Evidence Review starts from one action your agent would take, as you describe it. Send nothing confidential: no data agreement is in place yet. You receive a short written report naming the cases your reviewer would need to see and the evidence still missing. No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED. <span style={{ whiteSpace: 'nowrap' }}>45-minute</span> review session · no charge.</p>
         <p className="rc-hint">Or email <a href="mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review" style={{ overflowWrap: 'anywhere' }}>bohueilin@originphysicalai.com</a>. We reply within 2 working days.</p>
-        <div className="rc-actions"><a className="btn btn--ghost" href="/?book" data-analytics="refcheck_book_click">Book an Agent Evidence Review</a></div>
+        <div className="rc-actions"><a className="btn btn--ghost" href="/?book">Book an Agent Evidence Review</a></div>
       </div>
     </div>
   )

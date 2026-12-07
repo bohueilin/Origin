@@ -27,7 +27,8 @@ export function pinDocs(html, commit) {
  * clone command not followed by the checkout of `commit`; each page is read with its entities
  * decoded, and again without its tags, so a copy attribute and a command split into spans both
  * count. A script builds the record pages' command and format link from the build stamp
- * (src/shared/recheck.ts), so a script that holds either must hold `commit`.
+ * (src/shared/recheck.ts), so a script that holds either must hold `commit`, and no script may
+ * hold a format or schema link on `main`.
  */
 export function unpinned(files, commit) {
   const problems = []
@@ -35,6 +36,7 @@ export function unpinned(files, commit) {
   for (const { name, text } of files) {
     if (name.endsWith('.js')) {
       if (/verify-record\.mjs record\.json|\/docs\/RECORD_FORMAT\.md/.test(text) && !text.includes(commit)) problems.push(`${name}: builds the re-check command or the format link but does not hold ${commit}`)
+      if (FORMAT_ON_MAIN.test(text)) problems.push(`${name}: a format or schema link names main`)
       continue
     }
     for (const view of [decode(text), decode(text.replace(/<[^>]+>/g, ''))]) {

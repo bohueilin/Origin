@@ -18,6 +18,9 @@ const BREAK = join(APP, 'src/verify/fixtures/break')
 const DOCS = readFileSync(join(APP, 'docs.html'), 'utf8')
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const OTHER = 'fedcba9876543210fedcba9876543210fedcba98'
+const decode = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#10;/g, '\n')
+// The clone and record commands as /docs shows them, tags and entities removed.
+const shownCommand = (html) => ['cmd-clone', 'cmd-recheck'].map((id) => decode(html.match(new RegExp(`<code id="${id}"[^>]*>([\\s\\S]*?)</code>`))[1])).join('\n')
 
 test('only a release stamp with all 40 hex characters gives a commit to pin to', () => {
   assert.equal(releaseCommit({ source: 'release', commit: COMMIT }), COMMIT)
@@ -27,23 +30,25 @@ test('only a release stamp with all 40 hex characters gives a commit to pin to',
   }
 })
 
-test('a pinned /docs shows and copies the clone command with the checkout, and links the format and schema at the commit', async () => {
+test('a pinned /docs shows and copies the clone command with the checkout, and links the format and schema at the commit', () => {
   const pinned = pinDocs(DOCS, COMMIT)
-  const decode = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#10;/g, '\n')
-  const shown = ['cmd-clone', 'cmd-recheck'].map((id) => decode(pinned.match(new RegExp(`<code id="${id}"[^>]*>([\\s\\S]*?)</code>`))[1])).join('\n')
+  const shown = shownCommand(pinned)
   const copied = decode(pinned.match(/data-copy-of="cmd-clone cmd-recheck" data-copy="([^"]*)"/)[1])
   assert.equal(copied, shown)
-  // The record pages' module is TypeScript, which Node reads from 22.18 on.
-  if (process.features.typescript) {
-    const { recheckCommand } = await import('../src/shared/recheck.ts')
-    assert.equal(shown, recheckCommand(COMMIT))
-  }
   assert.ok(pinned.includes(`href="https://github.com/bohueilin/Origin/blob/${COMMIT}/docs/RECORD_FORMAT.md"`))
   assert.ok(pinned.includes(`href="https://github.com/bohueilin/Origin/blob/${COMMIT}/apps/origin-web/docs/schemas/action-run-evidence-1.1.0.schema.json"`))
   assert.deepEqual(unpinned([{ name: 'docs.html', text: pinned }], COMMIT), [])
   // Nothing else on the page changes.
   const checkout = ` <span>&amp;&amp;</span> <span>git</span> <span>checkout</span> <span>${COMMIT.slice(0, 20)}</span><wbr><span>${COMMIT.slice(20)}</span>`
   assert.equal(pinned.replace(checkout, '').replace(` &amp;&amp; git checkout ${COMMIT}`, '').replaceAll(COMMIT, 'main'), DOCS)
+})
+
+// The record pages' module is TypeScript, which Node reads from 22.18 on; an older Node reports a skip.
+test('the pinned /docs command is the one the record pages copy', { skip: !process.features.typescript && 'this Node does not read TypeScript' }, async () => {
+  const pinned = pinDocs(DOCS, COMMIT)
+  const shown = shownCommand(pinned)
+  const { recheckCommand } = await import('../src/shared/recheck.ts')
+  assert.equal(shown, recheckCommand(COMMIT))
 })
 
 test('the release check finds an unpinned /docs, a script without the commit, and a clone pinned to another commit', () => {
@@ -56,6 +61,9 @@ test('the release check finds an unpinned /docs, a script without the commit, an
   assert.deepEqual(unpinned([{ name: 'assets/x.js', text: script }], COMMIT), [`assets/x.js: builds the re-check command or the format link but does not hold ${COMMIT}`])
   assert.deepEqual(unpinned([{ name: 'assets/x.js', text: `${script};const c="${COMMIT}"` }], COMMIT), [])
   assert.deepEqual(unpinned([{ name: 'assets/y.js', text: 'export const unrelated = 1' }], COMMIT), [])
+  // A script that holds the commit (from the build define) but links the format on main.
+  const onMain = `const R={cli:!0,commit:"${COMMIT}"};const U="https://github.com/bohueilin/Origin/blob/main/docs/RECORD_FORMAT.md"`
+  assert.deepEqual(unpinned([{ name: 'assets/verify-x.js', text: onMain }], COMMIT), ['assets/verify-x.js: a format or schema link names main'])
 })
 
 // A record can carry any extra field. This one names another commit and a command to fetch it.

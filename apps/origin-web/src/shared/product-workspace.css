@@ -113,6 +113,9 @@
 .product-workspace .rc-toggle--select select { width: auto; max-width: 55%; padding: 9px; }
 .product-workspace .rc-verdict b { font-size: 34px; }
 .product-workspace .rc-verdict__meta { flex-basis: 100%; font-size: var(--fs-14); }
+/* On phones the score, its label and the meta line stack, and the score's line height already
+   leaves room below it: the 12 px gap meant for side-by-side items doubles it, row by row. */
+@media (max-width: 600px) { .product-workspace .rc-verdict { row-gap: 4px; } }
 .product-workspace .rc-card--cta { background: var(--paper-3); }
 /* Four workflow steps, one per panel; a tagged proposal; the table legend; the baseline comparison. */
 .rc-grid > .workspace-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }

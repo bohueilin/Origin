@@ -473,9 +473,10 @@ form?.addEventListener('submit', async (e) => {
 })
 
 // One-press booking (Release 8, M4.3): Book on another page goes to /?book and the dialog opens
-// on arrival. The marker carries no personal data and leaves the address at once, so a reload or
-// a shared link does not reopen the dialog. The address keeps no #offer either: set while the page
-// loads, a fragment makes Chromium take focus back from the dialog's first field.
+// on arrival. The marker carries no personal data and leaves the address at once, so a reload, or
+// a copy of the address after arrival, does not reopen the dialog. The address keeps no #offer
+// either: set while the page loads, a fragment makes Chromium take focus back from the dialog's
+// first field.
 if (dialog && new URLSearchParams(window.location.search).has('book')) {
   history.replaceState(history.state, '', window.location.pathname)
   const offerBook = document.querySelector<HTMLElement>('#offer [data-open-lead]')

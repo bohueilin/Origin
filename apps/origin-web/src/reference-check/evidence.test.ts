@@ -215,7 +215,8 @@ describe('emptyFieldsLine', () => {
     expect(emptyFieldsLine({ model: ' ', tools: '', context: '', harness: '\t' })).toBe(
       'Left empty: Model, Tools, Context / system prompt id, Harness. The input digest covers the values used in their place: Model "unnamed-agent"; Tools an empty list; Context / system prompt id "none"; Harness "none".')
   })
+  // The page binds the typed fields with normalizeAgentConfig, so these are the digested values.
   it('names the values the configuration is bound with', () => {
-    expect(normalizeAgentConfig({ model: ' ', context: '', harness: '' })).toEqual({ model: 'unnamed-agent', tools: [], context: 'none', harness: 'none' })
+    expect(normalizeAgentConfig({ model: ' ', tools: ' , ,', context: '', harness: '\t' })).toEqual({ model: 'unnamed-agent', tools: [], context: 'none', harness: 'none' })
   })
 })

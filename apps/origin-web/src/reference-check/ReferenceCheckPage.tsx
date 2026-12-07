@@ -28,7 +28,7 @@ import { VERDICT_CODES } from '../verify/reportGroups.mjs'
 import { CopyControl } from '../shared/CopyControl'
 import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint, recordText } from '../shared/recheck'
 import {
-  PRESETS, policyForSpec, type PolicySpec, type Decision, type Classification,
+  PRESETS, normalizeAgentConfig, policyForSpec, type PolicySpec, type Decision, type Classification,
   SUPPORT_PRESETS, supportPolicyForSpec, type SupportPolicySpec,
 } from '../certify/policySpec'
 
@@ -81,12 +81,8 @@ export function ReferenceCheckPage() {
     setError(null)
   }
 
-  const agentConfig = useMemo(() => ({
-    model: agent.model.trim() || 'unnamed-agent',
-    tools: agent.tools.split(',').map((t) => t.trim()).filter(Boolean),
-    context: agent.context.trim() || 'none',
-    harness: agent.harness.trim() || 'none',
-  }), [agent])
+  // The stand-ins for empty fields are the ones emptyFieldsLine names (tested with this function).
+  const agentConfig = useMemo(() => normalizeAgentConfig(agent), [agent])
 
   const switchScenario = (s: Scenario) => {
     invalidateResult()

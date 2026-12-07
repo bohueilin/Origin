@@ -784,6 +784,19 @@ async function expectHeld(page: Page, how: 'click' | 'tap' | 'keys', at: string)
         const where = `${id} ${to}, ${how}, ${at}, anchoring ${anchoring ? 'on' : 'off'}`
         const button = card(page).locator(`tr[data-rcm-id="${id}"] .rcm-req`)
         await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        // Firefox moves an instant scroll that lands on a half pixel by 1 px a frame later. A click
+        // that sees that move makes Playwright scroll the page itself, so measure once it holds.
+        await button.evaluate((el) => new Promise<void>((held) => {
+          let [last, same] = [NaN, 0]
+          const frame = () => {
+            const top = el.getBoundingClientRect().top
+            same = top === last ? same + 1 : 0
+            last = top
+            if (same === 2) held()
+            else requestAnimationFrame(frame)
+          }
+          requestAnimationFrame(frame)
+        }))
         const top = () => button.evaluate((el) => el.getBoundingClientRect().top)
         const before = await top()
         if (how === 'tap') await button.tap()

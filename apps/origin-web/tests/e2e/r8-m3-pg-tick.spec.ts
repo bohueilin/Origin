@@ -570,7 +570,7 @@ const layout = (page: Page) => page.evaluate(() => {
 
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px no control, readout line or anything below moves through every 2D tick and each 3D press, and the new buttons are 44 x 44`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  // Slow: a layout read after every 2D tick and each 3D press, 13 to 37 s here, longest at 768 px and wider.
+  // Slow: a layout read after every 2D tick and each 3D press, 17 to 66 s on a CI runner (13 to 37 s here), longest at 768 px and wider.
   test.setTimeout(120_000)
   const { last } = await starterPlan()
   await page.setViewportSize({ width, height })
@@ -678,7 +678,7 @@ for (const [width, height] of WIDTHS) test(`M3: at ${width} px nothing moves in 
 // keeps one length. Held here on the floor that changes the words most: one item walled in.
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px the 3D progress track and label keep their boxes when the label gains "not reached in this plan"`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  // Slow: the 3D run is played to its end in 50 ms clock steps, 20 to 40 s here, longest at 768 px and wider.
+  // Slow: the 3D run is played to its end in 50 ms clock steps, 13 to 48 s on a CI runner (20 to 40 s here), longest at 768 px and wider.
   test.setTimeout(120_000)
   const { items } = await starterPlan()
   await page.setViewportSize({ width, height })
@@ -722,7 +722,7 @@ for (const [width, height] of WIDTHS) test(`M3: at ${width} px the 3D progress t
 const PHONES = WIDTHS.filter(([width]) => width <= 430)
 for (const [width, height] of PHONES) test(`M3: at ${width} px the editor readout keeps its height on every cell with every tool and robot type, and a press below it lands`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  // Slow: every cell is visited with every tool and robot type, about 1.5 min here at each phone width.
+  // Slow: every cell is visited with every tool and robot type, 1.5 to 2.4 min on a CI runner (about 1.5 min here) at each phone width.
   test.setTimeout(240_000)
   await page.setViewportSize({ width, height })
   await open2D(page)

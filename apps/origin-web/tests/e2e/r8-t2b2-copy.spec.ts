@@ -112,7 +112,8 @@ test('T2B2.5: the copied record is the downloaded file, and the copied command r
     try {
       const env = { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: dir, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file://${REPO}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/bohueilin/Origin.git' }
       const out = spawnSync('/bin/bash', ['-c', block.replace('record.json', saved)], { cwd: dir, encoding: 'utf8', env })
-      expect(out.status, out.stderr).toBe(0)
+      // A reference-check record is UNTRUSTED, which exits 4 unless --accept-untrusted is given.
+      expect(out.status, out.stderr).toBe(4)
       expect(existsSync(join(dir, 'origin', 'node_modules')), 'nothing installed').toBe(false)
       expect(out.stdout).toMatch(/^UNTRUSTED · /m)
     } finally {

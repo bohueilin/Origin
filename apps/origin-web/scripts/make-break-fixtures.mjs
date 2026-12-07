@@ -43,9 +43,9 @@ async function keyPair(jwk) {
 }
 
 // The record /reference-check makes for the default support configuration and the Moderate
-// preset, as ReferenceCheckPage.run() builds it, with a fixed id and time.
-function moderateRecord(issuedAt, evidenceId) {
-  const selectedPolicy = SUPPORT_PRESETS.moderate.spec
+// preset (or another), as ReferenceCheckPage.run() builds it, with a fixed id and time.
+function moderateRecord(issuedAt, evidenceId, preset = 'moderate') {
+  const selectedPolicy = SUPPORT_PRESETS[preset].spec
   const policyFor = supportPolicyFromParameters(selectedPolicy)
   const rows = supportTasks.map((task) => {
     const yours = policyFor(task)
@@ -83,15 +83,20 @@ export async function freshModerateRecord(key) {
 export async function generate(outDir) {
   const [a, b] = await testKeys()
   const fresh = await freshModerateRecord(a)
-  const files = [] // [name, text, { now?, strict? }]
+  const files = [] // [name, text, { now?, strict?, acceptUntrusted? }]
   const add = (name, text, ...checks) => files.push([name, text, checks.length ? checks : [{}]])
 
-  add('record-moderate-fresh.json', json(fresh), {}, { strict: true }, { now: STALE_NOW })
+  add('record-moderate-fresh.json', json(fresh), {}, { strict: true }, { acceptUntrusted: true }, { now: STALE_NOW })
   const decisionEdited = structuredClone(fresh)
   decisionEdited.evaluation.decisions[0].decision = decisionEdited.evaluation.decisions[0].decision === 'allow' ? 'deny' : 'allow'
   add('record-decision-edited.json', json(decisionEdited))
   add('record-matched-edited-resigned.json', json(await resigned(fresh, b, (r) => { r.evaluation.summary.matched += 1 })))
-  add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true })
+  add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true }, { acceptUntrusted: true })
+  // Release 8, O24: a coordinated edit that still replays. The stated policy, its decisions, its
+  // summary and every digest over them are changed together (to the Least-privilege record's),
+  // then re-signed with another key: every check passes and the verdict is UNTRUSTED, not VOID.
+  const otherPolicy = moderateRecord(ISSUED, fresh.evidence_id, 'least-privilege')
+  add('record-policy-changed-resigned.json', json(await resigned(fresh, b, (r) => Object.assign(r, otherPolicy))))
   const issuerEdited = structuredClone(fresh)
   issuerEdited.signature.sigil.issuer = 'origin'
   add('record-issuer-label-edited.json', json(issuerEdited))
@@ -112,6 +117,11 @@ export async function generate(outDir) {
   LOOKALIKES.forEach((name, i) => add(`tr-a002-lookalike-${String(i + 1).padStart(2, '0')}.json`, json(fixtureTrace(rechained(PUBLISHED, name)))))
   add('tr-a003-rechained.json', json(fixtureTrace(rechained(PUBLISHED, 'TR-A003'))))
   add('tr-a002-renamed-tr-a003.json', json(fixtureTrace({ ...structuredClone(PUBLISHED), artifact: 'TR-A003' })))
+  // Release 8, O20: an accented and a CJK name are ordinary names (VALID on an intact chain); a
+  // name with a line break is unsupported (VOID on its own line).
+  add('trace-name-accented.json', json(fixtureTrace(rechained(PUBLISHED, '\u00C9pisode 1'))))
+  add('trace-name-cjk.json', json(fixtureTrace(rechained(PUBLISHED, '\u8F68\u8FF9 1'))))
+  add('trace-name-line-break.json', json(fixtureTrace(rechained(PUBLISHED, 'TR-A002\n'))))
 
   add('proto-constructor-keys.json', '{"__proto__":{"pubkey_jwk":{},"signature":"x","payload_digest":"y"},"constructor":{"prototype":{"verdict":"VALID"}},"receipt":{"__proto__":{"receipt_digest":"0"}}}\n')
   add('deep-nesting.json', `{"receipt_digest":"${'0'.repeat(64)}","nested":${'['.repeat(10000)}${']'.repeat(10000)}}\n`)
@@ -132,10 +142,11 @@ export async function generate(outDir) {
     if (trA002) {
       try { execFileSync(process.execPath, [resolve(HERE, 'verify-tr-a002.mjs'), path], { stdio: 'ignore' }); trExit = 0 } catch (e) { trExit = e.status }
     }
-    for (const { now = NOW, strict = false } of checks) {
-      const result = await checkRecord(Buffer.from(text, 'utf8'), { clock: { iso: now, name: 'the --now time' }, strict })
+    // --strict no longer changes an exit (UNTRUSTED exits 4 by default); its entries show it is still accepted.
+    for (const { now = NOW, strict = false, acceptUntrusted = false } of checks) {
+      const result = await checkRecord(Buffer.from(text, 'utf8'), { clock: { iso: now, name: 'the --now time' }, acceptUntrusted })
       fixtures.push({
-        file: name, now, ...(strict ? { strict } : {}), verdict: result.verdict, first_failed: firstFailed(result.report), exit: result.exit,
+        file: name, now, ...(strict ? { strict } : {}), ...(acceptUntrusted ? { accept_untrusted: true } : {}), verdict: result.verdict, first_failed: firstFailed(result.report), exit: result.exit,
         ...(trA002 ? { verify_tr_a002_exit: trExit } : {}),
       })
     }

@@ -1,11 +1,12 @@
-// A Node resolve hook, so scripts/verify-record.mjs runs from a plain copy of the repository with
-// no install: it maps @origin/evidence/<x> and @origin/verifier-core/<x> to packages/<pkg>/<x>.mjs,
-// found from this file's own location (never the current directory). The packages and
-// src/verify/detect.mjs stay byte-identical for the Vite build, which resolves them its own way.
+// A synchronous Node resolve hook (for module.registerHooks), so scripts/verify-record.mjs runs
+// from a plain copy of the repository with no install: it maps @origin/evidence/<x> and
+// @origin/verifier-core/<x> to packages/<pkg>/<x>.mjs, found from this file's own location (never
+// the current directory). The packages and src/verify/detect.mjs stay byte-identical for the Vite
+// build, which resolves them its own way.
 const PACKAGES = new URL('../../../../packages/', import.meta.url)
 const WORKSPACE = /^@origin\/(evidence|verifier-core)\/([^/]+)$/
 
-export async function resolve(specifier, context, next) {
+export function resolve(specifier, context, next) {
   const match = WORKSPACE.exec(specifier)
   if (!match) return next(specifier, context)
   const url = new URL(`${match[1]}/${match[2]}.mjs`, PACKAGES)

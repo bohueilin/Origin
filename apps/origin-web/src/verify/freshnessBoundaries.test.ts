@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { verifyArtifact } from './detect.mjs'
 import { makeExample } from './examples.mjs'
 
@@ -50,5 +50,23 @@ describe('W27: freshness at its boundaries', () => {
     expect(report.verdict).toBe('VOID')
     expect(report.failed?.check).toBe('freshness')
     expect(report.headline).toContain('30-day freshness window ended')
+  })
+})
+
+// Release 8, O20: the tests above (and every fixture test) state their clock. This one uses the
+// wall clock the way /verify does (new Date() at the moment of checking), with only Date faked.
+describe('freshness against the wall clock', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('a record made now is fresh by the wall clock, and VOID once the clock is 31 days later', async () => {
+    const record = await makeExample('action-run')
+    const fresh = await verifyArtifact(record, { now: new Date().toISOString() })
+    expect(fresh.verdict).toBe('UNTRUSTED')
+    expect(fresh.lines.find((l) => l.label === 'freshness')?.tone).toBe('ok')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 31 * DAY)
+    const stale = await verifyArtifact(record, { now: new Date().toISOString() })
+    expect(stale.verdict).toBe('VOID')
+    expect(stale.failed?.check).toBe('freshness')
   })
 })

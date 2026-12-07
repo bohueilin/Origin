@@ -103,12 +103,15 @@ export function regenerate(text) {
 }
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+// A break opportunity after a dot or hyphen inside a word, so a long token such as
+// module.registerHooks fits a 320 px screen without breaking the verdict words.
+const breakable = (html) => html.replace(/(?<=[a-z][.-])(?=[a-zA-Z])/g, '<wbr>')
 
 /** The verdict list as /docs shows it: one row per verdict, then the other exit codes. */
 export const renderVerdictsHtml = () => [
   '<table class="dx-table"><thead><tr><th scope="col">Verdict</th><th scope="col">Exit</th><th scope="col">Meaning</th></tr></thead><tbody>',
-  ...VERDICTS.map((v) => `<tr><td>${v.verdict}</td><td>${v.exit}</td><td>${escapeHtml(v.meaning)}</td></tr>`),
-  ...OTHER_EXITS.map((o) => `<tr><td></td><td>${o.exit}</td><td>${escapeHtml(o.when)}</td></tr>`),
+  ...VERDICTS.map((v) => `<tr><td>${v.verdict}</td><td>${v.exit}</td><td>${breakable(escapeHtml(v.meaning))}</td></tr>`),
+  ...OTHER_EXITS.map((o) => `<tr><td></td><td>${o.exit}</td><td>${breakable(escapeHtml(o.when))}</td></tr>`),
   '</tbody></table>',
 ].join('\n')
 

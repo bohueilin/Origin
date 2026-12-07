@@ -58,7 +58,7 @@ test('pass 2 phase 2: the verdict guide names each format with its VALID, VOID a
   const guide = page.getByRole('region', { name: 'How to read the verdict' })
   await expect(guide).toBeVisible()
   await expect(guide).toContainText('A code means something only beside its format: code 3 is a wrong signer on an Origin Attestation and a changed field on a ScoreReceipt.')
-  await expect(guide.locator('.vfy-guide__verdicts dt')).toHaveText(['VALID', 'UNTRUSTED', 'VOID'])
+  await expect(guide.locator('.vfy-guide__verdicts dt')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'NOT VERIFIABLE', 'UNRECOGNIZED'])
   await expect(guide.locator('.vfy-guide__verdicts dd').nth(1)).toHaveText('Action/Run Evidence only: intact, but signed by a key Origin has not published.')
 
   // One line per format, in the detection table's order and with its names.

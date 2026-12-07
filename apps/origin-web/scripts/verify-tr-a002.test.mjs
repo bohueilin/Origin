@@ -31,7 +31,7 @@ const editedCopy = (name, edit) => {
 
 // gates-all.sh reads the last "N passed" line as the suite's detail; node --test alone ends
 // on a duration line.
-const TOTAL = 5
+const TOTAL = 6
 let passed = 0
 after(() => {
   rmSync(TMP, { recursive: true, force: true })
@@ -100,6 +100,22 @@ test('a re-chained copy fails under every name (exit 1)', () => {
     assert.doesNotMatch(r.stdout, /TR-A002 hash chain verified/)
     assert.match(r.stdout, /^FAIL {2}final_digest is the published TR-A002 digest/m)
   }
+  passed += 1
+})
+
+// Release 8, O20: this command checks the fixed published identity and digest, independently of
+// the name classifier /verify and verify-record use.
+test('verify-tr-a002.mjs compares the exact name and the published digest and imports no classifier', () => {
+  const src = readFileSync(VERIFY, 'utf8')
+  assert.deepEqual(src.match(/^import .*$/gm), [
+    "import { createHash } from 'node:crypto'",
+    "import { readFileSync, realpathSync } from 'node:fs'",
+    "import { fileURLToPath } from 'node:url'",
+    "import { dirname, resolve } from 'node:path'",
+  ])
+  assert.doesNotMatch(src, /classifyTraceName|traceNameTable|detect\.mjs|import\(/)
+  assert.match(src, /check\('artifact is TR-A002', trace\.artifact === 'TR-A002'\)/)
+  assert.match(src, /check\('final_digest is the published TR-A002 digest', trace\.final_digest === PUBLISHED_DIGEST\)/)
   passed += 1
 })
 

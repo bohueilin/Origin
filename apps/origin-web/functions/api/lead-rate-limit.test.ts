@@ -65,8 +65,7 @@ describe('lead admission inside the one 8 s deadline', () => {
   })
   it('a deadline that ends during admission answers as admission unavailable', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    // As fetch does: reject at once when the signal has already aborted. On a slow machine the
-    // fake 8 s can pass while the real key hashing before the call is still running.
+    // As fetch does: reject at once when the signal has already aborted.
     const fetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => {
       if (init?.signal?.aborted) return reject(init.signal.reason)
       init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
@@ -80,14 +79,21 @@ describe('lead admission inside the one 8 s deadline', () => {
   })
 })
 
-// The same fake-clock helper as in lead.test.ts (a test file is not imported from another).
+// The fake-clock helper from lead.test.ts (a test file is not imported from another), plus a
+// wait for the first fetch. That file mocks admission; here the real one hashes before it calls.
 async function answered(pending: Promise<Response>): Promise<{ body: unknown; elapsed: number }> {
   const start = Date.now()
   let res: Response | undefined
   void pending.then((r) => { res = r })
+  const turn = () => new Promise((resolve) => setImmediate(resolve))
+  // Before its first fetch the handler does real work: it reads the body and hashes the address
+  // off-thread. Hold the fake clock until that call, or a slow machine spends the fake 8 s on it.
+  const giveUp = performance.now() + 4000
+  while (!res && !vi.mocked(fetch).mock.calls.length && performance.now() < giveUp) await turn()
+  if (!res && !vi.mocked(fetch).mock.calls.length) throw new Error('no fetch within 4 s of real time')
   for (let i = 0; i < 100 && !res; i++) {
     await vi.advanceTimersByTimeAsync(100)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turn()
   }
   if (!res) throw new Error('no answer within 10 s')
   return { body: await res.json(), elapsed: Date.now() - start }

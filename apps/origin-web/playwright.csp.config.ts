@@ -26,7 +26,8 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/docs`,
     env: { PORT: String(PORT), VITE_INSFORGE_URL, VITE_INSFORGE_ANON_KEY },
     reuseExistingServer: false,
-    // The start window includes the build (about 15 s here); no test's own limit changes.
-    timeout: 120_000,
+    // The start window includes the build (6 to 15 s measured here), so it is about four builds
+    // long; no test's own limit changes.
+    timeout: 60_000,
   },
 })

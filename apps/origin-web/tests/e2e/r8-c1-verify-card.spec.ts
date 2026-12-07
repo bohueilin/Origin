@@ -40,6 +40,7 @@ test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, bot
       firstFailed: bottom(failed[0]),
       failedVisible: failed.map((li) => !li.closest('.vfy-group') && li.checkVisibility()),
       summaries: [...result.querySelectorAll('.vfy-group > summary')].map(bottom),
+      summaryHeights: [...result.querySelectorAll('.vfy-group > summary')].map((el) => el.getBoundingClientRect().height),
       closedGroups: result.querySelectorAll('.vfy-group:not([open])').length,
       openLabels: open.map(label),
       digests: open.filter((li) => ['stated digest', 'recomputed digest'].includes(label(li)!))
@@ -54,6 +55,8 @@ test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, bot
   expect(card.failedVisible.every(Boolean)).toBe(true)
   expect(card.summaries).toHaveLength(2)
   for (const s of card.summaries) expect(s).toBeLessThanOrEqual(812)
+  // Each summary stays a 44 px target on a phone.
+  for (const h of card.summaryHeights) expect(h).toBeGreaterThanOrEqual(44)
   // Both digests read in the open list, right after the failed digest line, with both groups closed.
   expect(card.closedGroups).toBe(2)
   const at = card.openLabels.indexOf('digest')
@@ -90,13 +93,26 @@ test('C1: a hand-edited 1.1.0 record at 375 x 812 keeps both digests open and bo
     const result = document.querySelector('.vfy-result')!
     const top = result.getBoundingClientRect().top
     const open = [...result.querySelectorAll('.vfy-log li')].filter((li) => !li.closest('.vfy-group'))
+    const label = (li: Element) => li.querySelector('b')!.textContent
     return {
       summaries: [...result.querySelectorAll('.vfy-group > summary')].map((el) => el.getBoundingClientRect().bottom - top),
-      openLabels: open.map((li) => li.querySelector('b')!.textContent),
+      summaryHeights: [...result.querySelectorAll('.vfy-group > summary')].map((el) => el.getBoundingClientRect().height),
+      openLabels: open.map(label),
+      digests: open.filter((li) => ['stated digest', 'recomputed digest'].includes(label(li)!))
+        .map((li) => ({ text: li.textContent, visible: li.checkVisibility(), bottom: li.getBoundingClientRect().bottom - top })),
     }
   })
   expect(card.summaries).toHaveLength(2)
   for (const s of card.summaries) expect(s).toBeLessThanOrEqual(812)
+  for (const h of card.summaryHeights) expect(h).toBeGreaterThanOrEqual(44)
   const at = card.openLabels.indexOf('digest')
   expect(card.openLabels.slice(at, at + 3)).toEqual(['digest', 'stated digest', 'recomputed digest'])
+  // Both full digests read without a press.
+  expect(card.digests).toHaveLength(2)
+  expect(card.digests[0].text).toContain(record.evidence_digest)
+  expect(card.digests[1].text).toMatch(/[0-9a-f]{64}/)
+  for (const d of card.digests) {
+    expect(d.visible).toBe(true)
+    expect(d.bottom).toBeLessThanOrEqual(812)
+  }
 })

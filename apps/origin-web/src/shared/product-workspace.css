@@ -556,6 +556,14 @@ body.product-route--proving-ground { overflow-x: clip; }
      (each summary is still a 44 px target, and a rule still separates them). */
   .product-workspace .vfy-group { padding-top: 8px; }
   .product-workspace .vfy-group + .vfy-group { margin-top: 0; }
+  /* /verify: both group summaries also end inside the first 812 px in wide fallback fonts
+     (Verdana, DejaVu Sans). Spacing only: no word, size, colour or order changes. */
+  .product-workspace .vfy-result .vfy-group { padding-top: 0; }
+  .product-workspace .vfy-result .vfy-log .vfy-pill { margin-top: 0; line-height: 15px; }
+  .product-workspace .vfy-result .vfy-verdict b { line-height: 1.2; }
+  .product-workspace .vfy-result .vfy-verdict { padding-block: 12px; row-gap: 6px; }
+  .product-workspace .vfy-result .vfy-log { gap: 8px; }
+  .product-workspace .vfy-result .vfy-log li { padding-bottom: 8px; }
   .og-workspace .section { padding-block: 24px; }
   .og-workspace .scorecard-wrap { border: 0; background: transparent; box-shadow: none; }
   .og-workspace .scorecard td { gap: 10px; }

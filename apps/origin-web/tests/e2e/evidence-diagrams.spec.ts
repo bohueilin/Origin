@@ -17,12 +17,12 @@ for (const route of ['/proof', '/trust', '/reference-check-vs-runtime']) test(`c
       await expect(svg).toContainText('Machine-emitted')
       await expect(svg).toContainText('not a customer deployment')
       await expect(svg.locator('[data-trace-node]')).toHaveCount(12)
-      await expect(page.locator('.evidence-diagram ol li')).toHaveCount(12)
+      await expect(page.locator('.evidence-diagram ol.sr-only li')).toHaveCount(12)
       await expect(page.locator('[data-trace-step]')).not.toBeVisible()
       await expect(page.locator('[data-tamper]')).not.toBeVisible()
       for (let i = 0; i < trace.events.length; i++) {
-        await expect(page.locator('.evidence-diagram ol li').nth(i)).toContainText(trace.events[i].event_hash)
-        await expect(page.locator('.evidence-diagram ol li').nth(i)).toContainText(trace.events[i].prev_hash)
+        await expect(page.locator('.evidence-diagram ol.sr-only li').nth(i)).toContainText(trace.events[i].event_hash)
+        await expect(page.locator('.evidence-diagram ol.sr-only li').nth(i)).toContainText(trace.events[i].prev_hash)
       }
     } else {
       await expect(svg).toContainText('Runs today, in your browser')
@@ -48,7 +48,8 @@ test.describe('the published trace is progressively interactive', () => {
     await page.route('**/*', r => ['localhost', '127.0.0.1'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort())
   })
 
-  test('steps only on request, reaches the recorded block, and resets', async ({ page }) => {
+  test('steps only on request, reaches the recorded block, and resets', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Below 641 px the chain is the compact list, stepped in r8-t2c4-proof-chain.spec.ts.')
     await page.goto('/proof')
     const figure = page.locator('[data-diagram="trace"]')
     const step = page.locator('[data-trace-step]')
@@ -136,7 +137,8 @@ test.describe('the published trace is progressively interactive', () => {
     await expect(detail).toContainText('Event 3:')
   })
 
-  test('all twelve visible nodes support Tab, Enter, Space, Escape and touch-sized targets', async ({ page }) => {
+  test('all twelve visible nodes support Tab, Enter, Space, Escape and touch-sized targets', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Below 641 px the chain is the compact list, stepped in r8-t2c4-proof-chain.spec.ts.')
     await page.goto('/proof')
     const nodes = page.locator('[data-diagram="trace"] svg:visible [data-trace-node]')
     const detail = page.locator('[data-trace-detail]')
@@ -164,8 +166,9 @@ test.describe('the published trace is progressively interactive', () => {
     expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
   })
 
+  // 660 px: the narrow drawing, which shows from 641 to 699 px; below 641 px the chain is a list.
   test('touch taps toggle trace-node selection without changing step progress', async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 900 }, reducedMotion: 'reduce' })
+    const context = await browser.newContext({ hasTouch: true, viewport: { width: 660, height: 900 }, reducedMotion: 'reduce' })
     const page = await context.newPage()
     await page.route('**/*', r => ['localhost', '127.0.0.1'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort())
     await page.goto(`${baseURL}/proof`)
@@ -181,7 +184,8 @@ test.describe('the published trace is progressively interactive', () => {
     await context.close()
   })
 
-  test('keyboard focus remains distinct after a blocked node has been stepped', async ({ page }) => {
+  test('keyboard focus remains distinct after a blocked node has been stepped', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Below 641 px the chain is the compact list, stepped in r8-t2c4-proof-chain.spec.ts.')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/proof')
     for (let i = 0; i < 11; i++) await page.locator('[data-trace-step]').click()

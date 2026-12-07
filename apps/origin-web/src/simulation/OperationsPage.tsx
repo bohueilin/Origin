@@ -119,7 +119,7 @@ export function OperationsPage() {
   }
 
   const t = shift.totals
-  const cls = LEVEL_CLS[cred.rsl_level]
+  const cls = LEVEL_CLS[cred.shift_tier]
 
   return (
     <div className="ops-wrap">
@@ -134,7 +134,7 @@ export function OperationsPage() {
       <div className={`ops-verdict ${cls}`}>
         <div>
           <p className="ops-verdict__title"><b>{cred.passed ? 'Synthetic shift targets met' : 'Synthetic shift targets not met'}</b></p>
-          <p>Tier {cred.rsl_level} on this seeded simulated shift only; no deployment permission.</p>
+          <p>Tier {cred.shift_tier} on this seeded simulated shift only; no deployment permission.</p>
         </div>
         <p>{t.orders_fulfilled}/{t.orders_total} orders fulfilled · {Math.round(t.avg_utilization * 100)}% utilization · {formatCollisionEvents(t.collision_events)}.</p>
       </div>
@@ -178,7 +178,7 @@ export function OperationsPage() {
           : <>
               <button className="btn btn--ghost btn--sm" onClick={download}>Download signed shift evidence</button>
               <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
-              <span className="ops-thumb">signed · synthetic tier {cred.rsl_level} · key {sigil.thumb.slice(0, 10)}…</span>
+              <span className="ops-thumb">signed · synthetic tier {cred.shift_tier} · key {sigil.thumb.slice(0, 10)}…</span>
             </>}
       </div>
       <p className="ops-note">

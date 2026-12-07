@@ -51,6 +51,7 @@
     "reachability": "node scripts/reachability-lint.mjs --max 13",
     "css:version": "node scripts/css-version-lint.mjs",
     "css:version:fix": "node scripts/css-version-lint.mjs --fix",
+    "css:order": "node --test scripts/pg-css-order.test.mjs",
     "surface:check": "node scripts/surface-check.mjs && node --test scripts/surface-check.test.mjs",
     "recordings:check": "node --test scripts/recording-contract.test.mjs && node scripts/verify-recordings.mjs"
   },

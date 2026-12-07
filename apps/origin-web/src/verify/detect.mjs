@@ -357,6 +357,12 @@ async function verifySigilArtifact(sigil, opts) {
     lines.push(ok(`code ${v.code}`, `${v.reason} — content-address ${short(sigil.payload_digest)}, signer ${short(signer)} (computed from the embedded key)`))
     if ('thumbprint' in sigil && sigil.thumbprint !== signer)
       lines.push(info('thumbprint', `the thumbprint field reads ${short(sigil.thumbprint)}, which is not the embedded key's thumbprint`))
+    // A Labs record names its lane, mode and grants inside the signed payload; show them as stated.
+    // Anyone can sign, so a value is echoed only as up to 64 printable ASCII characters.
+    const stated = ['evidence_lane', 'execution_mode', 'grants'].filter((key) => isObj(sigil.payload) && typeof sigil.payload[key] === 'string')
+    const shown = (value) => (/^[\x20-\x7E]{1,64}$/.test(value) ? value : '(not shown: not 1 to 64 printable ASCII characters)')
+    if (stated.length)
+      lines.push(info('payload states', `${stated.map((key) => `${key}: ${shown(sigil.payload[key])}`).join(' · ')} (signed; stated by the signer, not checked)`))
     lines.push(...uncovered('signature labels', 'not covered by the signature', attestationLabels(sigil)))
   } else lines.push(bad(`code ${v.code}`, v.reason))
   return {

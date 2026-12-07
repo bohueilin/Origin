@@ -173,7 +173,6 @@ test('M3: /foundry labels the check, keeps the synthetic label and opens with no
 })
 
 test('M3: for each of the 92 free cells the page shows what the oracle and the margin report return', async ({ page }) => {
-  test.setTimeout(180_000)
   const { result, free, map } = await modules()
   const base = result(null)
   expect(free).toHaveLength(base.swept)
@@ -421,7 +420,6 @@ const layout = (page: Page) => page.evaluate(() => {
 
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px nothing moves when the stepper or the check is used, every control is 44 x 44 and the page does not scroll sideways`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  test.setTimeout(90_000)
   const { kinds, free, result } = await modules()
   const base = result(null)
   await page.setViewportSize({ width, height })

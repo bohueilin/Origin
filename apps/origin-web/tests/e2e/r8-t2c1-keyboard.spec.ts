@@ -53,7 +53,6 @@ const readProbe = (page: Page) => page.evaluate(() => (window as unknown as { __
 const focusOnBody = (page: Page) => page.evaluate(() => document.activeElement === document.body || document.activeElement === null)
 
 test('T2C1.1: Enter keeps focus on the control, a busy press starts nothing, results are announced', async ({ page }) => {
-  test.setTimeout(60_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -195,7 +194,6 @@ test('T2C1.1: Enter keeps focus on the control, a busy press starts nothing, res
 const MENU_SIZES = [{ width: 320, height: 256 }, { width: 667, height: 375 }, { width: 740, height: 360 }, { width: 900, height: 300 }]
 
 test('T2C1.2: the phone menu is reached by Tab, fits the viewport and scrolls inside itself', async ({ page, browserName }) => {
-  test.setTimeout(60_000)
   for (const route of ['/', '/verify']) {
     for (const size of [...MENU_SIZES, { width: 375, height: 667 }]) {
       await page.setViewportSize(size)
@@ -270,7 +268,6 @@ const FIELD_ROUTES: Array<{ route: string; open?: (page: Page) => Promise<void> 
 ]
 
 test('T2C1.3: fields have a steel 3:1 border and a focus outline of at least 2 px', async ({ page }) => {
-  test.setTimeout(60_000)
   for (const { route, open } of FIELD_ROUTES) {
     await page.goto(route)
     await page.waitForLoadState('networkidle')

@@ -12,7 +12,6 @@ import { firstDifference } from '../../scripts/record-parity.mjs'
 
 test('the browser and Node give the same canonical bytes, digest and report for every corpus input', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile-chromium', 'one run per engine: the desktop project covers Chromium')
-  test.setTimeout(60_000)
   const corpus = await loadCorpus()
   const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex')
   const node: Record<string, { canonical: string; sha256: string | null; report: string }> = {}

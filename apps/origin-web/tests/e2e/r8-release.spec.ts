@@ -152,7 +152,6 @@ async function homeAt(page: Page, width: number, height = 900) {
 
 test('release 8: the home polish holds at every width it names', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
-  test.setTimeout(60_000)
   for (const width of [360, 375, 681, 700, 712, 860, 1280, 1919]) {
     await homeAt(page, width)
     await expect(page.locator('[data-demo]')).toHaveClass(/is-enhanced/)

@@ -26,13 +26,15 @@ test.beforeEach(async ({ page }) => {
 // Release 8 (R15): the sideways-scroll check runs at all seven widths the record names, 360,
 // 375, 430, 768, 960, 1280 and 1919 px: 16 routes × 7 widths = 112 route-widths. The 44 × 44
 // rule is a touch rule (Gate 7, below 761 px), so the tap sweep runs at the three phone widths.
-const PHONES = [[360, 800], [375, 812], [430, 932]] as const
+// Release 8, step 8: and at 667 x 375, a phone held sideways.
+const PHONES = [[360, 800], [375, 812], [430, 932], [667, 375]] as const
 const WIDTHS = [...PHONES, [768, 1024], [960, 800], [1280, 800], [1919, 998]] as const
 
 for (const [width, height] of WIDTHS) for (const route of ROUTES) {
   const phone = PHONES.some(([w]) => w === width)
   test(`gate 7: ${route} at ${width} px does not scroll sideways${phone ? ', and every tap target is at least 44 x 44' : ''}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+    test.fail(width === 667 && !['/capture', '/foundry'].includes(route), 'reproduced in step 8 at 667 x 375 (30 px footer links, 34 and 43 px buttons); tap-target items are deferred by the release plan')
     await page.setViewportSize({ width, height })
     await page.goto(route)
     await page.evaluate(() => document.fonts.ready)

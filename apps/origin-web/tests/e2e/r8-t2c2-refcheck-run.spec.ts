@@ -88,8 +88,10 @@ test('release 8 T2C2 (M10.1): the hero control is in the first screen at four si
   const targets = await page.locator('.workspace-steps a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
   expect(targets).toEqual(['#rc-declare', '#rc-select', '#rc-result', '#rc-result'])
   for (const id of new Set(targets)) await expect(page.locator(id)).toHaveCount(1)
-  // The header pill on this route points at the tool and marks the current page.
-  for (const pill of await page.locator('.site-header').getByRole('link', { name: 'Run reference check', exact: true }).all()) {
+  // The header pill on this route points at the tool and marks the current page. At 360 px one is shown.
+  const pills = page.locator('.site-header').getByRole('link', { name: 'Run reference check', exact: true })
+  await expect(pills.filter({ visible: true })).toHaveCount(1)
+  for (const pill of await pills.all()) {
     await expect(pill).toHaveAttribute('href', '#refcheck-root')
     await expect(pill).toHaveAttribute('aria-current', 'page')
   }

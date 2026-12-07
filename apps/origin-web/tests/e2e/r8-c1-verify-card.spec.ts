@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // Release 8, C1: on a phone the /verify card puts the verdict, the first failed check and both
-// group summaries in the first 812 px, keeps every failed line open, and on a digest failure
-// shows the stated and recomputed digests without a press. Card height is not the test.
+// group summaries within 812 px of the card's top edge, keeps every failed line open, and on a
+// digest failure shows the stated and recomputed digests without a press. Card height is not the
+// test. The offsets are from the card's top, not the viewport's: the page does not scroll the card
+// to the top after Verify.
 test.use({ viewport: { width: 375, height: 812 } })
 
 test.beforeEach(async ({ page }) => {
@@ -15,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 
 const box = (page: Page) => page.getByLabel('Artifact JSON', { exact: true })
 
-test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, both digests and both summaries in the first screen', async ({ page }) => {
+test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, both digests and both summaries within 812 px of the card top', async ({ page }) => {
   await page.goto('/verify')
   await expect(page.locator('#verify-root .skel')).toHaveCount(0)
   await page.getByRole('button', { name: 'Signed browser policy evaluation (untrusted)', exact: true }).click()
@@ -71,7 +73,7 @@ test('C1: a digest failure at 375 x 812 shows the verdict, the failed check, bot
   expect(card.score).toBe(0)
 })
 
-test('C1: a hand-edited 1.1.0 record at 375 x 812 keeps both digests open and both summaries in the first screen', async ({ page }) => {
+test('C1: a hand-edited 1.1.0 record at 375 x 812 keeps both digests open and both summaries within 812 px of the card top', async ({ page }) => {
   await page.goto('/verify')
   await expect(page.locator('#verify-root .skel')).toHaveCount(0)
   await page.getByRole('button', { name: 'Signed browser policy evaluation (untrusted)', exact: true }).click()

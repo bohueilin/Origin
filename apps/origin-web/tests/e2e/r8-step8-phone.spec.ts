@@ -28,7 +28,6 @@ const landing = (page: Page, selector: string) => page.evaluate((sel) => {
 for (const [width, height] of SIZES) {
   for (const route of ['/', '/trust', '/brief', '/reference-check']) {
     test(`step 8: with the menu open on ${route} at ${width} x ${height}, every header control is at least 44 x 44`, async ({ page }) => {
-      test.fail(width === 667, 'reproduced in step 8: the header pill is 43 px tall with the menu open at 667 x 375; waiting on the owner\'s ruling, since the fix is in the shared stylesheet')
       await page.setViewportSize({ width, height })
       await page.goto(route)
       await page.locator('[data-nav-toggle]').click()

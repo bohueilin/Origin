@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 // 375, 430, 768, 960, 1280 and 1919 px, and from step 8 at 667 x 375, a phone held sideways:
 // 16 routes × 8 widths = 128 route-widths. The 44 × 44 rule is a touch rule (Gate 7, below
 // 761 px), so the tap sweep runs at the phone widths. At 667 x 375 it is a test of its own,
-// so its expected failure (below) cannot hide a sideways scroll at that width.
+// so a tap failure there cannot hide a sideways scroll at that width.
 const PHONES = [[360, 800], [375, 812], [430, 932]] as const
 const SIDEWAYS = [667, 375] as const
 const WIDTHS = [...PHONES, SIDEWAYS, [768, 1024], [960, 800], [1280, 800], [1919, 998]] as const
@@ -80,8 +80,17 @@ for (const [width, height] of WIDTHS) for (const route of ROUTES) {
 for (const route of ROUTES) {
   test(`gate 7: ${route} at 667 x 375, every tap target is at least 44 x 44`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-    test.fail(!['/capture', '/foundry'].includes(route), 'reproduced in step 8 at 667 x 375 (30 px footer links, 34 and 43 px buttons); waiting on the owner\'s ruling, since the fix is in the shared stylesheet')
     await open(page, route, ...SIDEWAYS)
     expect(await smallTargets(page), `targets under 44 x 44 on ${route}`).toEqual([])
+  })
+}
+
+// The edges of the 601 to 760 px block in a11y.css, on one route that has buttons and footer
+// links: if the block is narrowed, one of these fails.
+for (const width of [601, 760]) {
+  test(`gate 7: /trust at ${width} x 375, every tap target is at least 44 x 44`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+    await open(page, '/trust', width, 375)
+    expect(await smallTargets(page), `targets under 44 x 44 on /trust at ${width} px`).toEqual([])
   })
 }

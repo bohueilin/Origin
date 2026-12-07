@@ -108,7 +108,7 @@ test('/docs to /verify in one press: the edited record reads VOID with the diges
 
 test('/reference-check and /proof link to /docs in their bodies; the result card keeps one filled button', async ({ page }) => {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const line = page.getByText('Re-check this record in a terminal: Evaluator guide')
   await expect(line).toBeVisible()
   await expect(line.getByRole('link', { name: 'Evaluator guide' })).toHaveAttribute('href', '/docs#terminal')

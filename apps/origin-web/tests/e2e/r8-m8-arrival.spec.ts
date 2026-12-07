@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 
 async function referenceLink(page: Page) {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const link = page.getByRole('link', { name: /^Re-verify it on \/verify/ })
   await expect(link).toHaveAttribute('href', /^\/verify#a=[A-Za-z0-9_-]+$/)
   return link

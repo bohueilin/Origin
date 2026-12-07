@@ -113,6 +113,11 @@
       .product-route .product-hero > .shell > .section__lede { max-width: 65ch; font-size: clamp(17px, 1.7vw, 20px); line-height: 1.65; margin-top: 24px; }
       .product-route .product-hero__scope { max-width: 75ch; font-size: var(--fs-14); line-height: 1.75; color: var(--ink-soft); padding-left: 18px; border-left: 2px solid #adbd9d; margin: 24px 0 0; }
       .product-route .section--tint { padding-block: 48px; }
+      /* Release 8, M10.1: the hero's Run button, under the lede. It is drawn invisible until the
+         page's module binds it, so its space is held and nothing moves when it appears. */
+      .product-hero__run { margin: 24px 0 0; }
+      #rc-hero-run { min-height: 44px; }
+      #rc-hero-run:not([data-bound]) { visibility: hidden; }
 
       /* Release 6 Phase 2: the hero as a two-column poster from 960px, with the copy on the left
          (about 55%) and a static specimen card on the right (about 45%); the five-stage figure
@@ -144,10 +149,10 @@
       .hero-spec__chip { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-13); line-height: 1.5; color: var(--ink-soft); }
       .hero-spec__chip code { margin-right: 4px; padding: 1px 6px; background: var(--paper-3); border: 1px solid var(--line); border-radius: 6px; }
       @media (min-width: 960px) {
-        .product-route .product-hero > .shell { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto auto auto 1fr auto; column-gap: clamp(40px, 4.4vw, 72px); }
+        .product-route .product-hero > .shell { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: clamp(40px, 4.4vw, 72px); }
         .product-route .product-hero > .shell > * { grid-column: 1; }
-        .product-route .product-hero > .shell > .stagefig { grid-column: 1 / -1; grid-row: 5; }
-        .product-route .product-hero > .shell > .hero-spec { grid-column: 2; grid-row: 1 / 5; margin-top: 0; max-width: none; }
+        .product-route .product-hero > .shell > .stagefig { grid-column: 1 / -1; grid-row: 6; }
+        .product-route .product-hero > .shell > .hero-spec { grid-column: 2; grid-row: 1 / 6; margin-top: 0; max-width: none; }
       }
 
       /* Pass 2 Phase 2: explanatory figures. Static by design: no animation, no transition,
@@ -294,10 +299,10 @@
           <a href="/proving-ground">Labs: Proving Ground</a>
           <a href="/#evidence">Evidence</a>
           <a href="/trust">Trust</a>
-          <a class="btn btn--ghost btn--sm" href="/reference-check" data-analytics="nav_cta_click">Run reference check</a>
+          <a class="btn btn--ghost btn--sm" href="#refcheck-root" aria-current="page" data-analytics="nav_cta_click">Run reference check</a>
         </nav>
         <div class="site-header__cta">
-          <a class="btn btn--ghost btn--sm site-header__cta-mobile" href="/reference-check" data-analytics="nav_cta_click_mobile">Run reference check</a>
+          <a class="btn btn--ghost btn--sm site-header__cta-mobile" href="#refcheck-root" aria-current="page" data-analytics="nav_cta_click_mobile">Run reference check</a>
           <button type="button" class="site-header__burger" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
           </button>
@@ -311,6 +316,7 @@
           <p class="kicker">Synthetic policy evaluation</p>
           <h1 id="rc-title">Know where a policy draws the line.</h1>
           <p class="section__lede">Choose a scenario, declare a configuration, and test a selected policy against a fixed deterministic battery. Inspect each decision, then download evidence you can re-check in your own browser.</p>
+          <p class="product-hero__run"><button type="button" class="btn btn--primary" id="rc-hero-run">Run the reference check</button></p>
           <p class="product-hero__scope">This is browser-only synthetic evidence. No named agent is contacted or executed. The download is session-signed (signed with a key your browser makes for that run), so an edit made without re-signing shows as VOID; it is unpinned (no published key it must match), and therefore UNTRUSTED by default. It grants no production permission. <a href="/reference-check-vs-runtime">See how it differs from proposed runtime enforcement →</a></p>
           <figure class="stagefig" id="rc-stagefig" aria-labelledby="rc-stagefig-title" aria-describedby="rc-stagefig-desc">
             <figcaption class="stagefig__cap"><b id="rc-stagefig-title">The reference check in five stages</b> <span id="rc-stagefig-desc">What each stage does and the record fields involved. The requests are synthetic; your agent is not run.</span></figcaption>

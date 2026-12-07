@@ -1033,7 +1033,7 @@ for (const width of [360, 1280]) test(`M3: at ${width} px every word on /referen
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.fonts.ready)
   expect(await small(), 'at load').toEqual([])
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toContainText('synthetic decisions match the oracle')
   await expect(page.locator('.rc-step')).toHaveCount(6)
   expect(await small(), 'after a run').toEqual([])

@@ -33,7 +33,7 @@ const writes = (page: Page) => page.evaluate(() => (window as unknown as { __wri
 
 async function runCheck(page: Page) {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Copy the signed record' })).toBeVisible()
 }
 

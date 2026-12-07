@@ -27,6 +27,7 @@ import { fetchOrderContext } from '../orderContext'
 import type { OrderContext } from '../orderContext'
 import type { DiscordSendResult } from '../discordClient'
 import { isOwnerEmail, useAuth } from '../../auth/AuthProvider'
+import { linkedApproval } from './linkedApproval'
 
 const STAGES: { key: SessionStatus | 'planning'; label: string }[] = [
   { key: 'planning', label: 'Intent + grant' },
@@ -68,26 +69,25 @@ export function App() {
       cancel = true
     }
   }, [])
-  // Deep link from a phone push / shared link: /passport?approve=<id> resolves the matching
-  // pending packet in THIS live session, then strips the param. No-op if there's no such
-  // pending approval (e.g. a fresh tab with no running session) or the viewer isn't the owner.
-  // snaplii.purchase is excluded — that buy is approved only through its own broker surface.
+  // Deep link from a phone push / shared link: /passport?approve=<id> selects the matching
+  // pending packet in THIS live session (scrolls to it and focuses its Approve button), then
+  // strips the param. A link alone never approves; the owner must press Approve. No-op if
+  // there's no such pending approval or the viewer isn't the owner. snaplii.purchase is
+  // excluded: that buy is approved only through its own broker surface.
   const approveParam = useRef<string | null>(
     typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('approve'),
   )
   useEffect(() => {
-    const id = approveParam.current
-    if (!id || !isOwner || !snap) return
-    const p = snap.approvals.find(
-      (a) => a.approval_id === id && a.status === 'pending' && a.capability !== 'snaplii.purchase',
-    )
-    if (!p) return
+    const id = linkedApproval(snap, approveParam.current, isOwner)
+    if (!id) return
     approveParam.current = null
-    pp.approve(id)
+    const button = document.querySelector<HTMLButtonElement>(`[data-approval-id="${CSS.escape(id)}"] .pp-btn-approve`)
+    button?.scrollIntoView({ block: 'center' })
+    button?.focus({ preventScroll: true })
     const u = new URL(window.location.href)
     u.searchParams.delete('approve')
     window.history.replaceState({}, '', u.toString())
-  }, [isOwner, snap, pp])
+  }, [isOwner, snap])
   // Every trigger is a no-op for non-owners — the public site is view-only.
   const startRun = (s: ScenarioSpec) => {
     if (!isOwner) return

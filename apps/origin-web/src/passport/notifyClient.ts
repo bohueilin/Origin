@@ -11,7 +11,7 @@ export interface PhoneApprovalHandle {
 }
 
 // Deep link a phone (or another tab on this device) can open to land directly on the approval.
-// App.tsx reads `?approve=<id>` and resolves the matching pending packet in the live session.
+// App.tsx reads `?approve=<id>` and selects the matching pending packet; only a press approves it.
 export function phoneApprovalLink(approvalId: string): string {
   if (typeof window === 'undefined') return ''
   return `${window.location.origin}/passport?approve=${encodeURIComponent(approvalId)}`

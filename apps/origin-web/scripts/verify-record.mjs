@@ -129,7 +129,8 @@ export function humanOutput({ commit: c, bytes, clock, pin, report }, paint = (_
   }
   const tone = report.ok ? 'ok' : report.verdict === 'VOID' ? 'bad' : 'info'
   const format = report.code != null ? codeWords(report.kind, report.code) : KIND_LABELS[report.kind]
-  out.push('', [paint(tone, report.verdict), format, report.formatScope].filter(Boolean).join(' · '), `What this establishes: ${report.scope}`)
+  // The page's UNRECOGNIZED scope speaks of the tab; a terminal keeps only "Nothing was verified."
+  out.push('', [paint(tone, report.verdict), format, report.formatScope].filter(Boolean).join(' · '), `What this establishes: ${report.scope.replace(' — and nothing you pasted left this tab.', '.')}`)
   return out.join('\n')
 }
 

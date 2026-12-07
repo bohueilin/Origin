@@ -332,15 +332,17 @@ test('an empty NO_COLOR does not turn colour off', () => {
   assert.equal(wantsColour(undefined, { NO_COLOR: '' }), false)
 })
 
-// C8: the page's words "in this tab" are the page's; the terminal says "by this command".
-test('the terminal never prints "in this tab"', async () => {
+// C8: the page's words about "this tab" are the page's; the terminal says "by this command".
+test('the terminal never prints "this tab"', async () => {
   const runs = await Promise.all([
     ...MANIFEST.fixtures.map((entry) => cli([join(BREAK, entry.file), '--now', entry.now])),
     cli([join(BREAK, 'record-moderate-fresh.json'), '--now-from-record']),
     cli(['--help']),
     cli(['--selftest']),
   ])
-  for (const r of runs) assert.doesNotMatch(r.stdout + r.stderr, /in this tab/)
+  for (const r of runs) assert.doesNotMatch(r.stdout + r.stderr, /this tab/)
+  const unknown = runs[MANIFEST.fixtures.findIndex((entry) => entry.file === 'unknown-shape.json')]
+  assert.match(unknown.stdout, /\nWhat this establishes: Nothing was verified\.\n$/)
   const reproduced = await cli([join(BREAK, 'record-moderate-fresh.json'), '--now', '2026-11-20T13:00:00Z'])
   assert.match(reproduced.stdout, /\nStated in this record and reproduced by this command: 8 of 12 /)
 })

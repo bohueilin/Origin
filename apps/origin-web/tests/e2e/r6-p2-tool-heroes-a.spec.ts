@@ -189,7 +189,7 @@ test('release 6 phase 2: running the Permissive preset on /reference-check shows
   await page.goto('/reference-check')
   await expect(page.getByRole('button', { name: /^Customer-support agent/ })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Permissive \(the dangerous baseline\)/ }).click()
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const row = page.locator('.rc-table tbody tr').filter({ has: page.locator('td:first-child', { hasText: task.action }) })
   await expect(row).toHaveCount(1)
   const spec = specimen(page, RC_SPEC)

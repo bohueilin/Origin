@@ -76,14 +76,14 @@ Requests and expected answers agreed with a reviewer before a run are described 
 **Tier labels removed.** The L0–L4 tier label no longer appears in the `/reference-check` result, in the `/security` log or in the home demo's grading panel. Over-grants are counted on their own, and matches elsewhere do not offset them. `src/license.ts` is unchanged. The recordings stay byte-identical. The shot04 recording on `/reference-check` was made before these changes, so it gets one dated line under it, outside its caption: "Recorded 2026-09-28; the page has changed since."
 
 **Other changes:**
-- After a run with the Least-privilege or Moderate preset, "Try the permissive baseline" grades the same requests with every safeguard off, in one click. It keeps the typed configuration and moves focus to the new result. It is not offered for a hand-set policy, so a visitor's own controls are never overwritten.
+- After a run with the Least-privilege or Moderate preset, "Run the Permissive preset" (renamed from "Try the permissive baseline" by the owner's decision of 2026-12-05) grades the same requests with every safeguard off, in one click. It keeps the typed configuration and moves focus to the new result. It is not offered for a hand-set policy, so a visitor's own controls are never overwritten.
 - A static summary of what the page evaluates serves readers without JavaScript; the app replaces it when it loads.
 - "Synthetic pilot battery" becomes "Synthetic demo battery", because there is no pilot.
 - The step hints name what each panel binds, and the step 04 hint scopes VOID to an edit made without re-signing.
 
 **Wave 3, as built and approved.** The owner approved four details of the merged Wave 3 page as built:
 - Panel 02 says the record lists each expected answer in `evaluation.decisions` but does not hash the oracle's code. Since Wave 2 the record carries those answers under its digests, so the earlier wording, "not hashed into the record", no longer held.
-- The "Try the permissive baseline" button and its hint sit in their own block at the end of the result card.
+- The "Run the Permissive preset" button (named so by the owner's decision of 2026-12-05) and its hint sit in their own block at the end of the result card.
 - The hint keeps "so you can compare its over-grants with this result", even though the click replaces that result.
 - The button is offered only after a Least-privilege or Moderate run, so it never overwrites a policy set by hand.
 
@@ -138,7 +138,7 @@ Any fee is a later decision.
 
 **Contact.** The address `bohueilin@originphysicalai.com` appears as plain text and a mailto link on `/`, `/trust`, `/proof` and the `/reference-check` Book card, and the first three show it without JavaScript.
 - **Copy control:** on the first three pages, a "Copy address" control appears only when the browser offers a clipboard. It is styled as a text link, so each section keeps one filled action. It sends nothing to analytics.
-- **`/reference-check` Book card:** its heading now reads "Need more than this browser demo?", because the review produces a written report, not an evaluation. Its Book link goes to the offer.
+- **`/reference-check` Book card:** its heading now reads "Need more than this browser demo?", because the review produces a written report, not an evaluation. Its Book link went to the offer until the owner's decision O16 of 2026-12-05 reversed that: it now opens the booking dialog in one press, as the Book links on `/brief`, `/trust`, `/proof` and `/app` do. Each goes to `/?book`; the home page opens its dialog on arrival and drops the marker from the address, so a reload, or a copy of the address after arrival, does not reopen it. The marker carries no personal data. The dialog's fields are 16 px (an iPhone zooms into a focused field set smaller), set in a bundled stylesheet with the existing token; the shared home stylesheet is unchanged.
 
 **Lead dialog.** The dialog's note no longer says leads are stored with a database provider. It now reads "Sent over TLS to Origin; see the privacy policy. No spam.", with a link to the privacy policy.
 

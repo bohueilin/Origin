@@ -108,7 +108,8 @@ test('the header shows exactly ONE primary CTA at every viewport', async ({ page
   // this pins the symptom regardless of cause.
   for (const route of ['/', '/reference-check', '/trust', '/labs']) {
     await page.goto(route)
-    const visible = page.locator('.site-header a[href="/reference-check"]:visible')
+    // On /reference-check itself the pill points at the tool on the page (Release 8, M10.1).
+    const visible = page.locator('.site-header a:is([href="/reference-check"], [href="#refcheck-root"]):visible')
     await expect(visible, route).toHaveCount(1)
   }
 })

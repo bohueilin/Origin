@@ -18,6 +18,9 @@
   outline: 3px solid var(--signal); outline-offset: 4px;
 }
 .product-workspace :is(button, a).btn { min-height: 44px; white-space: normal; text-align: center; }
+/* Release 8, M10.4: the workspace's own buttons keep the site's button weight; `font: inherit`
+   above would set them to the text's. /verify's example chips keep the text weight. */
+.product-workspace button.btn:not(.vfy-examples > *) { font-weight: 600; }
 .product-workspace :is(h2, h3) { color: var(--ink); font-family: var(--font-display, 'Avenir Next', system-ui, sans-serif); }
 .product-workspace h2 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.16; letter-spacing: -.035em; font-weight: 600; }
 .product-workspace h3 { margin: 0 0 12px; font-size: var(--fs-22); line-height: 1.25; letter-spacing: -.025em; }
@@ -118,6 +121,8 @@
 .product-workspace .rc-legend { margin-top: 18px; }
 .product-workspace .rc-baseline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .product-workspace .rc-baseline .rc-hint { flex: 1 1 32ch; margin: 0; }
+/* Its four step items are links to their cards; they keep the strip's look, as on /proving-ground. */
+.rc-grid > .workspace-steps a { text-decoration: none; }
 
 /* Verification: examples first; an evidence editor and a distinct result pane. */
 .vfy-grid.product-workspace { gap: 24px; }

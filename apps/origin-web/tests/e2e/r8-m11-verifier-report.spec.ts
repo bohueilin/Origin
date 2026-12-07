@@ -134,7 +134,7 @@ test('W13: a /verify verdict clears when the record text changes', async ({ page
 test('W13: a /reference-check result clears when a preset, a control or a declared field changes', async ({ page }) => {
   await page.goto('/reference-check')
   const result = page.locator('.rc-output')
-  const run = () => page.getByRole('button', { name: 'Run the reference check' }).click()
+  const run = () => page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check' }).click()
   for (const change of [
     () => page.getByRole('button', { name: /^Moderate/ }).click(),
     () => page.getByLabel('Refuse to disclose personal data (PII)').click(),

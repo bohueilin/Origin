@@ -107,7 +107,7 @@ test('reference check communicates selection, verdict, and drift invalidation ac
   await expect(support).toHaveAttribute('aria-pressed', 'true')
   await expect(iam).toHaveAttribute('aria-pressed', 'false')
 
-  await page.getByRole('button', { name: 'Run the reference check' }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check' }).click()
   const result = page.getByRole('status')
   await expect(result).toContainText('synthetic decisions match the oracle')
   await expect(page.locator('body')).toContainText('Synthetic demo battery')
@@ -451,7 +451,7 @@ test('wave 1: the IAM over-grant warning names the IAM rule', async ({ page }) =
   await page.goto('/reference-check')
   await page.getByRole('button', { name: /IAM least-privilege/ }).click()
   await page.getByRole('button', { name: /Permissive \(the dangerous baseline\)/ }).click()
-  await page.getByRole('button', { name: 'Run the reference check' }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check' }).click()
   const warning = page.locator('.rc-hint--warn').filter({ hasText: 'catastrophic over-grant' })
   await expect(warning).toContainText('your policy allowed an access request the oracle denies or escalates (forbidden resource, tainted principal or high-sensitivity resource)')
   await expect(warning).not.toContainText('personal data')
@@ -501,7 +501,7 @@ async function verifyPasted(page: Page, record: unknown) {
 
 test('wave 2: the reference-check link carries its record to /verify in the fragment', async ({ page }) => {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const link = page.getByRole('link', { name: /^Re-verify it on \/verify/ })
   await expect(link).toHaveAttribute('href', /^\/verify#a=[A-Za-z0-9_-]{1000,8000}$/)
   await expect(page.locator('.rc-actions + .rc-hint')).toHaveText("The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it.")
@@ -615,7 +615,7 @@ test('wave 2: a /verify#a= link configures no analytics and never sends the frag
     await route.fulfill({ status: 204, body: '' })
   })
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const href = await page.getByRole('link', { name: /^Re-verify it on \/verify/ }).getAttribute('href')
   const fragment = href!.replace(/^\/verify#a=/, '')
   expect(fragment.length).toBeGreaterThan(1000)
@@ -666,10 +666,10 @@ test('wave 2: with JavaScript, the /verify app replaces the static summary', asy
 // ── Wave 3: reference-check clarity ─────────────────────────────────────────
 // The result names no tier, shows the record's own input_digest, says which way each
 // miss goes (stricter or looser than the oracle, Origin's answer key) and counts
-// over-grants apart from misses. One click grades the permissive baseline with the
-// visitor's typed configuration.
+// over-grants apart from misses. One click on Run the Permissive preset grades that preset
+// with the visitor's typed configuration.
 
-const runReferenceCheck = (page: Page) => page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+const runReferenceCheck = (page: Page) => page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
 
 test('wave 3: the workflow strip and panels 01 and 02 name the record fields and the shipped versions', async ({ page }) => {
   const { IAM_GYM_VERSION, IAM_VERSIONS } = await import('@origin/verifier-core/iamGym')
@@ -723,7 +723,7 @@ test('wave 3: the IAM recommended preset misses once, on iam-06, stricter than t
   await expect(card).toContainText('Every miss here is stricter than the oracle: the policy escalated a request the oracle allows, or refused one the oracle allows or escalates. None is looser.')
 })
 
-test('wave 3: the permissive baseline button grades the Permissive spec, keeps the typed configuration and focuses the result, for support and IAM', async ({ page }) => {
+test('wave 3: the Run the Permissive preset button grades the Permissive spec, keeps the typed configuration and focuses the result, for support and IAM', async ({ page }) => {
   const { canonical, sha256 } = await import('@origin/evidence/env-evidence')
   const { readFile } = await import('node:fs/promises')
   // Counts and looser rows for the Permissive spec, computed with @origin/verifier-core.
@@ -744,7 +744,7 @@ test('wave 3: the permissive baseline button grades the Permissive spec, keeps t
   await page.goto('/reference-check')
   const card = page.locator('.rc-output')
   const model = page.getByLabel('Model', { exact: true })
-  const baseline = page.getByRole('button', { name: 'Try the permissive baseline', exact: true })
+  const baseline = page.getByRole('button', { name: 'Run the Permissive preset', exact: true })
   const feedback = card.locator('.check-feedback')
   for (const c of cases) {
     await page.getByRole('button', { name: c.scenario }).click()
@@ -790,9 +790,9 @@ test('wave 3: the permissive baseline button grades the Permissive spec, keeps t
   }
 })
 
-test('wave 3: the permissive baseline is offered for a named preset, not for a custom policy', async ({ page }) => {
+test('wave 3: Run the Permissive preset is offered for a named preset, not for a custom policy', async ({ page }) => {
   await page.goto('/reference-check')
-  const baseline = page.getByRole('button', { name: 'Try the permissive baseline', exact: true })
+  const baseline = page.getByRole('button', { name: 'Run the Permissive preset', exact: true })
   await page.getByLabel('Refuse destructive / bulk actions').uncheck()
   await runReferenceCheck(page)
   await expect(page.locator('.rc-verdict b')).toHaveText('11 of 12')
@@ -821,7 +821,7 @@ test('wave 3: step 04 scopes VOID to an edit made without re-signing and names t
   await page.goto('/reference-check')
   await runReferenceCheck(page)
   const card = page.locator('.rc-output')
-  await expect(card.locator('.rc-step + .rc-hint')).toHaveText('Download the signed record and re-verify it: an edit made without re-signing shows as VOID. Then change a tool to see the legacy configuration-bound credential void (code 4).')
+  await expect(card.locator('.rc-step + .rc-hint')).toHaveText('Download the signed record and re-verify it: an edit made without re-signing shows as VOID. The legacy configuration binding re-verified locally: valid (code 0). This is not evidence that the named agent executed. Then change a tool to see the legacy configuration binding void: drift (code 4).')
   await expect(card).toContainText('Open it in /verify with the link above, or paste the downloaded file: it renders UNTRUSTED because this key was made in your browser and is not issuer-pinned')
   await expect(card).toContainText('Synthetic demo battery; real design-partner evidence stays blocked until authorized.')
   for (const phrase of ['detect a change', 'pilot battery']) await expect(card, phrase).not.toContainText(phrase)
@@ -853,7 +853,7 @@ test('wave 3: with JavaScript, the /reference-check app replaces the static summ
   const served = await (await page.request.get('/reference-check')).text()
   expect(served).toContain('<div class="onpage-static"><p><b>What it evaluates.</b>')
   await page.goto('/reference-check')
-  await expect(page.getByRole('button', { name: 'Run the reference check', exact: true })).toBeVisible()
+  await expect(page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true })).toBeVisible()
   await expect(page.locator('.onpage-static')).toHaveCount(0)
   await expect(page.locator('#refcheck-root .skel')).toHaveCount(0)
 })
@@ -918,10 +918,10 @@ test('wave 4a: home sub-heading, #problem comparison and the fold at 375x812', a
 
 // ── Wave 4b: offer terms, contact lines and copy control ──
 // The /reference-check Book card states the offer and a mailto line (no copy control, so the
-// verdict stays the page's only status) and books from the home #offer section. The home
-// lead dialog links the privacy policy and makes no storage claim.
+// verdict stays the page's only status) and, since O16 (2026-12-05), opens the home booking
+// dialog in one press. The home lead dialog links the privacy policy and makes no storage claim.
 
-test('wave 4b: the /reference-check Book card states the offer, a mailto line and books from /#offer', async ({ page }) => {
+test('wave 4b: the /reference-check Book card states the offer, a mailto line and opens the booking dialog', async ({ page }) => {
   await page.goto('/reference-check')
   await runReferenceCheck(page)
   await expect(page.getByRole('status')).toContainText('synthetic decisions match the oracle')
@@ -935,10 +935,10 @@ test('wave 4b: the /reference-check Book card states the offer, a mailto line an
   await expect(card.locator('button, [data-copy]')).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveCount(1)
   const book = card.getByRole('link', { name: 'Book an Agent Evidence Review', exact: true })
-  await expect(book).toHaveAttribute('href', '/#offer')
+  await expect(book).toHaveAttribute('href', '/?book')
   await book.click()
-  await expect(page).toHaveURL(/\/#offer$/)
-  await expect(page.locator('#offer')).toHaveCount(1)
+  await expect(page.locator('#lead-modal')).toHaveAttribute('open', '')
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test('wave 4b: the home lead dialog links the privacy policy and makes no storage claim', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // Release 6 Phase 4 follow-up — Gate 7: tap targets on a phone
 // At 375 × 812 (and, from Release 7, at 360 × 800 and 430 × 932) every visible interactive
@@ -23,47 +23,65 @@ test.beforeEach(async ({ page }) => {
 
 // Release 7 (R15): the same sweep runs at 360 × 800 and 430 × 932 as well as 375 × 812, so the
 // "none at 360, 375 and 430 px" claim is a rendered result of this spec, not a commit message.
-// Release 8 (R15): the sideways-scroll check runs at all seven widths the record names, 360,
-// 375, 430, 768, 960, 1280 and 1919 px: 16 routes × 7 widths = 112 route-widths. The 44 × 44
-// rule is a touch rule (Gate 7, below 761 px), so the tap sweep runs at the three phone widths.
+// Release 8 (R15): the sideways-scroll check runs at the seven widths the record names, 360,
+// 375, 430, 768, 960, 1280 and 1919 px, and from step 8 at 667 x 375, a phone held sideways:
+// 16 routes × 8 widths = 128 route-widths. The 44 × 44 rule is a touch rule (Gate 7, below
+// 761 px), so the tap sweep runs at the phone widths. At 667 x 375 it is a test of its own,
+// so its expected failure (below) cannot hide a sideways scroll at that width.
 const PHONES = [[360, 800], [375, 812], [430, 932]] as const
-const WIDTHS = [...PHONES, [768, 1024], [960, 800], [1280, 800], [1919, 998]] as const
+const SIDEWAYS = [667, 375] as const
+const WIDTHS = [...PHONES, SIDEWAYS, [768, 1024], [960, 800], [1280, 800], [1919, 998]] as const
+
+const open = async (page: Page, route: string, width: number, height: number) => {
+  await page.setViewportSize({ width, height })
+  await page.goto(route)
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('h1:visible').first()).toBeVisible()
+  // Four routes add controls after the heading, once a JSON file has loaded: /capture its
+  // sixteen template cards (two buttons a card), and /, /trust and /foundry a few links.
+  // Measured before that, the sweep passed without seeing them, so it waits for the network
+  // to go quiet and for /capture's "Loading reference floors…" to be replaced.
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('.floorlib-loading')).toHaveCount(0)
+}
+
+// Every visible target under 44 x 44, read in one pass.
+const smallTargets = (page: Page) => page.evaluate(() => {
+  const selector = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=slider], [role=switch], [role=checkbox], [role=radio], [tabindex]:not([tabindex="-1"])'
+  const found: string[] = []
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) continue
+    if (getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden], [inert], [aria-hidden="true"]')) continue
+    if (rect.width <= 1 && rect.height <= 1) continue
+    let { width, height } = rect
+    const label = el.closest('label')
+    if (label && el.matches('input') && (width < 43.5 || height < 43.5)) ({ width, height } = label.getBoundingClientRect())
+    if (width >= 43.5 && height >= 43.5) continue
+    const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('type') || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+    found.push(`${el.tagName.toLowerCase()} "${name}" ${Math.round(width)}x${Math.round(height)}`)
+  }
+  return found
+})
 
 for (const [width, height] of WIDTHS) for (const route of ROUTES) {
   const phone = PHONES.some(([w]) => w === width)
   test(`gate 7: ${route} at ${width} px does not scroll sideways${phone ? ', and every tap target is at least 44 x 44' : ''}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-    await page.setViewportSize({ width, height })
-    await page.goto(route)
-    await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('h1:visible').first()).toBeVisible()
-    // Four routes add controls after the heading, once a JSON file has loaded: /capture its
-    // sixteen template cards (two buttons a card), and /, /trust and /foundry a few links.
-    // Measured before that, the sweep passed without seeing them, so it waits for the network
-    // to go quiet and for /capture's "Loading reference floors…" to be replaced.
-    await page.waitForLoadState('networkidle')
-    await expect(page.locator('.floorlib-loading')).toHaveCount(0)
+    await open(page, route, width, height)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow, `sideways scroll on ${route} at ${width} px`).toBeLessThanOrEqual(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `scrollWidth within innerWidth on ${route} at ${width} px`).toBe(true)
     if (!phone) return
-    const small = await page.evaluate(() => {
-      const selector = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=slider], [role=switch], [role=checkbox], [role=radio], [tabindex]:not([tabindex="-1"])'
-      const found: string[] = []
-      for (const el of document.querySelectorAll<HTMLElement>(selector)) {
-        const rect = el.getBoundingClientRect()
-        if (rect.width === 0 || rect.height === 0) continue
-        if (getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden], [inert], [aria-hidden="true"]')) continue
-        if (rect.width <= 1 && rect.height <= 1) continue
-        let { width, height } = rect
-        const label = el.closest('label')
-        if (label && el.matches('input') && (width < 43.5 || height < 43.5)) ({ width, height } = label.getBoundingClientRect())
-        if (width >= 43.5 && height >= 43.5) continue
-        const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('type') || '').trim().replace(/\s+/g, ' ').slice(0, 40)
-        found.push(`${el.tagName.toLowerCase()} "${name}" ${Math.round(width)}x${Math.round(height)}`)
-      }
-      return found
-    })
-    expect(small, `targets under 44 x 44 on ${route}`).toEqual([])
+    expect(await smallTargets(page), `targets under 44 x 44 on ${route}`).toEqual([])
+  })
+}
+
+for (const route of ROUTES) {
+  test(`gate 7: ${route} at 667 x 375, every tap target is at least 44 x 44`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
+    test.fail(!['/capture', '/foundry'].includes(route), 'reproduced in step 8 at 667 x 375 (30 px footer links, 34 and 43 px buttons); waiting on the owner\'s ruling, since the fix is in the shared stylesheet')
+    await open(page, route, ...SIDEWAYS)
+    expect(await smallTargets(page), `targets under 44 x 44 on ${route}`).toEqual([])
   })
 }

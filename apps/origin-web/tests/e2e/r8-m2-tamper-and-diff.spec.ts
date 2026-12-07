@@ -856,7 +856,7 @@ test('release 8 M2: the matrix adds no status region and never touches the visit
   await card(page).getByRole('button', { name: /^sup-02/ }).click()
   await expect(page.getByRole('status')).toHaveCount(1)
   await expect(page.getByRole('status')).toHaveText('')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
   await expect(page.getByRole('status')).toHaveCount(1)
   await expect(page.locator('.rc-table')).toHaveCount(1)
@@ -937,7 +937,7 @@ for (const [width, height] of WIDTHS) test(`release 8 M2: the matrix's request b
     }
   }
   // After a run, with the result table and an open request both on the page.
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
   expect(await sideways(page), `after a run at ${width} px`).toBeLessThanOrEqual(0)
   expect(small(await controls(card(page))), `after a run at ${width} px`).toEqual([])

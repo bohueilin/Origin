@@ -52,7 +52,7 @@ test('a mobile reference check brings its verdict into view', async ({ page }) =
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toContainText('synthetic decisions match the oracle')
   await expectUnobscured(page.locator('.rc-verdict'))
 })
@@ -120,7 +120,7 @@ test('parse and example-generation errors clear the previous check stamp', async
 for (const method of ['generateKey', 'sign'] as const) {
   test(`a failed reference-check rerun clears its previous result (${method})`, async ({ page }) => {
     await page.goto('/reference-check')
-    const run = page.getByRole('button', { name: 'Run the reference check', exact: true })
+    const run = page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true })
     await run.click()
     await expect(page.locator('.rc-verdict')).toBeVisible()
     await expect(page.locator('.rc-checked')).toBeVisible()
@@ -152,7 +152,7 @@ function recordRequests(page: import('@playwright/test').Page) {
 
 test('wave 2: /verify opens a downloaded reference-check record from a file, shows its stated result first and sends nothing', async ({ page }) => {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download signed policy-evaluation evidence' }).click()
   const download = await downloading

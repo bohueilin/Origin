@@ -529,7 +529,7 @@ export function VerifyPage() {
   }
 
   // The arrival bar restates nothing from the record: the verdict comes only from the press.
-  // "This record", not "Nothing": the analytics tag still makes its own requests on this page.
+  // "This record", not "Nothing": the page still makes its own requests.
   const arrival = SHARED.error
     ? <p>{SHARED.error}</p>
     : <>

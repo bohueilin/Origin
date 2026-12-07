@@ -108,7 +108,8 @@ test('reference check communicates selection, verdict, and drift invalidation ac
   await expect(iam).toHaveAttribute('aria-pressed', 'false')
 
   await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check' }).click()
-  const result = page.getByRole('status')
+  // Scoped to the tool: the recording's player has its own status line.
+  const result = page.getByLabel('Reference check', { exact: true }).getByRole('status')
   await expect(result).toContainText('synthetic decisions match the oracle')
   await expect(page.locator('body')).toContainText('Synthetic demo battery')
 
@@ -504,7 +505,7 @@ test('wave 2: the reference-check link carries its record to /verify in the frag
   await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const link = page.getByRole('link', { name: /^Re-verify it on \/verify/ })
   await expect(link).toHaveAttribute('href', /^\/verify#a=[A-Za-z0-9_-]{1000,8000}$/)
-  await expect(page.locator('.rc-actions + .rc-hint')).toHaveText("The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it.")
+  await expect(page.locator('.rc-actions + .rc-hint')).toHaveText("The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server.")
   await link.click()
   const box = page.getByLabel('Artifact JSON', { exact: true })
   await expect(box).toHaveValue(/"schema_version": "1\.1\.0"/)
@@ -918,13 +919,14 @@ test('wave 4a: home sub-heading, #problem comparison and the fold at 375x812', a
 
 // ── Wave 4b: offer terms, contact lines and copy control ──
 // The /reference-check Book card states the offer and a mailto line (no copy control, so the
-// verdict stays the page's only status) and, since O16 (2026-12-05), opens the home booking
+// verdict stays the tool's only status; the recording's player has its own) and, since O16 (2026-12-05), opens the home booking
 // dialog in one press. The home lead dialog links the privacy policy and makes no storage claim.
 
 test('wave 4b: the /reference-check Book card states the offer, a mailto line and opens the booking dialog', async ({ page }) => {
   await page.goto('/reference-check')
   await runReferenceCheck(page)
-  await expect(page.getByRole('status')).toContainText('synthetic decisions match the oracle')
+  const tool = page.getByLabel('Reference check', { exact: true })
+  await expect(tool.getByRole('status')).toContainText('synthetic decisions match the oracle')
   const card = page.locator('.rc-card--cta')
   await expect(card.locator('.rc-step')).toHaveText('Need more than this browser demo?')
   const lines = card.locator('.rc-hint')
@@ -933,7 +935,7 @@ test('wave 4b: the /reference-check Book card states the offer, a mailto line an
   await expect(lines.nth(2)).toHaveText('Or email bohueilin@originphysicalai.com. We reply within 2 working days.')
   await expect(lines.nth(2).getByRole('link', { name: 'bohueilin@originphysicalai.com' })).toHaveAttribute('href', 'mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review')
   await expect(card.locator('button, [data-copy]')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveCount(1)
+  await expect(tool.getByRole('status')).toHaveCount(1)
   const book = card.getByRole('link', { name: 'Book an Agent Evidence Review', exact: true })
   await expect(book).toHaveAttribute('href', '/?book')
   await book.click()

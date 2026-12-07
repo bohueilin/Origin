@@ -16,7 +16,7 @@ import { decodeArtifact } from '../../src/shared/shareLink'
 const SIZES = [[375, 812], [1280, 800]] as const
 const EXAMPLE = 'Example, not the record in your link'
 // Every request the page makes, third-party ones included (the route below aborts those after they
-// are seen, so the analytics script never loads: tagLeaks checks what its beacon would carry).
+// are seen). /verify loads no analytics tag (T2C3); tagLeaks checks what one would read.
 const requests: Request[] = []
 
 test.beforeEach(async ({ page }) => {
@@ -36,21 +36,16 @@ async function referenceLink(page: Page) {
   return link
 }
 
-// The route above aborts the analytics script itself, so its beacon is never made. What that
-// beacon would carry comes from the tag's inputs on this page: every dataLayer entry (its
-// page_location among them), the address and the referrer. None may hold the fragment.
+// /verify loads no analytics tag, so no beacon is made. What a tag would read on this page: the
+// page's own dataLayer events, the address and the referrer. None may hold the fragment.
 async function tagLeaks(page: Page, needle: string) {
   return page.evaluate((n) => {
-    const w = window as unknown as { dataLayer?: ArrayLike<unknown>[] }
-    const config = [...(w.dataLayer ?? [])].map((e) => [...e]).find((e) => e[0] === 'config')
     const inputs = {
-      dataLayer: JSON.stringify([...(w.dataLayer ?? [])].map((e) => [...e])),
+      dataLayer: JSON.stringify((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? []),
       address: location.href,
       referrer: document.referrer,
     }
-    const leaks = Object.entries(inputs).filter(([, v]) => v.includes(n)).map(([k]) => k)
-    if (!config || String((config[2] as { page_location?: string })?.page_location ?? '#').includes('#')) leaks.push('config page_location')
-    return leaks
+    return Object.entries(inputs).filter(([, v]) => v.includes(n)).map(([k]) => k)
   }, needle)
 }
 

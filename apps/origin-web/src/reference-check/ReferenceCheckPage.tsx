@@ -372,7 +372,7 @@ export function ReferenceCheckPage() {
           </div>
           <p className="rc-hint">
             {result.verifyHref !== '/verify'
-              ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it."
+              ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server."
               : 'This record is too long for a link. Download it and paste it into /verify.'}
           </p>
           <p className="rc-hint">

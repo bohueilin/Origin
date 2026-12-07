@@ -55,7 +55,7 @@ test('each evidence.ts digest row and each clock line points at the code it name
   const rows = [...page.matchAll(/^\| `[\w.[\]]*?(\w+)`.*`(apps\/origin-web\/src\/reference-check\/evidence\.ts):(\d+)`/gm)]
   assert.equal(rows.length, 7)
   for (const [, field, path, line] of rows) assert.ok(at(path, line).includes(field), `${path}:${line} does not hold ${field}`)
-  for (const [path, text] of [['apps/origin-web/src/verify/VerifyPage.tsx', 'new Date()'], ['apps/origin-web/src/reference-check/ReferenceCheckPage.tsx', 'maxAgeMs']]) {
+  for (const [path, text] of [['apps/origin-web/src/verify/VerifyPage.tsx', 'new Date()'], ['apps/origin-web/src/reference-check/ReferenceCheckPage.tsx', 'maxAgeMs'], ['apps/origin-web/scripts/verify-record.mjs', 'new Date()']]) {
     const line = page.match(new RegExp(`${path.replaceAll('.', '\\.')}:(\\d+)`))[1]
     assert.ok(at(path, line).includes(text), `${path}:${line} does not hold ${text}`)
   }

@@ -18,7 +18,11 @@ import type { RobotEmbodiment, PhysicalDomain } from '../environmentPlan'
 import { FLEET_COLORS, FLEET_COLORS_HEX } from '../shared/fleetPalette'
 import { lastTick, robotCode, tickState, type DrawnAs } from '../proving-ground/tickState'
 import { TickReadout } from './TickReadout'
-import './floorPlayback.css'
+// The page loads this view on demand. Its frame rules are already there: floorPlayback.css with the
+// 2D view, and App.css, imported here too so the build keeps it bundled with JavaScript and still
+// links it before the page's own sheets, which override it.
+import '../App.css'
+import './ProvingGround3D.css'
 
 const TICK_SECONDS = 0.78
 const CARGO = 0xc79a5b

@@ -161,6 +161,8 @@ test('3D playback pauses rendering off screen and hidden, finishes once, and rep
     await route.fulfill({ response, body: (await response.text()).replace('siteMap: starterSiteMap(),', `siteMap: ${JSON.stringify(siteMap)},`) })
   })
   await page.goto('/proving-ground')
+  // The 3D view mounts once its section is near the viewport (M18.2), so scroll there first.
+  await page.locator('#pg-playback').scrollIntoViewIfNeeded()
   const canvas = page.locator('.pg3d-canvas')
   await canvas.scrollIntoViewIfNeeded()
   const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws)
@@ -224,6 +226,8 @@ for (const [field, change] of Object.entries(SCENE_CHANGES)) {
       await route.fulfill({ response, body: (await response.text()).replace('siteMap: starterSiteMap(),', `siteMap: ${JSON.stringify(siteMap)},`) })
     })
     await page.goto('/proving-ground')
+    // The 3D view mounts once its section is near the viewport (M18.2), so scroll there first.
+    await page.locator('#pg-playback').scrollIntoViewIfNeeded()
     const canvas = page.locator('.pg3d-canvas')
     const controls = page.locator('.pg3d-controls')
     await canvas.scrollIntoViewIfNeeded()

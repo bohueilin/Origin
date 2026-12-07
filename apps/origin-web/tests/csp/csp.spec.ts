@@ -47,7 +47,7 @@ const PAGES: { path: string; press: (page: Page) => Promise<void> }[] = [
   {
     path: '/reference-check',
     press: async (page) => {
-      await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+      await page.getByLabel('Reference check', { exact: true }).getByRole('button', { name: 'Run the reference check', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Copy the signed record' })).toBeVisible()
     },
   },

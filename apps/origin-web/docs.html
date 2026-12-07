@@ -137,15 +137,15 @@
 Action/Run Evidence is void — the envelope, signature, coverage, or freshness checks failed.
 
 FAIL  digest — the unsigned envelope content-address does not recompute
+NOTE  stated digest — f3d94c152f7d793eac93fe79fab4def2efd3fe76fabc17b6e090f9a72aede19c
+NOTE  recomputed digest — 2f88fef1364e3213081f2ac503a978f723c22573b51f065074f954d345d95515
 
 Checked (2)
   PASS  coverage — selected-battery decision coverage is complete
   PASS  freshness — made 2026-11-20T12:00:00.000Z; the 30-day window ends 2026-12-20T12:00:00.000Z; checked against the --now time
 
-Not checked, and notes (11)
+Not checked, and notes (9)
   NOTE  detected — Action/Run Evidence (schema_version + execution_mode + signed envelope) → verifyActionRunEvidence, offline
-  NOTE  stated digest — f3d94c152f7d793eac93fe79fab4def2efd3fe76fabc17b6e090f9a72aede19c
-  NOTE  recomputed digest — 2f88fef1364e3213081f2ac503a978f723c22573b51f065074f954d345d95515
   NOTE  signature — not checked: the digest failed first
   NOTE  signature labels — the signature block's labels are not covered by the signature: signature.sigil.sigil_schema_version, signature.sigil.issuer, signature.sigil.kind, signature.sigil.alg, signature.sigil.thumbprint, signature.sigil.signed_at, signature.sigil.pubkey_jwk.key_ops and signature.sigil.pubkey_jwk.ext
   NOTE  issuer pin — no trusted thumbprint was supplied for this key_id/key_epoch; signature integrity is not issuer trust

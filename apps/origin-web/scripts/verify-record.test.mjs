@@ -16,7 +16,9 @@ import { iamEnvDigest } from '@origin/verifier-core/iamGym'
 import { BATTERY_IDS, batteryBytes, batteryIndex } from './batteries.mjs'
 import { tooLargeMessage } from '../src/verify/siteRecordSize.mjs'
 import { VERDICTS } from './lib/verdictTerms.mjs'
-import { wantsColour } from './verify-record.mjs'
+import { checkRecord, humanOutput, wantsColour } from './verify-record.mjs'
+import { NOW, loadCorpus } from './lib/record-corpus.mjs'
+import { groupReport, lineLabel } from '../src/verify/reportGroups.mjs'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = resolve(APP, '../..')
@@ -345,4 +347,20 @@ test('the terminal never prints "this tab"', async () => {
   assert.match(unknown.stdout, /\nWhat this establishes: Nothing was verified\.\n$/)
   const reproduced = await cli([join(BREAK, 'record-moderate-fresh.json'), '--now', '2026-11-20T13:00:00Z'])
   assert.match(reproduced.stdout, /\nStated in this record and reproduced by this command: 8 of 12 /)
+})
+
+// The page lays its lines out with groupReport (bundle parity compares that); the terminal must print
+// the same groups in the same order, for every parity-corpus input.
+test('the terminal prints groupReport\'s groups in its order, for every corpus input', async () => {
+  const TONE = { ok: 'PASS', bad: 'FAIL', info: 'NOTE' }
+  for (const { name, text } of await loadCorpus()) {
+    const bytes = Buffer.from(text, 'utf8')
+    const { report } = await checkRecord(bytes, { clock: { iso: NOW } })
+    if (report.verdict === 'NOT VERIFIABLE') continue
+    const fmt = (l) => `${TONE[l.tone]}  ${lineLabel(report.kind, l.label)} — ${l.text}`
+    const groups = groupReport(report)
+    const expected = [...groups.open.map(fmt), ...[...groups.checked, ...groups.notes].map((l) => `  ${fmt(l)}`)]
+    const printed = humanOutput({ commit: 'test', bytes, clock: { iso: NOW, source: 'test' }, report }).split('\n').filter((l) => /^( {2})?(PASS|FAIL|NOTE) {2}/.test(l))
+    assert.deepEqual(printed, expected, name)
+  }
 })

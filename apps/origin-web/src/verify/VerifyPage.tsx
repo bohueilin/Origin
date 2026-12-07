@@ -31,7 +31,7 @@ import { loadPublishedTrace } from '../shared/publishedTrace'
 import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
 import { MAX_VERIFY_BYTES, tooLargeMessage } from './siteRecordSize.mjs'
-import { FORMAT_NAMES, GROUP_TITLES, VERDICT_CODES, codeWords, groupReport, lineLabel } from './reportGroups.mjs'
+import { FORMAT_NAMES, GROUP_TITLES, VERDICT_CODES, codeWords, groupReport, isDigestValue, lineLabel } from './reportGroups.mjs'
 import { FORMATS, VERDICTS } from '../../scripts/lib/verdictTerms.mjs'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
@@ -51,9 +51,8 @@ const liveKeyExamples = new Set<ExampleKind>(['sigil', 'factory'])
 const unbroken = (parts: string[], separator = ', ') =>
   parts.map((part, i) => <Fragment key={i}>{i ? separator : ''}<span className="vfy-nowrap">{part}</span></Fragment>)
 
-// The two values a failed digest prints. The page keeps them open beside it, each value on its
-// own full-width line in the code face, so both fit the first phone screen.
-const isDigestValue = (line: ReportLine) => line.label === 'stated digest' || line.label === 'recomputed digest'
+// The two values a failed digest prints stay open beside it (groupReport), each value on its own
+// full-width line in the code face, so both fit the first phone screen.
 
 function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
   if (lines.length === 0) return null
@@ -530,7 +529,7 @@ export function VerifyPage() {
   }
 
   // The arrival bar restates nothing from the record: the verdict comes only from the press.
-  // "This record", not "Nothing": the analytics tag still makes its own requests on this page.
+  // "This record", not "Nothing": the page still makes its own requests.
   const arrival = SHARED.error
     ? <p>{SHARED.error}</p>
     : <>
@@ -538,11 +537,7 @@ export function VerifyPage() {
         <button type="button" className="btn btn--primary" onClick={() => void runVerify(SHARED.text, true)}>Verify this record</button>
       </>
 
-  // As groupReport files them, except that on a failed digest the stated and recomputed digests
-  // stay open right after it (the report pushes them there), so both read without a press. The
-  // terminal's grouping is not changed.
-  const grouped = groupReport(report ?? { lines: [] })
-  const groups = { ...grouped, open: (report?.lines ?? []).filter((line) => line.tone === 'bad' || isDigestValue(line)), notes: grouped.notes.filter((line) => !isDigestValue(line)) }
+  const groups = groupReport(report ?? { lines: [] })
   const verdictTone = report ? (report.ok ? 'ok' : report.verdict === 'UNRECOGNIZED' || report.verdict === 'UNTRUSTED' ? 'info' : 'bad') : null
 
   return (

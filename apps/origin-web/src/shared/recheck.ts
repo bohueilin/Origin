@@ -1,11 +1,13 @@
 // What "Copy the re-check command" copies, and the record format page both record pages link to.
 export const REPOSITORY_URL = 'https://github.com/bohueilin/Origin'
-export const RECORD_FORMAT_URL = `${REPOSITORY_URL}/blob/main/docs/RECORD_FORMAT.md`
 
 // Set at build time by vite.config.ts: whether this build's tree has scripts/verify-record.mjs, and
-// the commit a release build was stamped at. Unset under the unit tests, which pass both in.
+// the full commit a release build was stamped at. Unset under the unit tests, which pass both in.
 declare const __ORIGIN_RECHECK__: { cli: boolean; commit: string | null } | undefined
 export const RECHECK_BUILD = typeof __ORIGIN_RECHECK__ === 'undefined' ? { cli: false, commit: null } : __ORIGIN_RECHECK__
+
+// A release build links the format at its own commit (O18); any other build links main.
+export const RECORD_FORMAT_URL = `${REPOSITORY_URL}/blob/${RECHECK_BUILD.commit ?? 'main'}/docs/RECORD_FORMAT.md`
 
 /** The sentence beside the control. `file` says what record.json stands for on this page. */
 export const recheckHint = (file: string) =>

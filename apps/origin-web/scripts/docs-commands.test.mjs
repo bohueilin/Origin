@@ -143,3 +143,26 @@ test('every /docs command runs verbatim in a copy with no install, and every out
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// Release 8, O24: each edit step 2 lists reads as the break fixture that makes that edit, with the
+// verdict the page names and the check it says fails. Re-signing does not always give VOID.
+test('step 2 names, for each edit, the verdict and failed check its break fixture gives', async () => {
+  const { checkRecord, firstFailed } = await import('./verify-record.mjs')
+  const FIXTURE_OF = ['record-decision-edited.json', 'record-matched-edited-resigned.json', 'record-resigned-new-key.json', 'record-policy-changed-resigned.json']
+  const items = [...HTML.match(/<h2 id="step-break">[\s\S]*?<ul>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>([^<]+)<\/b> ([A-Z]+)[;,]([^<]*)<\/li>/g)]
+  assert.equal(items.length, FIXTURE_OF.length)
+  assert.match(HTML, /Four edits, and what/)
+  for (const [i, [, edit, verdict, rest]] of items.entries()) {
+    const result = await checkRecord(readFileSync(join(APP, 'src/verify/fixtures/break', FIXTURE_OF[i])), { clock: { iso: '2026-11-20T13:00:00.000Z' } })
+    assert.equal(verdict, result.verdict, edit)
+    assert.equal(rest.match(/the (\w+) check fails/)?.[1] ?? null, firstFailed(result.report), edit)
+  }
+  assert.ok(items.some(([, edit, verdict]) => /re-sign it/.test(edit) && verdict === 'UNTRUSTED'))
+})
+
+// Plan 5.3, battery step: what the hash shows, and what it does not.
+test('step 3 says what the battery hash shows and what it does not', () => {
+  const step = HTML.match(/<p>The battery is the 12 synthetic requests[^\n]*<\/p>/)[0]
+  assert.match(step, /the hash equals the record's <code>subject\.environment_digest<\/code>/)
+  assert.match(step, /This shows that the record names this battery\. It does not show more: hashing a downloaded file is not recomputing the record's signed canonical digest, and is not an independent check of the verifier or the oracle\./)
+})

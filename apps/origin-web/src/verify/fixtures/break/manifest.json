@@ -69,6 +69,13 @@
       "exit": 0
     },
     {
+      "file": "record-policy-changed-resigned.json",
+      "now": "2026-11-20T13:00:00.000Z",
+      "verdict": "UNTRUSTED",
+      "first_failed": null,
+      "exit": 4
+    },
+    {
       "file": "record-issuer-label-edited.json",
       "now": "2026-11-20T13:00:00.000Z",
       "verdict": "UNTRUSTED",

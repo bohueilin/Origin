@@ -106,11 +106,12 @@
 
           <section class="dx-step" aria-labelledby="step-break">
             <h2 id="step-break">2. Break it</h2>
-            <p>Open the downloaded file in a text editor and change it. Three edits, and what <a href="/verify">/verify</a> and the record command say about each, from the repository's break fixtures:</p>
+            <p>Open the downloaded file in a text editor and change it. Four edits, and what <a href="/verify">/verify</a> and the record command say about each, from the repository's break fixtures:</p>
             <ul>
               <li><b>Change one decision and do not re-sign:</b> VOID; the digest check fails first.</li>
               <li><b>Change the stated result, then re-sign it with a new key:</b> VOID; the replay check fails, because the stated result no longer replays.</li>
               <li><b>Re-sign it with a new key and change nothing else:</b> UNTRUSTED, as before; a key Origin has not published says nothing about who made the record.</li>
+              <li><b>Change the stated policy, its decisions and its summary together so they still replay, then re-sign it with a new key:</b> UNTRUSTED; every check passes, and a key Origin has not published says nothing about who made the record.</li>
             </ul>
             <p>As the home page puts it: “An edit made without re-signing shows as VOID.”</p>
             <div class="dx-cmd">
@@ -158,7 +159,7 @@ VOID · Action/Run Evidence — signed policy-evaluation envelope
 What this establishes: Do not rely on this record: the unsigned envelope content-address does not recompute. A VOID result establishes nothing about the policy, the requests or any agent.
 </pre></div>
             <p>A record is fresh for the window it declares, 30 days for a record made on /reference-check; after that it reads VOID. Pass --now to check it as of another time.</p>
-            <p>The battery is the 12 synthetic requests a support record was graded on. Write its exact bytes from the clone and hash them: the hash equals the record's <code>subject.environment_digest</code> (for an IAM record, use <code>iam-gym-v1</code>).</p>
+            <p>The battery is the 12 synthetic requests a support record was graded on. Write its exact bytes from the clone and hash them: the hash equals the record's <code>subject.environment_digest</code> (for an IAM record, use <code>iam-gym-v1</code>). This shows that the record names this battery. It does not show more: hashing a downloaded file is not recomputing the record's signed canonical digest, and is not an independent check of the verifier or the oracle.</p>
             <div class="dx-cmd">
               <pre class="dx-pre"><code id="cmd-battery" data-run><span>node</span> <span>apps/</span><wbr><span>origin-web/</span><wbr><span>scripts/</span><wbr><span>verify-record.mjs</span> <span>--battery</span> <span>support-gym-v1</span> <span>--out</span> <span>battery.json</span></code>
 <code id="cmd-shasum" data-run><span>shasum</span> <span>-a</span> <span>256</span> <span>battery.json</span></code></pre><pre class="dx-pre dx-out" data-output-of="cmd-shasum">b2b3c5a571e7925a7c9fa229e21a8caabfe4f524ac3a2ba0badc870faa6c9435  battery.json

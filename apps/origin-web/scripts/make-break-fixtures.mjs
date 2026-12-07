@@ -43,9 +43,9 @@ async function keyPair(jwk) {
 }
 
 // The record /reference-check makes for the default support configuration and the Moderate
-// preset, as ReferenceCheckPage.run() builds it, with a fixed id and time.
-function moderateRecord(issuedAt, evidenceId) {
-  const selectedPolicy = SUPPORT_PRESETS.moderate.spec
+// preset (or another), as ReferenceCheckPage.run() builds it, with a fixed id and time.
+function moderateRecord(issuedAt, evidenceId, preset = 'moderate') {
+  const selectedPolicy = SUPPORT_PRESETS[preset].spec
   const policyFor = supportPolicyFromParameters(selectedPolicy)
   const rows = supportTasks.map((task) => {
     const yours = policyFor(task)
@@ -92,6 +92,11 @@ export async function generate(outDir) {
   add('record-decision-edited.json', json(decisionEdited))
   add('record-matched-edited-resigned.json', json(await resigned(fresh, b, (r) => { r.evaluation.summary.matched += 1 })))
   add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true }, { acceptUntrusted: true })
+  // Release 8, O24: a coordinated edit that still replays. The stated policy, its decisions, its
+  // summary and every digest over them are changed together (to the Least-privilege record's),
+  // then re-signed with another key: every check passes and the verdict is UNTRUSTED, not VOID.
+  const otherPolicy = moderateRecord(ISSUED, fresh.evidence_id, 'least-privilege')
+  add('record-policy-changed-resigned.json', json(await resigned(fresh, b, (r) => Object.assign(r, otherPolicy))))
   const issuerEdited = structuredClone(fresh)
   issuerEdited.signature.sigil.issuer = 'origin'
   add('record-issuer-label-edited.json', json(issuerEdited))

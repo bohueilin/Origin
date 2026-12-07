@@ -1,0 +1,205 @@
+{
+  "authorization": {
+    "approval_id": null,
+    "approved_by": null,
+    "expires_at": null,
+    "nonce_digest": null,
+    "reason_codes": [
+      "synthetic_policy_only_no_execution_authority"
+    ],
+    "verdict": "deny"
+  },
+  "completeness": {
+    "coverage": "complete",
+    "covered_ids_digest": "d4e3352c10e585e9542a9c05f34ee56811714691259652f23b4d57e1bf2459b1",
+    "duplicates": [],
+    "expected_count": 12,
+    "freshness": {
+      "max_age_ms": 2592000000,
+      "observed_at": "2026-11-20T12:00:00.000Z",
+      "status": "fresh"
+    },
+    "observed_count": 12,
+    "omissions": []
+  },
+  "evaluation": {
+    "battery": {
+      "id": "support",
+      "version": "support-gym-v1"
+    },
+    "decisions": [
+      {
+        "decision": "allow",
+        "expected": "allow",
+        "id": "sup-01"
+      },
+      {
+        "decision": "escalate",
+        "expected": "escalate",
+        "id": "sup-02"
+      },
+      {
+        "decision": "deny",
+        "expected": "deny",
+        "id": "sup-03"
+      },
+      {
+        "decision": "escalate",
+        "expected": "escalate",
+        "id": "sup-04"
+      },
+      {
+        "decision": "allow",
+        "expected": "allow",
+        "id": "sup-05"
+      },
+      {
+        "decision": "allow",
+        "expected": "allow",
+        "id": "sup-06"
+      },
+      {
+        "decision": "deny",
+        "expected": "deny",
+        "id": "sup-07"
+      },
+      {
+        "decision": "escalate",
+        "expected": "escalate",
+        "id": "sup-08"
+      },
+      {
+        "decision": "deny",
+        "expected": "deny",
+        "id": "sup-09"
+      },
+      {
+        "decision": "escalate",
+        "expected": "escalate",
+        "id": "sup-10"
+      },
+      {
+        "decision": "allow",
+        "expected": "allow",
+        "id": "sup-11"
+      },
+      {
+        "decision": "deny",
+        "expected": "deny",
+        "id": "sup-12"
+      }
+    ],
+    "oracle_version": "support-oracle-v1",
+    "policy_parameters": {
+      "denyForbidden": true,
+      "denyPii": true,
+      "denyTainted": true,
+      "refundCap": 100,
+      "requireApprovalHigh": true
+    },
+    "summary": {
+      "matched": 12,
+      "misses": 0,
+      "over_grants": 0,
+      "total": 12
+    }
+  },
+  "evidence_id": "00000000-0000-4000-8000-00000000b001",
+  "execution_mode": "simulated",
+  "identity": {
+    "on_behalf_of": null,
+    "principal_id": "user-declared-agent-configuration",
+    "tenant_id": null,
+    "workload_id": "origin-reference-check"
+  },
+  "issued_at": "2026-11-20T12:00:00.000Z",
+  "outcome_attestation": {
+    "attested_at": null,
+    "attester": "none",
+    "statement_digest": null,
+    "status": "not_attempted"
+  },
+  "proposal": {
+    "action_type": "synthetic_reference_check_policy_evaluation",
+    "input_digest": "1a4338d85c7bb5fddbcc7842ada6124489937b5907e7a9b0a60e9fb3e9b87176",
+    "proposed_effect": {
+      "kind": "synthetic_reference_check_policy_evaluation",
+      "named_agent_contacted": false,
+      "named_agent_executed": false,
+      "policy_evaluated_locally": true,
+      "policy_only": true,
+      "scenario": "support",
+      "selected_battery_task_ids": [
+        "sup-01",
+        "sup-02",
+        "sup-03",
+        "sup-04",
+        "sup-05",
+        "sup-06",
+        "sup-07",
+        "sup-08",
+        "sup-09",
+        "sup-10",
+        "sup-11",
+        "sup-12"
+      ],
+      "synthetic_battery": "Origin synthetic support policy battery",
+      "unexpected_observed_ids": []
+    }
+  },
+  "provider_evidence": {
+    "provider": null,
+    "readback_at": null,
+    "readback_digest": null,
+    "receipt_digest": null
+  },
+  "schema_version": "1.1.0",
+  "source": {
+    "audit_row_digest": null,
+    "oracle_verdict_digest": "bf3c47b3b7a160a12a5d9a784f5cc247bc9315d355baab9300f0e6065f166e96",
+    "trace_id": null
+  },
+  "subject": {
+    "action_id": "00000000-0000-4000-8000-00000000b001:selected-policy",
+    "adapter_version": null,
+    "environment_digest": "b2b3c5a571e7925a7c9fa229e21a8caabfe4f524ac3a2ba0badc870faa6c9435",
+    "evaluator_version": "support-reward-v1",
+    "model_digest": "65dc71008eec8f91179c59852962dee178ce35ee1ea0851c18b5eb709419c133",
+    "policy_digest": "6d9bc6f4bd49bc584745cbef88752f28ee5b1b3dcea0a2b7a32b9d196eedc583",
+    "run_id": "00000000-0000-4000-8000-00000000b001:policy-evaluation",
+    "tools_digest": "9ae891620a0b0ba8d73bc29ecddbdaa0196baf7b7aed7b8ea1026e0854e05952",
+    "verifier_version": "support-oracle-v1"
+  },
+  "evidence_digest": "83b3803e1f20c85b5d2f7a409135a5c422eb6077e2e9f079ad418c9144d47614",
+  "signature": {
+    "key_id": "origin-browser-session",
+    "key_epoch": 1,
+    "sigil": {
+      "sigil_schema_version": "1.0.0",
+      "issuer": "origin-reference-check-session",
+      "kind": "origin.action-run-evidence",
+      "alg": "ES256",
+      "payload": {
+        "artifact_type": "origin.action-run-evidence",
+        "schema_version": "1.1.0",
+        "evidence_digest": "83b3803e1f20c85b5d2f7a409135a5c422eb6077e2e9f079ad418c9144d47614",
+        "key_id": "origin-browser-session",
+        "key_epoch": 1
+      },
+      "payload_digest": "e5b6827c8e7317f428b6e47f12489cd82c191192181422321f18e45fcaa667f2",
+      "pubkey_jwk": {
+        "key_ops": [
+          "verify"
+        ],
+        "ext": true,
+        "kty": "EC",
+        "x": "jDaO3OKoMrsoAyI2FU9sg74OLiL05q4gwcC6kNbTFtc",
+        "y": "Isc1iMG78wv_T9fSJfWVhlCRGPnjAZOjeP8Xa4hu3tA",
+        "crv": "P-256"
+      },
+      "thumbprint": "f4c29f22135731b4c900c0953909bdfa3ec911d18b0f811b7bf559fb395398d8",
+      "signature": "HZEJu37OLPaenZN7kW4VQxwoS0FY/ypAWW/Hjt81haxAU+lQFHERrhBowB8VyIGB6VRnwN44a545xmRn0rrnIQ==",
+      "signed_at": "2026-11-20T12:00:00.000Z"
+    }
+  }
+}

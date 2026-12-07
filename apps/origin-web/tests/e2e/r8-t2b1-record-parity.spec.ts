@@ -8,7 +8,7 @@ import { firstDifference } from '../../scripts/record-parity.mjs'
 // imports the page's own modules as the dev server serves them, in one page.evaluate per engine,
 // and checks canonical(), the SHA-256 the page uses (the pure-JS one in a browser) and the report
 // for every corpus input against Node's. No hook is added to product code. The minified
-// production bundle is not covered.
+// production bundle is covered by tests/bundle/r8-bundle-parity.spec.ts (npm run record:parity:bundle).
 
 test('the browser and Node give the same canonical bytes, digest and report for every corpus input', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile-chromium', 'one run per engine: the desktop project covers Chromium')

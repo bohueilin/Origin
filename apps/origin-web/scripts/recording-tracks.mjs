@@ -16,17 +16,32 @@ const stamp = (s) => {
 
 // captions[0] is the corner pill shown for the whole take; it becomes a NOTE with the
 // take's provenance, which the figcaption also states. The remaining captions become cues
-// in order.
-export function vttFor(run) {
+// in order. Release 8 (M24.6): no cue outlives the encode. The manifest's cue times are the
+// recorder's beats, and its 'end' beat falls after the encode's last frame (0.46 to 0.52 s in
+// the 2026-11-16 takes), so each cue ends at the latest at the encoded duration, in whole
+// milliseconds rounded down. The manifest itself is unchanged.
+export function vttFor(run, seconds) {
   const [tag, ...cues] = run.render.captions
+  const last = Math.floor(seconds * 1000) / 1000
   return [
     'WEBVTT',
     '',
     `NOTE ${tag.text} · recorded ${run.date} on ${run.host} (${run.commit}) · cursor dot and corner label overlaid; captions shown under the picture`,
-    ...cues.flatMap((c, i) => ['', String(i + 1), `${stamp(c.from_s)} --> ${stamp(c.to_s)}`, c.text]),
+    ...cues.flatMap((c, i) => ['', String(i + 1), `${stamp(c.from_s)} --> ${stamp(Math.min(c.to_s, last))}`, c.text]),
     '',
   ].join('\n')
 }
+
+// Movie duration from the MP4 'mvhd' box (version 0: 32-bit fields, version 1: 64-bit).
+export function mp4Seconds(buf) {
+  const at = buf.indexOf('mvhd')
+  if (at < 0) throw new Error('mp4 without mvhd')
+  const v1 = buf[at + 4] === 1
+  const scale = buf.readUInt32BE(at + (v1 ? 24 : 16))
+  const duration = v1 ? Number(buf.readBigUInt64BE(at + 28)) : buf.readUInt32BE(at + 20)
+  return duration / scale
+}
+export const encodedSeconds = (run) => mp4Seconds(fs.readFileSync(new URL(`public/video/${run.render.output}`, root)))
 
 export const loadRun = (shot) => JSON.parse(fs.readFileSync(new URL(`scripts/recordings/${shot}.json`, root)))
 export const trackName = (run) => run.render.output.replace(/\.mp4$/, '.vtt')
@@ -34,7 +49,7 @@ export const trackName = (run) => run.render.output.replace(/\.mp4$/, '.vtt')
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const shot of SHOTS) {
     const run = loadRun(shot)
-    fs.writeFileSync(new URL(`public/video/${trackName(run)}`, root), vttFor(run))
+    fs.writeFileSync(new URL(`public/video/${trackName(run)}`, root), vttFor(run, encodedSeconds(run)))
     console.log(`${shot}: wrote public/video/${trackName(run)}`)
   }
 }

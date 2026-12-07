@@ -23,5 +23,5 @@ One tool added (payments.transfer): the legacy config-bound credential VOIDs (co
 The /verify link carries the same record; the field is cleared and the downloaded file pasted in is byte-identical
 
 6
-00:00:36.726 --> 00:00:42.229
+00:00:36.726 --> 00:00:41.760
 Pasted into /verify: UNTRUSTED — intact, but the session signer is unpinned

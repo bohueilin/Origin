@@ -49,7 +49,7 @@
          moves when a copy fails. */
       @media (max-width: 760px) { .dx-cmd [data-copy-wrap]:not([hidden]) { min-height: calc(2.8 * var(--fs-14) + 20px); } }
       .dx-table { width: 100%; max-width: 65ch; border-collapse: collapse; font-size: var(--fs-14); line-height: 1.55; }
-      .dx-table th, .dx-table td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); overflow-wrap: anywhere; }
+      .dx-table th, .dx-table td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
       .dx-table th { color: var(--ink); font-weight: 600; }
       .dx-table td:first-child { color: var(--ink); font-weight: 600; }
       .dx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
@@ -214,8 +214,8 @@ What this establishes: Do not rely on this record: the unsigned envelope content
 <tr><td>VOID</td><td>1</td><td>A check failed, and the log names it. A VOID artifact establishes nothing.</td></tr>
 <tr><td>NOT VERIFIABLE</td><td>2</td><td>This verifier could not check it at all; nothing was verified.</td></tr>
 <tr><td>UNRECOGNIZED</td><td>3</td><td>Not a format this verifier knows; nothing was verified.</td></tr>
-<tr><td></td><td>0</td><td>UNTRUSTED, with --accept-untrusted</td></tr>
-<tr><td></td><td>64</td><td>a usage error, or a Node without module.registerHooks</td></tr>
+<tr><td></td><td>0</td><td>UNTRUSTED, with --accept-<wbr>untrusted</td></tr>
+<tr><td></td><td>64</td><td>a usage error, or a Node without module.<wbr>registerHooks</td></tr>
 </tbody></table>
 <!-- generated:verdicts end -->
           </section>

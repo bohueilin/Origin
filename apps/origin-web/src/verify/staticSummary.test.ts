@@ -47,14 +47,11 @@ describe('/verify static format summary', () => {
   })
 })
 
-// The /verify#a= link carries a record in the fragment. The analytics tag is configured with a
-// page_location built without location.hash, so it does not report the fragment.
-describe('analytics page_location leaves out the fragment', () => {
+// The /verify#a= link carries a record in the fragment. These pages load no analytics tag at all.
+describe('no analytics tag on the record pages', () => {
   for (const file of ['verify.html', 'reference-check.html']) {
-    it(`${file} configures page_location without location.hash`, () => {
-      const config = read(`../../${file}`).match(/gtag\('config',[^\n]*\);/)?.[0] ?? ''
-      expect(config).toContain("page_location: location.origin + location.pathname + location.search")
-      expect(config).not.toMatch(/location\.hash|location\.href/)
+    it(`${file} loads no analytics tag`, () => {
+      expect(read(`../../${file}`)).not.toMatch(/googletagmanager|gtag\(/)
     })
   }
 })

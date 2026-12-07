@@ -606,9 +606,9 @@ test('wave 2: a failed TR-A002 load verifies nothing', async ({ page }) => {
   await expect(page.getByLabel('Artifact JSON', { exact: true })).toHaveValue('')
 })
 
-test('wave 2: analytics on a /verify#a= link is configured without the fragment and never sends it', async ({ page }) => {
-  // Hits are answered here and never reach the analytics host. Where gtag.js cannot load
-  // (a blocked or offline third-party host), the dataLayer check below is the one that runs.
+test('wave 2: a /verify#a= link configures no analytics and never sends the fragment', async ({ page }) => {
+  // /verify and /reference-check load no analytics tag (T2C3). Any hit is answered here and
+  // never reaches the analytics host.
   const hits: string[] = []
   await page.route('**/g/collect**', async (route) => {
     hits.push(`${route.request().url()}\n${route.request().postData() ?? ''}`)
@@ -633,10 +633,8 @@ test('wave 2: analytics on a /verify#a= link is configured without the fragment 
     const layer = (window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? []
     return Array.from(layer).flatMap((entry) => (entry?.[0] === 'config' ? [(entry[2] as { page_location?: string } | undefined)?.page_location ?? null] : []))
   })
-  expect(pageLocations).toEqual([new URL('/verify', page.url()).href])
-  // Best effort, not the gate: the page drops the fragment from the address bar before gtag.js
-  // runs, so these pass with or without page_location set, and see nothing where gtag.js is
-  // blocked. The dataLayer check above is the one that fails if the fragment would be sent.
+  expect(pageLocations).toEqual([])
+  // No request carries the fragment.
   await page.waitForTimeout(1500)
   const probe = fragment.slice(0, 64)
   expect(hits.filter((hit) => hit.includes(probe) || hit.includes('#a=') || hit.includes('%23a%3D'))).toEqual([])

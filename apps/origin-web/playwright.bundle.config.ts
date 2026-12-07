@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Release 8, bundle parity: the minified production build, served by `vite preview` from
-// dist/ (run `npm run build` first), against the terminal command, over the whole parity corpus.
+// dist/ (the npm script builds it first, so a stale dist/ is never compared), against the terminal
+// command, over the whole parity corpus.
 // Its own fixed port, and a server already listening there is never reused: the run fails instead.
 const PORT = 5296
 

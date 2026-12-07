@@ -5,7 +5,7 @@ import { KIND_LABELS, parseArtifact } from '../../src/verify/detect.mjs'
 import { codeWords, groupReport, lineLabel } from '../../src/verify/reportGroups.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 
-// Release 8, bundle parity, run by `npm run record:parity:bundle` after a build. For every
+// Release 8, bundle parity, run by `npm run record:parity:bundle`, which builds first. For every
 // parity-corpus input, what /verify renders from the minified production bundle, with the page's
 // clock fixed at the corpus's one verification time, equals what the terminal command's verifier
 // (scripts/verify-record.mjs checkRecord, the same clock) gives, laid out as the page lays it out:

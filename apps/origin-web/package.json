@@ -17,7 +17,7 @@
     "proof:verify:test": "node --test scripts/verify-tr-a002.test.mjs",
     "record:verify": "node scripts/verify-record.mjs",
     "record:check": "node --test scripts/verify-record.test.mjs scripts/verify-record-runtime.test.mjs scripts/docs-commands.test.mjs scripts/pinning.test.mjs && node scripts/record-parity.mjs",
-    "record:parity:bundle": "playwright test --config playwright.bundle.config.ts",
+    "record:parity:bundle": "npm run build && playwright test --config playwright.bundle.config.ts",
     "pins:check": "node scripts/check-release-pins.mjs",
     "record:runtime": "node scripts/record-runtime.mjs",
     "env:generate": "node scripts/gen-env-evidence.mjs",

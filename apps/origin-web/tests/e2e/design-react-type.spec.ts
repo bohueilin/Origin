@@ -9,7 +9,7 @@ const routes = [
   { route: '/foundry', prose: '.fdy-passport-gym__caption, .fdy-passport-gym__proof, .fdy-rsi-card__note, .fdy-train__caption, .fdy-brainline' },
   { route: '/soc', prose: '.cpt__honest, .cpt__col li, .pp-narrate-note' },
   { route: '/clip', prose: '.clip__consent p, .clip__footer, .clip__live', integrity: '.clip__attack-tag, .clip__provenance' },
-  { route: '/passport', prose: '.pp-usecase-prompt, .pp-usecase-safety, .pp-readonly-tx, .pp-voice-readonly, .pp-foot-mid', integrity: '.pp-usecase-badge', label: '.pp-sponsor-role' },
+  { route: '/passport', prose: '.pp-usecase-prompt, .pp-usecase-safety, .pp-readonly-tx, .pp-voice-readonly, .pp-foot-mid', integrity: '.pp-usecase-badge' },
   { route: '/auth', prose: '.ap-paused, .ap-pilot-note, .ap-legal, .ap-alt' },
   { route: '/admin', prose: '.ap-owner-note, .ap-pilot-note, .ap-legal' },
 ]

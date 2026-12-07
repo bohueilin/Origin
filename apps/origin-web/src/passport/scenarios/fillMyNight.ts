@@ -6,12 +6,12 @@ export const fillMyNight: ScenarioSpec = {
   title: 'Fill My Night',
   tagline: 'Turn a free evening into a high-value build session, with every real-world action gated.',
   tools: [
-    { name: 'Google Calendar', use: 'confirm 5–9 PM is free' },
-    { name: 'Luma · Eventbrite', use: 'find a buildable hackathon' },
-    { name: 'Maps', use: 'keep it near downtown SF' },
-    { name: '1Password', use: 'scoped login to register', approval: true },
-    { name: 'Contacts', use: 'hackmates in SF tonight' },
-    { name: 'Messages', use: 'invite your hackmates', approval: true },
+    { name: 'Google Calendar', category: 'Calendar', use: 'confirm 5–9 PM is free' },
+    { name: 'Luma · Eventbrite', category: 'Event listings', use: 'find a buildable hackathon' },
+    { name: 'Maps', category: 'Maps', use: 'keep it near downtown SF' },
+    { name: '1Password', category: 'Password manager', use: 'scoped login to register', approval: true },
+    { name: 'Contacts', category: 'Contacts', use: 'hackmates in SF tonight' },
+    { name: 'Messages', category: 'Messages', use: 'invite your hackmates', approval: true },
   ],
   prompt:
     'I am free tomorrow night from 5–9 PM. Find me a hackathon event in downtown San Francisco that I can attend and build at. Prefer events or organizers I have attended before. Help me register, add it to my calendar, prepare materials if any, and share it with my hackmates who are in SF tomorrow night.',

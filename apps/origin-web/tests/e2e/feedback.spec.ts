@@ -172,11 +172,17 @@ test('wave 2: /verify opens a downloaded reference-check record from a file, sho
   const stated = page.locator('.vfy-stated--reproduced')
   await expect(stated).toContainText('Stated in this record and reproduced in this tab:')
   await expect(stated).toContainText(/\b\d+ of 12 synthetic decisions match the oracle/)
-  // The stated result comes first, above the headline and the integrity lines.
-  const tops = await page.locator('.vfy-result').evaluate((result) =>
-    ['.vfy-stated', '.section__lede', ':is(.vfy-log, .vfy-group)'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
-  expect(tops[0]).toBeLessThan(tops[1])
-  expect(tops[1]).toBeLessThan(tops[2])
+  // Since Release 8, C1 the reproduced result comes after the headline, the integrity lines and both groups.
+  const [lede, log, groupsEnd, statedTop] = await page.locator('.vfy-result').evaluate((result) => [
+    result.querySelector('.section__lede')!.getBoundingClientRect().top,
+    result.querySelector(':is(.vfy-log, .vfy-group)')!.getBoundingClientRect().top,
+    Math.max(...[...result.querySelectorAll('.vfy-group')].map((g) => g.getBoundingClientRect().bottom)),
+    result.querySelector('.vfy-stated')!.getBoundingClientRect().top,
+  ])
+  await expect(page.locator('.vfy-result .vfy-group')).toHaveCount(2)
+  expect(lede).toBeLessThan(log)
+  expect(log).toBeLessThan(groupsEnd)
+  expect(groupsEnd).toBeLessThanOrEqual(statedTop)
 
   expect(sent.filter((request) => request.path.startsWith('/api/'))).toEqual([])
   for (const value of [record.evidence_id, record.evidence_digest]) expect(sent.filter((request) => request.wire.includes(value))).toEqual([])

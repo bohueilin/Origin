@@ -5,8 +5,8 @@ import { axe } from './axe'
 // Release 8, T2A.8: on /verify the verdict, the headline, every failed line and the scope stay
 // open; passed checks and notes fold into two closed groups whose content stays in the DOM.
 // Measured at 375 x 812 for the three records Phase A measured flat (UNTRUSTED was 3,292.6 px).
-// The UNTRUSTED card's scorecard (759 px at this width) is not a report line and stays open, so
-// that card's summaries sit below 812 px; moving or folding the scorecard waits for the owner.
+// The UNTRUSTED card's scorecard is not a report line and stays open; since Release 8, C1 it sits
+// below the two groups, so that card's summaries also end above 812 px.
 test.use({ viewport: { width: 375, height: 812 } })
 
 test.beforeEach(async ({ page }) => {
@@ -59,6 +59,7 @@ test('/verify folds passed checks and notes, keeps failures open, and prints eve
   const untrusted = await measure(page)
   expect(untrusted.verdict!).toBeLessThanOrEqual(812)
   expect(untrusted.summaries).toHaveLength(2)
+  for (const s of untrusted.summaries) expect(s!).toBeLessThanOrEqual(812)
   // Each summary keeps the browser's disclosure marker at phone width (a flex summary drops it,
   // so the folded lines read as plain text) and stays a 44 px touch target.
   for (const s of await page.locator('.vfy-result .vfy-group > summary').all()) {

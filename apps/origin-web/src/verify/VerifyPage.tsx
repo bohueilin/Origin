@@ -61,16 +61,22 @@ const FORMATS: Array<{ kind: Exclude<ArtifactKind, 'unknown'>; unsigned?: true; 
 const unbroken = (parts: string[], separator = ', ') =>
   parts.map((part, i) => <Fragment key={i}>{i ? separator : ''}<span className="vfy-nowrap">{part}</span></Fragment>)
 
+// The two values a failed digest prints. The page keeps them open beside it, each value on its
+// own full-width line in the code face, so both fit the first phone screen.
+const isDigestValue = (line: ReportLine) => line.label === 'stated digest' || line.label === 'recomputed digest'
+
 function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
   if (lines.length === 0) return null
   return (
     <ul className="vfy-log">
       {lines.map((l, i) => (
-        <li key={i}>
+        <li key={i} className={isDigestValue(l) ? 'vfy-log__digest' : undefined}>
           <Pill tone={l.tone} />
-          <span>
-            <b>{lineLabel(kind, l.label)}</b> — {l.text}
-          </span>
+          {isDigestValue(l) ? <><span><b>{l.label}</b> — </span><span className="vfy-log__hex">{l.text}</span></> : (
+            <span>
+              <b>{lineLabel(kind, l.label)}</b> — {l.text}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -199,8 +205,8 @@ function ReportPreview() {
       <p className="vfy-preview__tag" id="vfy-preview-tag">Preview · labels only · nothing checked yet</p>
       <ol className="vfy-preview__list">
         <li><b>Verdict</b> {slots(['VALID', 'UNTRUSTED', 'VOID'])}with the format's name and any code</li>
-        <li><b>Stated result</b> {slots(['Matches', 'Misses', 'Over-grants'])}as a 1.1.0 record states them and as re-run in this tab</li>
         <li><b>Checks</b> a summary line, then each check marked {slots(['pass', 'void', 'note'])}</li>
+        <li><b>Stated result</b> {slots(['Matches', 'Misses', 'Over-grants'])}as a 1.1.0 record states them and as re-run in this tab</li>
         <li><b>What this establishes</b> and what it does not</li>
       </ol>
     </div>
@@ -543,7 +549,11 @@ export function VerifyPage() {
         <button type="button" className="btn btn--primary" onClick={() => void runVerify(SHARED.text, true)}>Verify this record</button>
       </>
 
-  const groups = groupReport(report ?? { lines: [] })
+  // As groupReport files them, except that on a failed digest the stated and recomputed digests
+  // stay open right after it (the report pushes them there), so both read without a press. The
+  // terminal's grouping is not changed.
+  const grouped = groupReport(report ?? { lines: [] })
+  const groups = { ...grouped, open: (report?.lines ?? []).filter((line) => line.tone === 'bad' || isDigestValue(line)), notes: grouped.notes.filter((line) => !isDigestValue(line)) }
   const verdictTone = report ? (report.ok ? 'ok' : report.verdict === 'UNRECOGNIZED' || report.verdict === 'UNTRUSTED' ? 'info' : 'bad') : null
 
   return (
@@ -673,13 +683,14 @@ export function VerifyPage() {
             </div>
             {report ? (
               <>
-                {report.result && report.score ? <Scorecard result={report.result} score={report.score} verdict={report.verdict} />
-                  : report.result ? <StatedResult result={report.result} /> : null}
+                {report.result && !report.score ? <StatedResult result={report.result} /> : null}
                 <p className="section__lede" style={{ marginTop: 16 }}>{report.headline}</p>
                 {/* Failed lines stay open (no empty list when none failed); the rest fold into two groups, all still in the DOM. */}
                 {groups.open.length ? <Log lines={groups.open} kind={report.kind} /> : null}
                 <ReportGroup title={GROUP_TITLES.checked} lines={groups.checked} kind={report.kind} />
                 <ReportGroup title={GROUP_TITLES.notes} lines={groups.notes} kind={report.kind} />
+                {/* The score table sits below the two groups, so on a phone both summaries end in the first screen. */}
+                {report.result && report.score ? <Scorecard result={report.result} score={report.score} verdict={report.verdict} /> : null}
                 <p className="vfy-note"><b>What this establishes:</b> {report.scope}</p>
                 {report.kind === 'action_run_evidence' ? (
                   <>

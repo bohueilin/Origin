@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // Release 8, M24.5: the recording player. With preload none, Chromium ignores a click on the
-// picture until the recording has loaded, so the tray script plays it on that first click. Space
-// or Enter on the focused player still toggles once (the browser's own handling, not doubled). A recording
-// that does not load shows one status line in the tray and opens the provenance disclosure.
+// picture until the recording has loaded, so the tray script plays it on that first click. A
+// recording that does not load shows one status line and opens the provenance disclosure.
+// Keys on the focused player are each browser's own handling (the same on a bare video element
+// with no script); the page adds none, so a press toggles once where the browser handles the key.
+const BROWSER_TOGGLES: Record<string, string[]> = { chromium: ['Space', 'Enter'], firefox: ['Space'], webkit: [] }
+type Counted = HTMLVideoElement & { toggles?: number }
 
 const RECORDINGS: [route: string, shot: string][] = [['/', 'shot01'], ['/verify', 'shot01'], ['/over-grant', 'shot02'], ['/reference-check', 'shot04']]
 const VIEWPORTS: [width: number, height: number][] = [[1280, 800], [375, 812]]
@@ -20,7 +23,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 const paused = (page: Page, shot: string) => page.locator(`video[poster*="${shot}-"]`).evaluate((el: HTMLVideoElement) => el.paused)
 
 for (const [route, shot] of RECORDINGS) {
-  test(`r8 M24.5: on ${route} a click on the picture plays and pauses, and Space and Enter each toggle once`, async ({ page }) => {
+  test(`r8 M24.5: on ${route} a click on the picture plays and pauses, and a key toggles once where the browser handles it`, async ({ page, browserName }) => {
     const mp4: string[] = []
     page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('.mp4')) mp4.push(r.url()) })
     for (const [width, height] of VIEWPORTS) {
@@ -32,23 +35,28 @@ for (const [route, shot] of RECORDINGS) {
       await video.scrollIntoViewIfNeeded()
       expect(await video.evaluate((el) => getComputedStyle(el).cursor), where).toBe('pointer')
       expect(mp4, `${where}: no recording request before a click`).toEqual([])
+      await video.evaluate((el: Counted) => {
+        el.toggles = 0
+        for (const type of ['play', 'pause']) el.addEventListener(type, () => { el.toggles! += 1 })
+      })
+      const toggles = () => video.evaluate((el: Counted) => el.toggles)
       await video.click()
       await expect.poll(() => paused(page, shot), { message: `${where}: first click plays`, timeout: 1000 }).toBe(false)
       await video.click()
       await expect.poll(() => paused(page, shot), { message: `${where}: second click pauses`, timeout: 1000 }).toBe(true)
+      let events = 2
+      await expect.poll(toggles, { message: `${where}: the two clicks made one play and one pause`, timeout: 1000 }).toBe(events)
       await video.focus()
-      await page.keyboard.press('Space')
-      await page.waitForTimeout(300)
-      expect(await paused(page, shot), `${where}: one Space press plays`).toBe(false)
-      await page.keyboard.press('Space')
-      await page.waitForTimeout(300)
-      expect(await paused(page, shot), `${where}: one Space press pauses`).toBe(true)
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(300)
-      expect(await paused(page, shot), `${where}: one Enter press plays`).toBe(false)
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(300)
-      expect(await paused(page, shot), `${where}: one Enter press pauses`).toBe(true)
+      for (const key of ['Space', 'Enter']) {
+        const handled = BROWSER_TOGGLES[browserName].includes(key)
+        for (const press of [1, 2]) {
+          await page.keyboard.press(key)
+          await page.waitForTimeout(300)
+          if (handled) events += 1
+          expect(await toggles(), `${where}: ${key} press ${press}, play and pause events so far`).toBe(events)
+          expect(await paused(page, shot), `${where}: ${key} press ${press}`).toBe(handled ? press === 2 : true)
+        }
+      }
     }
   })
 

@@ -144,6 +144,8 @@ test('operations holds the last frame and a new wave or shift starts playback ag
 })
 
 test('3D playback pauses rendering off screen and hidden, finishes once, and replays on request', async ({ page }) => {
+  // Slow: a complete 3D run in software WebGL, up to 11 s here and slower in CI.
+  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install()
   await page.addInitScript(() => {

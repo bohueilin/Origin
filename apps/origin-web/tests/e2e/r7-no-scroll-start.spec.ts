@@ -28,9 +28,7 @@ async function stillUntilPlay(page: Page, scroll: string, read: () => Promise<st
   await play().click()
   // The click can scroll the control's row to the top, leaving the playback below the fold.
   await page.locator(scroll).scrollIntoViewIfNeeded()
-  // 20 s: with software WebGL on a loaded CI runner, the 3D view draws few frames, and each
-  // frame advances the playback by at most 0.05 s (seen in CI: still unchanged at 8 s).
-  await expect.poll(read, { message: 'Play starts the playback', timeout: 20_000 }).not.toBe(first)
+  await expect.poll(read, { message: 'Play starts the playback' }).not.toBe(first)
 }
 
 test('/operations opens paused on its first frame and plays only on Play', async ({ page }) => {
@@ -61,7 +59,7 @@ test('/proving-ground 3D opens paused on its first frame and plays only on Play'
   await expect(mount).toBeInViewport()
   // The first frame is drawn once the canvas is visible: every fleet placed, nothing delivered.
   // data-frames counts the frames the scene has drawn.
-  await expect(mount).toHaveAttribute('data-frames', /^[1-9]/)
+  await expect(mount, 'the first frame is drawn with the canvas in view').toHaveAttribute('data-frames', /^[1-9]/)
   await expect(page.locator('.pg3d-prog-txt')).toHaveText(/^0 of \d+ items delivered$/)
   const progress = async () => `${await page.locator('.pg3d-prog-fill').evaluate((el) => (el as HTMLElement).style.transform)} ${await page.locator('.pg3d-prog-txt').textContent()}`
   const first = await progress()

@@ -7,14 +7,20 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const E2E = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'e2e')
-const LIMIT = /\b(?:test|testInfo)\.setTimeout\(\s*([\d_]+)\s*\)|\btest\.slow\(/
+const LIMIT = /\b(?:test|testInfo)\.setTimeout\(([^)]*)\)|\.configure\(.*\btimeout:\s*([^,}]*)|\btest\.slow\(/
 
-/** Every limit of 60 s or more (test.slow() is three times 30 s) with no // comment on the line above. */
+/**
+ * Every limit of 60 s or more with no // comment on the line above. test.slow() is three times
+ * 30 s, 0 turns the limit off, and a value that is not a number literal is counted as long.
+ */
 function unexplained(name, text) {
   const lines = text.split('\n')
   return lines.flatMap((line, i) => {
     const m = line.match(LIMIT)
-    if (!m || (m[1] && Number(m[1].replaceAll('_', '')) < 60_000)) return []
+    if (!m) return []
+    const value = (m[1] ?? m[2])?.trim() ?? ''
+    const ms = /^[\d_]+$/.test(value) ? Number(value.replaceAll('_', '')) : Infinity
+    if (ms > 0 && ms < 60_000) return []
     return lines[i - 1]?.trim().startsWith('//') ? [] : [`${name}:${i + 1}: ${line.trim()}`]
   })
 }
@@ -31,4 +37,8 @@ test('the scan finds a long limit with no reason, and passes one with a reason o
   assert.deepEqual(unexplained('c.spec.ts', '  testInfo.setTimeout(60000) // a reason on the same line is not above it'), ['c.spec.ts:1: testInfo.setTimeout(60000) // a reason on the same line is not above it'])
   assert.deepEqual(unexplained('d.spec.ts', '  // Slow: 84 page loads, about 28 s here.\n  test.setTimeout(120_000)'), [])
   assert.deepEqual(unexplained('e.spec.ts', '  test.setTimeout(45_000)\n  window.setTimeout(done, 90_000)'), [])
+  assert.deepEqual(unexplained('f.spec.ts', '  test.setTimeout(0)'), ['f.spec.ts:1: test.setTimeout(0)'])
+  assert.deepEqual(unexplained('g.spec.ts', '  testInfo.setTimeout(testInfo.timeout * 3)'), ['g.spec.ts:1: testInfo.setTimeout(testInfo.timeout * 3)'])
+  assert.deepEqual(unexplained('h.spec.ts', '  test.describe.configure({ timeout: 300_000 })'), ['h.spec.ts:1: test.describe.configure({ timeout: 300_000 })'])
+  assert.deepEqual(unexplained('i.spec.ts', "  test.describe.configure({ mode: 'serial', timeout: 20_000 })"), [])
 })

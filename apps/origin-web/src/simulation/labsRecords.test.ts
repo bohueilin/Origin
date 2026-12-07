@@ -30,4 +30,17 @@ describe('Labs signed records say they are synthetic', () => {
       })
     })
   }
+
+  it('a payload value that is long or not printable ASCII is named but not echoed', async () => {
+    const payload = { kind: 'x', evidence_lane: 'customer\u001b[2J', execution_mode: 'a'.repeat(65), grants: 'none' }
+    const signed = await signSigil(payload, await generateSigningKey(), { issuer: 'origin-test', kind: 'x' })
+    const report = await verifyArtifact(signed, { now: new Date().toISOString() })
+    expect(report.code).toBe(0)
+    const hidden = '(not shown: not 1 to 64 printable ASCII characters)'
+    expect(report.lines).toContainEqual({
+      tone: 'info',
+      label: 'payload states',
+      text: `evidence_lane: ${hidden} · execution_mode: ${hidden} · grants: none (signed; stated by the signer, not checked)`,
+    })
+  })
 })

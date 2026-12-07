@@ -552,10 +552,16 @@ body.product-route--proving-ground { overflow-x: clip; }
   .product-workspace .vfy-input { min-height: 240px; }
   .product-workspace .vfy-result { padding: 16px; }
   .product-workspace .vfy-verdict { padding: 16px; }
-  /* /verify: the report groups sit closer on a phone, so both summaries end in the first screen
-     (each summary is still a 44 px target, and a rule still separates them). */
-  .product-workspace .vfy-group { padding-top: 8px; }
+  /* /verify on a phone: tighter spacing, so both group summaries end in the first 812 px, in wide
+     fallback fonts too (Verdana, DejaVu Sans). Each summary is still a 44 px target under its
+     rule. Spacing only: no word, size, colour or order changes. */
+  .product-workspace .vfy-group { padding-top: 0; }
   .product-workspace .vfy-group + .vfy-group { margin-top: 0; }
+  .product-workspace .vfy-result .vfy-log .vfy-pill { margin-top: 0; line-height: 15px; }
+  .product-workspace .vfy-result .vfy-verdict b { line-height: 1.2; }
+  .product-workspace .vfy-result .vfy-verdict { padding-block: 12px; row-gap: 6px; }
+  .product-workspace .vfy-result .vfy-log { gap: 8px; }
+  .product-workspace .vfy-result .vfy-log li { padding-bottom: 8px; }
   .og-workspace .section { padding-block: 24px; }
   .og-workspace .scorecard-wrap { border: 0; background: transparent; box-shadow: none; }
   .og-workspace .scorecard td { gap: 10px; }

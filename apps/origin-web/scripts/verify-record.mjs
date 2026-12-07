@@ -31,7 +31,7 @@ const { ACTION_RUN_SCHEMA_VERSIONS } = await import('@origin/evidence/action-run
 export const MANIFEST = resolve(HERE, '../src/verify/fixtures/break/manifest.json')
 
 const HELP = `Usage:
-  node apps/origin-web/scripts/verify-record.mjs <file|-> [--now ISO | --now-from-record] [--pin THUMBPRINT] [--json] [--strict] [--max-bytes N]
+  node apps/origin-web/scripts/verify-record.mjs <file|-> [--now ISO | --now-from-record] [--pin THUMBPRINT] [--json] [--accept-untrusted] [--max-bytes N]
   node apps/origin-web/scripts/verify-record.mjs --battery <support-gym-v1|iam-gym-v1> [--out FILE]
   node apps/origin-web/scripts/verify-record.mjs --selftest
 
@@ -46,12 +46,15 @@ After that it reads VOID; pass --now to check it as of another time.
   --now-from-record    use the record's own completeness.freshness.observed_at (a claim, not a trusted time)
   --pin THUMBPRINT     require this signer thumbprint (Origin Attestations only, as on /verify)
   --json               print one canonical JSON object instead of lines
-  --strict             exit 4 when the verdict is UNTRUSTED
+  --accept-untrusted   exit 0 when the verdict is UNTRUSTED; the printed verdict does not change
+  --strict             accepted for older scripts; UNTRUSTED already exits 4
   --max-bytes N        raise the 262,144-byte limit /verify applies
 
 Exit codes and verdicts (scripts/lib/verdictTerms.mjs):
 ${VERDICTS.map((v) => `  ${String(v.exit).padEnd(3)} ${v.verdict}: ${v.meaning}`).join('\n')}
-${OTHER_EXITS.map((o) => `  ${String(o.exit).padEnd(3)} ${o.when}`).join('\n')}`
+${OTHER_EXITS.map((o) => `  ${String(o.exit).padEnd(3)} ${o.when}`).join('\n')}
+
+Exit 0 is not a deployment authorization gate. Automation that needs signer trust needs a separate per-format acceptance or key-pin policy.`
 
 const EXIT = Object.fromEntries(VERDICTS.map((v) => [v.verdict, v.exit]))
 const TONE = { ok: 'PASS', bad: 'FAIL', info: 'NOTE' }
@@ -69,7 +72,7 @@ export function commit() {
  * clock; undefined keeps the page's "this device's clock"). Returns the verdict, the exit code and
  * either the page's report or the page's NOT VERIFIABLE sentence.
  */
-export async function checkRecord(bytes, { clock, pin, maxBytes = MAX_VERIFY_BYTES, strict = false } = {}) {
+export async function checkRecord(bytes, { clock, pin, maxBytes = MAX_VERIFY_BYTES, acceptUntrusted = false } = {}) {
   const refuse = (error, detail = null) => ({ verdict: 'NOT VERIFIABLE', exit: EXIT['NOT VERIFIABLE'], report: { verdict: 'NOT VERIFIABLE', error, detail } })
   if (bytes.length > maxBytes) return refuse(tooLargeMessage(bytes.length))
   const parsed = parseArtifact(bytes.toString('utf8'))
@@ -81,7 +84,8 @@ export async function checkRecord(bytes, { clock, pin, maxBytes = MAX_VERIFY_BYT
     if (e instanceof NotVerifiable) return refuse(e.message, e.detail)
     throw e
   }
-  const exit = strict && report.verdict === 'UNTRUSTED' ? 4 : EXIT[report.verdict]
+  // The only way a verdict other than VALID exits 0.
+  const exit = acceptUntrusted && report.verdict === 'UNTRUSTED' ? 0 : EXIT[report.verdict]
   return { verdict: report.verdict, exit, report }
 }
 
@@ -110,7 +114,8 @@ export function humanOutput({ commit: c, bytes, clock, pin, report }, paint = (_
   }
   const line = (l) => `${paint(l.tone, TONE[l.tone])}  ${lineLabel(report.kind, l.label)} — ${l.text}`
   const groups = groupReport(report)
-  if (report.result) out.push('', report.result.label ? `${report.result.label} ${report.result.text}` : report.result.text, ...(report.result.notTested ? [report.result.notTested] : []))
+  // The page's label says "in this tab"; a terminal says "by this command".
+  if (report.result) out.push('', report.result.label ? `${report.result.label.replace('in this tab', 'by this command')} ${report.result.text}` : report.result.text, ...(report.result.notTested ? [report.result.notTested] : []))
   out.push('', report.headline)
   if (groups.open.length) out.push('', ...groups.open.map(line))
   for (const [title, lines] of [[GROUP_TITLES.checked, groups.checked], [GROUP_TITLES.notes, groups.notes]]) {
@@ -122,13 +127,16 @@ export function humanOutput({ commit: c, bytes, clock, pin, report }, paint = (_
   return out.join('\n')
 }
 
+/** Colour only on a terminal, and not when NO_COLOR is set to a non-empty value (an empty one does not count). */
+export const wantsColour = (isTTY, env) => Boolean(isTTY) && !env.NO_COLOR
+
 // Every committed break fixture, checked as the manifest says, against the outcome it records.
 export async function selftest() {
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'))
   const misses = []
   for (const entry of manifest.fixtures) {
     const bytes = readFileSync(resolve(dirname(MANIFEST), entry.file))
-    const result = await checkRecord(bytes, { clock: { iso: entry.now, name: 'the --now time' }, strict: entry.strict === true })
+    const result = await checkRecord(bytes, { clock: { iso: entry.now, name: 'the --now time' }, acceptUntrusted: entry.accept_untrusted === true })
     const failed = firstFailed(result.report)
     if (result.verdict !== entry.verdict || result.exit !== entry.exit || failed !== entry.first_failed) {
       misses.push(`${entry.file}: ${result.verdict} exit ${result.exit} first failed ${failed}; the manifest says ${entry.verdict} exit ${entry.exit} first failed ${entry.first_failed}`)
@@ -149,7 +157,7 @@ async function main() {
       allowPositionals: true,
       options: {
         now: { type: 'string' }, 'now-from-record': { type: 'boolean' }, pin: { type: 'string' }, json: { type: 'boolean' },
-        strict: { type: 'boolean' }, 'max-bytes': { type: 'string' }, battery: { type: 'string' }, out: { type: 'string' },
+        strict: { type: 'boolean' }, 'accept-untrusted': { type: 'boolean' }, 'max-bytes': { type: 'string' }, battery: { type: 'string' }, out: { type: 'string' },
         selftest: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
     })
@@ -158,6 +166,7 @@ async function main() {
   }
   const { values: o, positionals } = args
   if (o.help) return console.log(HELP)
+  if (o.strict && o['accept-untrusted']) return usage('Give --strict or --accept-untrusted, not both.')
 
   if (o.selftest) {
     const { total, misses } = await selftest()
@@ -198,20 +207,19 @@ async function main() {
     clock = { iso: new Date(ms).toISOString(), source: '--now', name: 'the --now time' }
   } else if (o['now-from-record']) {
     const parsed = parseArtifact(bytes.toString('utf8'))
-    const observed = parsed.ok ? parsed.value?.completeness?.freshness?.observed_at : undefined
-    if (parsed.ok) {
-      if (typeof observed !== 'string' || !Number.isFinite(Date.parse(observed))) {
-        return usage('--now-from-record needs the record\'s completeness.freshness.observed_at, and this record states none; pass --now instead.')
-      }
-      clock = { iso: observed, source: "the record's own observed_at", name: "the record's own observed_at" }
+    if (!parsed.ok) return usage('--now-from-record needs a JSON record, and this input is not JSON; pass --now instead.')
+    const observed = parsed.value?.completeness?.freshness?.observed_at
+    if (typeof observed !== 'string' || !Number.isFinite(Date.parse(observed))) {
+      return usage('--now-from-record needs the record\'s completeness.freshness.observed_at, and this record states none; pass --now instead.')
     }
+    clock = { iso: observed, source: "the record's own observed_at", name: "the record's own observed_at" }
   }
 
-  const result = await checkRecord(bytes, { clock, pin: o.pin, maxBytes, strict: o.strict })
+  const result = await checkRecord(bytes, { clock, pin: o.pin, maxBytes, acceptUntrusted: o['accept-untrusted'] })
   const run = { commit: commit(), bytes, clock, pin: o.pin, report: result.report }
   if (o.json) console.log(jsonOutput(run))
   else {
-    const colour = process.stdout.isTTY && !('NO_COLOR' in process.env)
+    const colour = wantsColour(process.stdout.isTTY, process.env)
     const codes = { ok: 32, bad: 31, info: 33 }
     console.log(humanOutput(run, colour ? (tone, s) => `\x1b[${codes[tone]}m${s}\x1b[0m` : undefined))
   }

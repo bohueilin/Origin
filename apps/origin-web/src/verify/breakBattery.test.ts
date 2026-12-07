@@ -9,7 +9,7 @@ import { MAX_VERIFY_BYTES, tooLargeMessage } from './siteRecordSize.mjs'
 // the CLI; both must match manifest.json.
 const BREAK = join(__dirname, 'fixtures/break')
 const manifest = JSON.parse(readFileSync(join(BREAK, 'manifest.json'), 'utf8')) as {
-  fixtures: Array<{ file: string; now: string; strict?: boolean; verdict: string; first_failed: string | null }>
+  fixtures: Array<{ file: string; now: string; strict?: boolean; accept_untrusted?: boolean; verdict: string; first_failed: string | null }>
 }
 
 async function pageVerdict(text: string, now: string): Promise<{ verdict: string; firstFailed: string | null; message?: string }> {
@@ -27,7 +27,7 @@ async function pageVerdict(text: string, now: string): Promise<{ verdict: string
 }
 
 describe('the break battery through the page logic', () => {
-  it.each(manifest.fixtures.filter((f) => !f.strict).map((f) => [`${f.file} at ${f.now}`, f] as const))('%s', async (_, entry) => {
+  it.each(manifest.fixtures.filter((f) => !f.strict && !f.accept_untrusted).map((f) => [`${f.file} at ${f.now}`, f] as const))('%s', async (_, entry) => {
     const started = performance.now()
     const got = await pageVerdict(readFileSync(join(BREAK, entry.file), 'utf8'), entry.now)
     expect([got.verdict, got.firstFailed]).toEqual([entry.verdict, entry.first_failed])

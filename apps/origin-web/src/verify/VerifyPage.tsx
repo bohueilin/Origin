@@ -32,6 +32,7 @@ import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
 import { MAX_VERIFY_BYTES, tooLargeMessage } from './siteRecordSize.mjs'
 import { FORMAT_NAMES, GROUP_TITLES, VERDICT_CODES, codeWords, groupReport, lineLabel } from './reportGroups.mjs'
+import { FORMATS, VERDICTS } from '../../scripts/lib/verdictTerms.mjs'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
   { kind: 'reference', label: 'Synthetic sandbox reference check' },
@@ -45,17 +46,6 @@ const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
 ]
 
 const liveKeyExamples = new Set<ExampleKind>(['sigil', 'factory'])
-
-// Each format as the detection table names it, in its order, with its verdict codes in plain words.
-// The codes are the ones detect.mjs and @origin/verifier-core return; Action/Run and the inclusion proof have none.
-const FORMATS: Array<{ kind: Exclude<ArtifactKind, 'unknown'>; unsigned?: true; what: string }> = [
-  { kind: 'action_run_evidence', what: 'the signed record a reference check downloads. UNTRUSTED when intact, because Origin has not published a signing key; VALID would need one. VOID when a check or the replay of its stated result fails. No numeric code.' },
-  { kind: 'sigil', what: 'a payload signed by the key inside it. VALID: intact and signed by that key, which does not say who holds the key. VOID: changed, wrongly signed or malformed.' },
-  { kind: 'credential', unsigned: true, what: 'the legacy configuration-bound reference check. VALID: its digests recompute, and anyone can make one. VOID: a field changed or a bound configuration drifted.' },
-  { kind: 'receipt', unsigned: true, what: 'a sealed score record. VALID: the sealed digest matches, and anyone can make one. VOID: a field changed after sealing.' },
-  { kind: 'trace', unsigned: true, what: 'a hash-chained event log. VALID: the chain re-derives, and anyone can make one. VOID: a link breaks, or another check on the published TR-A002 trace fails (then with no code).' },
-  { kind: 'inclusion', what: "shows one receipt sits inside a batch root. VALID: it folds to this root; the root's signer is a separate check. VOID: it does not fold. No numeric code; the log reads included or not included." },
-]
 
 // Joins short phrases so a line breaks only between them, never inside an id or a code.
 const unbroken = (parts: string[], separator = ', ') =>
@@ -154,16 +144,15 @@ function Scorecard({ result, score, verdict }: { result: ReportResult; score: Sc
   )
 }
 
-// Plain words for each verdict and each format's codes, shown without a click.
+// Plain words for each verdict and each format's codes, shown without a click; the words come from
+// scripts/lib/verdictTerms.mjs, which the terminal help, /docs and the format page also print.
 function VerdictGuide() {
   return (
     <section className="product-panel vfy-guide" aria-labelledby="vfy-guide-title">
       <h2 id="vfy-guide-title">How to read the verdict</h2>
       <p className="vfy-guide__intro">A code means something only beside its format: code 3 is a wrong signer on an Origin Attestation and a changed field on a ScoreReceipt.</p>
       <dl className="vfy-guide__verdicts">
-        <div><dt>VALID</dt><dd>Every check for this format passed. The artifact is intact; that says nothing about whether a policy or agent is right.</dd></div>
-        <div><dt>UNTRUSTED</dt><dd>Action/Run Evidence only: intact, but signed by a key Origin has not published.</dd></div>
-        <div><dt>VOID</dt><dd>A check failed, and the log names it. A VOID artifact establishes nothing.</dd></div>
+        {VERDICTS.map((v) => <div key={v.verdict}><dt>{v.verdict}</dt><dd>{v.meaning}</dd></div>)}
       </dl>
       <ul className="vfy-guide__formats">
         {FORMATS.map((f) => {

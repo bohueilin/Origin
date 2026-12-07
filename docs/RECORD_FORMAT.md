@@ -27,12 +27,12 @@ owner's approval; a change to them is a change to this table.
 <!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/scripts/lib/verdictTerms.mjs) -->
 | Verdict | verify-record exit | Meaning |
 |---|---|---|
-| VALID | 0 | Every check this verifier runs on this format passed. For the signed-wrapper format, that means intact and signed by the key inside it, and, only if you supplied a thumbprint pin, that the key matches it. |
-| UNTRUSTED | 0 | Intact, and its result replays under this verifier, but it is signed by a key Origin has not published, so anyone could have made it. |
-| VOID | 1 | A check failed; the result names the first one, and nothing else about this record is established. |
+| VALID | 0 | Every check for this format passed. The artifact is intact; that says nothing about whether a policy or agent is right. |
+| UNTRUSTED | 4 | Action/Run Evidence only: intact, but signed by a key Origin has not published. |
+| VOID | 1 | A check failed, and the log names it. A VOID artifact establishes nothing. |
 | NOT VERIFIABLE | 2 | This verifier could not check it at all; nothing was verified. |
 | UNRECOGNIZED | 3 | Not a format this verifier knows; nothing was verified. |
-|  | 4 | UNTRUSTED, with --strict |
+|  | 0 | UNTRUSTED, with --accept-untrusted |
 |  | 64 | a usage error, or Node older than 20.6 |
 <!-- generated:verdicts end -->
 
@@ -279,8 +279,8 @@ dated more than 5 minutes after the verifier's clock is not fresh
 reads VOID; its digest and signature still check.
 
 The clock is the device's: `/verify` reads it when Verify is pressed
-(`apps/origin-web/src/verify/VerifyPage.tsx:502`), and the record command reads it when it runs
-(`apps/origin-web/scripts/verify-record.mjs:194`) unless `--now` gives another time or
+(`apps/origin-web/src/verify/VerifyPage.tsx:493`), and the record command reads it when it runs
+(`apps/origin-web/scripts/verify-record.mjs:203`) unless `--now` gives another time or
 `--now-from-record` uses the record's own `observed_at`.
 
 ## 10. Replay

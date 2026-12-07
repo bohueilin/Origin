@@ -207,12 +207,12 @@ What this establishes: Do not rely on this record: the unsigned envelope content
             <p>The list the record command's --help prints and the record format page shows.</p>
             <!-- generated:verdicts start (scripts/record-format-fields.mjs, from apps/origin-web/scripts/lib/verdictTerms.mjs) -->
 <table class="dx-table"><thead><tr><th scope="col">Verdict</th><th scope="col">Exit</th><th scope="col">Meaning</th></tr></thead><tbody>
-<tr><td>VALID</td><td>0</td><td>Every check this verifier runs on this format passed. For the signed-wrapper format, that means intact and signed by the key inside it, and, only if you supplied a thumbprint pin, that the key matches it.</td></tr>
-<tr><td>UNTRUSTED</td><td>0</td><td>Intact, and its result replays under this verifier, but it is signed by a key Origin has not published, so anyone could have made it.</td></tr>
-<tr><td>VOID</td><td>1</td><td>A check failed; the result names the first one, and nothing else about this record is established.</td></tr>
+<tr><td>VALID</td><td>0</td><td>Every check for this format passed. The artifact is intact; that says nothing about whether a policy or agent is right.</td></tr>
+<tr><td>UNTRUSTED</td><td>4</td><td>Action/Run Evidence only: intact, but signed by a key Origin has not published.</td></tr>
+<tr><td>VOID</td><td>1</td><td>A check failed, and the log names it. A VOID artifact establishes nothing.</td></tr>
 <tr><td>NOT VERIFIABLE</td><td>2</td><td>This verifier could not check it at all; nothing was verified.</td></tr>
 <tr><td>UNRECOGNIZED</td><td>3</td><td>Not a format this verifier knows; nothing was verified.</td></tr>
-<tr><td></td><td>4</td><td>UNTRUSTED, with --strict</td></tr>
+<tr><td></td><td>0</td><td>UNTRUSTED, with --accept-untrusted</td></tr>
 <tr><td></td><td>64</td><td>a usage error, or Node older than 20.6</td></tr>
 </tbody></table>
 <!-- generated:verdicts end -->

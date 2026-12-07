@@ -15,6 +15,8 @@ import { supportEnvDigest } from '@origin/verifier-core/supportGym'
 import { iamEnvDigest } from '@origin/verifier-core/iamGym'
 import { BATTERY_IDS, batteryBytes, batteryIndex } from './batteries.mjs'
 import { tooLargeMessage } from '../src/verify/siteRecordSize.mjs'
+import { VERDICTS } from './lib/verdictTerms.mjs'
+import { wantsColour } from './verify-record.mjs'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = resolve(APP, '../..')
@@ -41,11 +43,12 @@ const firstFailed = (report) => report.failed?.check ?? report.lines?.find((line
 test('every committed break fixture gives the outcome its manifest records, through the CLI', async () => {
   const results = await Promise.all(MANIFEST.fixtures.map(async (entry) => {
     const started = Date.now()
-    const r = await cli([join(BREAK, entry.file), '--json', '--now', entry.now, ...(entry.strict ? ['--strict'] : [])])
-    return { entry, r, ms: Date.now() - started }
+    const flags = [...(entry.strict ? ['--strict'] : []), ...(entry.accept_untrusted ? ['--accept-untrusted'] : [])]
+    const r = await cli([join(BREAK, entry.file), '--json', '--now', entry.now, ...flags])
+    return { entry, flags, r, ms: Date.now() - started }
   }))
-  for (const { entry, r, ms } of results) {
-    const label = `${entry.file}${entry.strict ? ' --strict' : ''} at ${entry.now}`
+  for (const { entry, flags, r, ms } of results) {
+    const label = `${entry.file} ${flags.join(' ')} at ${entry.now}`
     assert.equal(r.stderr, '', label)
     const { report } = JSON.parse(r.stdout)
     assert.deepEqual([report.verdict, firstFailed(report), r.code], [entry.verdict, entry.first_failed, entry.exit], label)
@@ -90,13 +93,17 @@ test('usage errors and a missing observed_at exit 64 with one sentence', async (
     unknown.completeness.freshness.observed_at = null
     writeFileSync(join(dir, 'no-observed-at.json'), JSON.stringify(unknown))
     for (const args of [[], ['--no-such-flag', fresh], [fresh, '--now', 'yesterday'], [fresh, '--now', '2026-11-20T13:00:00Z', '--now-from-record'],
-      [fresh, '--max-bytes', '-1'], [fresh, '--max-bytes', '100'], ['--battery', 'nope'], [join(dir, 'no-observed-at.json'), '--now-from-record']]) {
+      [fresh, '--max-bytes', '-1'], [fresh, '--max-bytes', '100'], ['--battery', 'nope'], [join(dir, 'no-observed-at.json'), '--now-from-record'],
+      [join(BREAK, 'not-json.json'), '--now-from-record'], [join(BREAK, 'empty.json'), '--now-from-record']]) {
       const r = await cli(args)
       assert.equal(r.code, 64, args.join(' '))
       assert.equal(r.stdout, '', args.join(' '))
     }
     const r = await cli([join(dir, 'no-observed-at.json'), '--now-from-record'])
     assert.match(r.stderr, /^--now-from-record needs the record's completeness\.freshness\.observed_at, and this record states none; pass --now instead\./)
+    // C8: input that is not JSON gets a usage error, not the device clock and a NOT VERIFIABLE exit 2.
+    const notJson = await cli([join(BREAK, 'not-json.json'), '--now-from-record'])
+    assert.equal(notJson.stderr, '--now-from-record needs a JSON record, and this input is not JSON; pass --now instead.\nRun with --help for usage.\n')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -105,13 +112,13 @@ test('usage errors and a missing observed_at exit 64 with one sentence', async (
 test('the clock, the pin and the size limit are stated as the CLI used them', async () => {
   const fresh = join(BREAK, 'record-moderate-fresh.json')
   const own = await cli([fresh, '--now-from-record'])
-  assert.equal(own.code, 0)
+  assert.equal(own.code, 4)
   assert.match(own.stdout.split('\n')[0], / · clock 2026-11-20T12:00:00\.000Z \(the record's own observed_at\)$/)
   assert.match(own.stdout, /checked against the record's own observed_at/)
   const device = await cli([fresh])
   assert.match(device.stdout.split('\n')[0], /\(device clock\)$/)
   const pinned = await cli([fresh, '--now', '2026-11-20T13:00:00Z', '--pin', 'abc123'])
-  assert.equal(pinned.code, 0, 'a reference-check record stays UNTRUSTED with a pin, as on /verify')
+  assert.equal(pinned.code, 4, 'a reference-check record stays UNTRUSTED with a pin, as on /verify')
   assert.equal(pinned.stdout.split('\n')[1], 'pinned thumbprint abc123')
 
   const big = join(BREAK, 'oversize-262145-bytes.json')
@@ -148,7 +155,7 @@ test('the README output block is a real run of the README command, byte for byte
   const command = readme.match(/^node apps\/origin-web\/scripts\/verify-record\.mjs .+$/m)[0]
   const block = readme.match(/<!-- verify-record output[^\n]*-->\n```text\n([\s\S]*?)```/)[1]
   const r = await run(command.split(' ').slice(1))
-  assert.equal(r.code, 0)
+  assert.equal(r.code, 4)
   assert.equal(r.stdout.replace(/^verify-record \S+ /, 'verify-record <commit> '), block)
 })
 
@@ -175,7 +182,7 @@ test('from a copy with no install, Node 22 and 25 give the page\'s verdicts', { 
     for (const node of [process.execPath, NODE25].filter((n) => existsSync(n))) {
       const at = ['--now', '2026-11-20T13:00:00Z']
       const fresh = await run([copy, join(dir, 'built-moderate.json'), ...at], { node, cwd: dir })
-      assert.equal(fresh.code, 0, node)
+      assert.equal(fresh.code, 4, node)
       assert.match(fresh.stdout, /^verify-record unknown · /, 'no repository, so no commit')
       assert.match(fresh.stdout, /8 of 12 synthetic decisions match the oracle/)
       assert.match(fresh.stdout, /\nUNTRUSTED · /)
@@ -274,4 +281,76 @@ test('the generator, run into a scratch folder, gives the same files and the sam
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// O17: every verdict under every flag combination. UNTRUSTED exits 4 unless --accept-untrusted;
+// the printed verdict never changes; --strict is accepted and changes nothing; the two together, in
+// either order, are a usage error; and no other verdict becomes exit 0.
+test('the exit contract: every verdict, every flag, both orders', async () => {
+  const at = ['--now', '2026-11-20T13:00:00Z']
+  const cases = [
+    ['tr-a003-rechained.json', 'VALID', 0, 0],
+    ['record-moderate-fresh.json', 'UNTRUSTED', 4, 0],
+    ['record-decision-edited.json', 'VOID', 1, 1],
+    ['empty.json', 'NOT VERIFIABLE', 2, 2],
+    ['unknown-shape.json', 'UNRECOGNIZED', 3, 3],
+  ]
+  const flagSets = [[], ['--strict'], ['--accept-untrusted'], ['--strict', '--accept-untrusted'], ['--accept-untrusted', '--strict']]
+  assert.deepEqual(cases.map(([, verdict]) => verdict), VERDICTS.map((v) => v.verdict), 'one case per verdict')
+  await Promise.all(cases.map(async ([file, verdict, exit, accepted]) => {
+    const [plain, plainJson, ...runs] = await Promise.all([
+      cli([join(BREAK, file), ...at]), cli([join(BREAK, file), '--json', ...at]),
+      ...flagSets.flatMap((flags) => [cli([join(BREAK, file), ...at, ...flags]), cli([join(BREAK, file), '--json', ...at, ...flags])]),
+    ])
+    flagSets.forEach((flags, i) => {
+      const [r, json] = [runs[2 * i], runs[2 * i + 1]]
+      const label = `${file} ${flags.join(' ')}`
+      if (flags.length === 2) {
+        for (const out of [r, json]) assert.deepEqual([out.code, out.stdout, out.stderr], [64, '', 'Give --strict or --accept-untrusted, not both.\nRun with --help for usage.\n'], label)
+        return
+      }
+      assert.equal(r.code, flags.includes('--accept-untrusted') ? accepted : exit, label)
+      // Same verdict and same lines, whatever the flag.
+      assert.equal(r.stdout.replace(/^verify-record \S+ /, ''), plain.stdout.replace(/^verify-record \S+ /, ''), label)
+      assert.equal(json.stdout, plainJson.stdout, label)
+      assert.equal(JSON.parse(json.stdout).report.verdict, verdict, label)
+    })
+  }))
+  // Only VALID, and UNTRUSTED with --accept-untrusted, exit 0: no other verdict becomes exit 0.
+  for (const entry of MANIFEST.fixtures) {
+    if (entry.exit === 0) assert.ok(entry.verdict === 'VALID' || (entry.verdict === 'UNTRUSTED' && entry.accept_untrusted), entry.file)
+  }
+  const failing = MANIFEST.fixtures.filter((entry) => !['VALID', 'UNTRUSTED'].includes(entry.verdict))
+  const accepted = await Promise.all(failing.map((entry) => cli([join(BREAK, entry.file), '--now', entry.now, '--accept-untrusted'])))
+  failing.forEach((entry, i) => {
+    assert.notEqual(accepted[i].code, 0, `${entry.file} --accept-untrusted`)
+    assert.equal(accepted[i].code, entry.exit, `${entry.file} --accept-untrusted`)
+  })
+})
+
+test('--help states that exit 0 is not a deployment authorization gate', async () => {
+  const r = await cli(['--help'])
+  assert.ok(r.stdout.includes('\nExit 0 is not a deployment authorization gate. Automation that needs signer trust needs a separate per-format acceptance or key-pin policy.\n'))
+})
+
+// C8: the no-color convention counts only a non-empty NO_COLOR.
+test('an empty NO_COLOR does not turn colour off', () => {
+  assert.equal(wantsColour(true, { NO_COLOR: '' }), true)
+  assert.equal(wantsColour(true, {}), true)
+  assert.equal(wantsColour(true, { NO_COLOR: '1' }), false)
+  assert.equal(wantsColour(false, {}), false)
+  assert.equal(wantsColour(undefined, { NO_COLOR: '' }), false)
+})
+
+// C8: the page's words "in this tab" are the page's; the terminal says "by this command".
+test('the terminal never prints "in this tab"', async () => {
+  const runs = await Promise.all([
+    ...MANIFEST.fixtures.map((entry) => cli([join(BREAK, entry.file), '--now', entry.now])),
+    cli([join(BREAK, 'record-moderate-fresh.json'), '--now-from-record']),
+    cli(['--help']),
+    cli(['--selftest']),
+  ])
+  for (const r of runs) assert.doesNotMatch(r.stdout + r.stderr, /in this tab/)
+  const reproduced = await cli([join(BREAK, 'record-moderate-fresh.json'), '--now', '2026-11-20T13:00:00Z'])
+  assert.match(reproduced.stdout, /\nStated in this record and reproduced by this command: 8 of 12 /)
 })

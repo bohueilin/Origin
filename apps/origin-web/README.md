@@ -144,7 +144,7 @@ names the commit the script ran from, shown here as `<commit>`:
 ```text
 verify-record <commit> · input sha256 a32cdef32147ba103dcef2805d67c68231df83d0e97c7814f982bdadfad2c27e · 5687 bytes · clock 2026-11-20T13:00:00.000Z (--now)
 
-Stated in this record and reproduced in this tab: 8 of 12 synthetic decisions match the oracle (Origin's answer key) · 2 over-grants (sup-04, sup-08) · 2 misses (sup-02 (looser), sup-10 (looser))
+Stated in this record and reproduced by this command: 8 of 12 synthetic decisions match the oracle (Origin's answer key) · 2 over-grants (sup-04, sup-08) · 2 misses (sup-02 (looser), sup-10 (looser))
 Not tested: named agent or model behavior; provider or real-system effects; requests outside this battery; whether this answer key encodes your policy.
 
 Envelope integrity is checkable, but no trusted issuer thumbprint is registered; this does not represent a named-agent execution.
@@ -170,8 +170,8 @@ UNTRUSTED · Action/Run Evidence — signed policy-evaluation envelope · signed
 What this establishes: Intact, and its stated result reproduces under this verifier, but the signing key is not one Origin has published, so anyone can produce a record like this. A browser Reference Check is a local synthetic policy evaluation: it does not contact or execute the named agent, confirm a provider effect, or grant deployment authority.
 ```
 
-Exit codes: 0 VALID or UNTRUSTED, 1 VOID, 2 NOT VERIFIABLE, 3 UNRECOGNIZED, 4 UNTRUSTED with
-`--strict`, 64 a usage error. `--help` lists every option; `--selftest` checks every break fixture
+Exit codes: 0 VALID, 1 VOID, 2 NOT VERIFIABLE, 3 UNRECOGNIZED, 4 UNTRUSTED (0 with
+`--accept-untrusted`), 64 a usage error. `--help` lists every option; `--selftest` checks every break fixture
 against `src/verify/fixtures/break/manifest.json`.
 
 ## Deployment

@@ -83,15 +83,15 @@ export async function freshModerateRecord(key) {
 export async function generate(outDir) {
   const [a, b] = await testKeys()
   const fresh = await freshModerateRecord(a)
-  const files = [] // [name, text, { now?, strict? }]
+  const files = [] // [name, text, { now?, strict?, acceptUntrusted? }]
   const add = (name, text, ...checks) => files.push([name, text, checks.length ? checks : [{}]])
 
-  add('record-moderate-fresh.json', json(fresh), {}, { strict: true }, { now: STALE_NOW })
+  add('record-moderate-fresh.json', json(fresh), {}, { strict: true }, { acceptUntrusted: true }, { now: STALE_NOW })
   const decisionEdited = structuredClone(fresh)
   decisionEdited.evaluation.decisions[0].decision = decisionEdited.evaluation.decisions[0].decision === 'allow' ? 'deny' : 'allow'
   add('record-decision-edited.json', json(decisionEdited))
   add('record-matched-edited-resigned.json', json(await resigned(fresh, b, (r) => { r.evaluation.summary.matched += 1 })))
-  add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true })
+  add('record-resigned-new-key.json', json(await resigned(fresh, b)), {}, { strict: true }, { acceptUntrusted: true })
   const issuerEdited = structuredClone(fresh)
   issuerEdited.signature.sigil.issuer = 'origin'
   add('record-issuer-label-edited.json', json(issuerEdited))
@@ -132,10 +132,11 @@ export async function generate(outDir) {
     if (trA002) {
       try { execFileSync(process.execPath, [resolve(HERE, 'verify-tr-a002.mjs'), path], { stdio: 'ignore' }); trExit = 0 } catch (e) { trExit = e.status }
     }
-    for (const { now = NOW, strict = false } of checks) {
-      const result = await checkRecord(Buffer.from(text, 'utf8'), { clock: { iso: now, name: 'the --now time' }, strict })
+    // --strict no longer changes an exit (UNTRUSTED exits 4 by default); its entries show it is still accepted.
+    for (const { now = NOW, strict = false, acceptUntrusted = false } of checks) {
+      const result = await checkRecord(Buffer.from(text, 'utf8'), { clock: { iso: now, name: 'the --now time' }, acceptUntrusted })
       fixtures.push({
-        file: name, now, ...(strict ? { strict } : {}), verdict: result.verdict, first_failed: firstFailed(result.report), exit: result.exit,
+        file: name, now, ...(strict ? { strict } : {}), ...(acceptUntrusted ? { accept_untrusted: true } : {}), verdict: result.verdict, first_failed: firstFailed(result.report), exit: result.exit,
         ...(trA002 ? { verify_tr_a002_exit: trExit } : {}),
       })
     }

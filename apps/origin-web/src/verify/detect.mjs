@@ -449,13 +449,15 @@ export const TR_A002_FINAL_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16dd
 // - reserved: reads as TR-A002 once trimmed, NFKC-folded, stripped of format characters and the
 //   invisible code points below, with every dash and the minus sign read as "-", ignoring case.
 // - lookalike: not reserved, but reads as TR-A002 once each character Unicode lists as confusable
-//   with T, R, A, 0, 2, O or "-" (traceNameTable.mjs, generated from a pinned Unicode file) is
-//   read as that character.
+//   with T, R, A, 0, 2, O or "-", or with t, r, a or o (traceNameTable.mjs, generated from a pinned
+//   Unicode file), is read as that character, ignoring case.
 // - ordinary: any other name, judged by the chain checks only.
 // An absent name is none of these: the trace is checked as it always was. The fold works on a copy;
 // the name in the input is never rewritten. A glyph outside the table reads as an ordinary name.
 const INVISIBLE = /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\u{E0100}-\u{E01EF}]/gu
-const foldName = (name) => name.normalize('NFKC').replace(INVISIBLE, '').replace(/[\p{Pd}\u2212]/gu, '-').toUpperCase().trim()
+// Case is folded after the first table pass, so a glyph that imitates a small letter (U+0251 for a)
+// is read before upper-casing changes it, and one that imitates only a capital is read after.
+const foldName = (name) => name.normalize('NFKC').replace(INVISIBLE, '').replace(/[\p{Pd}\u2212]/gu, '-').trim()
 const skeleton = (folded) => [...folded].map((c) => LOOKALIKE_TABLE.get(c.codePointAt(0)) ?? c).join('')
 const hexPoint = (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
 
@@ -470,8 +472,8 @@ export function classifyTraceName(name) {
   if (name.trim() === '') return unsupported('the artifact name is only white space')
   const folded = foldName(name)
   if (folded === '') return unsupported('the artifact name is only invisible characters')
-  if (folded === 'TR-A002') return { class: 'reserved' }
-  if (skeleton(folded) === skeleton('TR-A002')) return { class: 'lookalike' }
+  if (folded.toUpperCase() === 'TR-A002') return { class: 'reserved' }
+  if (skeleton(skeleton(folded).toUpperCase()) === skeleton('TR-A002')) return { class: 'lookalike' }
   return { class: 'ordinary' }
 }
 // A name's code points as U+XXXX, at most 40, so a visitor can see what the name really is.

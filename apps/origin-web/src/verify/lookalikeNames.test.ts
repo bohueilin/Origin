@@ -59,11 +59,27 @@ describe('the 22 committed look-alike names', () => {
 })
 
 describe('mixed obfuscations', () => {
-  it.each(MIXED)('%j is %s and reads VOID on the artifact line', async (name, cls) => {
+  // On a re-chained copy only the name can route the trace to the TR-A002 checks.
+  it.each(MIXED)('%j is %s and reads VOID, failing first on the artifact line', async (name, cls) => {
     expect(classifyTraceName(name)).toEqual({ class: cls })
-    const r = await verifyArtifact(renamed(name), NOW)
+    const r = await verifyArtifact(rechained(publishedProof, name), NOW)
     expect(r.verdict).toBe('VOID')
-    expect(badLines(r).map((l) => l.label)).toEqual(['artifact'])
+    expect(badLines(r)[0]).toEqual({ tone: 'bad', label: 'artifact', text: 'artifact is not TR-A002' })
+  })
+})
+
+// Unicode lists these as confusable with a small o or a, not with the capital; case is ignored.
+describe('glyphs that imitate a small letter', () => {
+  it.each([
+    ['TR-A\u0D66\u0D662', 'Malayalam digit zero'],
+    ['TR-A\u096602', 'Devanagari digit zero'],
+    ['tr-\u0251002', 'Latin small letter alpha'],
+    ['TR-A\u1D0F\u1D0F2', 'Latin letter small capital O'],
+  ])('%j (%s) is a look-alike and reads VOID on a re-chained copy', async (name) => {
+    expect(classifyTraceName(name)).toEqual({ class: 'lookalike' })
+    const r = await verifyArtifact(rechained(publishedProof, name), NOW)
+    expect(r.verdict).toBe('VOID')
+    expect(badLines(r)[0]).toEqual({ tone: 'bad', label: 'artifact', text: 'artifact is not TR-A002' })
   })
 })
 
@@ -163,6 +179,8 @@ describe('the confusables table', () => {
     // Unicode lists the digit zero as confusable with the letter O, so 0 and O both read as O.
     expect(new Set(LOOKALIKE_TABLE.values())).toEqual(new Set(['T', 'R', 'A', '2', 'O', '-']))
     expect(LOOKALIKE_TABLE.get(0x30)).toBe('O')
+    expect([0x0d66, 0x0966, 0x1d0f].map((cp) => LOOKALIKE_TABLE.get(cp))).toEqual(['O', 'O', 'O'])
+    expect(LOOKALIKE_TABLE.get(0x0251)).toBe('A')
     for (const cp of [0x0422, 0x03a4, 0x0410, 0x0391, 0x041e]) expect(LOOKALIKE_TABLE.has(cp)).toBe(true)
   })
 

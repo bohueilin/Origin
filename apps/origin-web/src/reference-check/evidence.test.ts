@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSyntheticReferenceCheckEvidence, type BuildSyntheticReferenceCheckEvidenceInput } from './evidence'
+import { buildSyntheticReferenceCheckEvidence, emptyFieldsLine, type BuildSyntheticReferenceCheckEvidenceInput } from './evidence'
 import { validateActionRunEvidence } from '@origin/evidence/action-run-evidence'
 import { canonical, sha256 } from '@origin/evidence/env-evidence'
 import { signActionRunEvidence, type SignedActionRunEvidence } from '@origin/verifier-core/action-run-evidence'
@@ -7,9 +7,10 @@ import { iamEnvDigest, iamOracle, iamTasks, IAM_VERSIONS, verifyIamDecision } fr
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 import { generateSigningKey } from '@origin/verifier-core/sigil'
 import { supportEnvDigest, supportOracle, supportTasks, SUPPORT_VERSIONS, verifySupportDecision } from '@origin/verifier-core/supportGym'
-import { PRESETS, SUPPORT_PRESETS, policyForSpec, supportPolicyForSpec } from '../certify/policySpec'
+import { PRESETS, SUPPORT_PRESETS, normalizeAgentConfig, policyForSpec, supportPolicyForSpec } from '../certify/policySpec'
 import { encodeArtifact } from '../shared/shareLink'
 import { makeExample } from '../verify/examples.mjs'
+import { MAX_SITE_RECORD_BYTES } from '../verify/siteRecordSize.mjs'
 
 const base = {
   evidenceId: 'rc-evidence-0001',
@@ -188,5 +189,34 @@ describe('the stated result (schema 1.1.0)', () => {
     const built = buildSyntheticReferenceCheckEvidence(pageInput('support', 'permissive', { evidenceId: 'synthetic-browser-policy-evaluation', issuedAt }))
 
     expect({ ...example, signature: null }).toEqual(built)
+  })
+})
+
+// Release 8, T2A.9: the /verify size refusal names the largest record a preset makes.
+describe('the largest record a preset makes', () => {
+  it('is MAX_SITE_RECORD_BYTES, measured over the three presets on both scenarios', async () => {
+    const sizes = await Promise.all(everyPreset.map(async ([scenario, preset]) =>
+      new TextEncoder().encode(JSON.stringify(await sign(pageInput(scenario, preset)), null, 2)).length))
+    expect(sizes).toHaveLength(6)
+    expect(Math.max(...sizes)).toBe(MAX_SITE_RECORD_BYTES)
+    expect(MAX_SITE_RECORD_BYTES).toBeLessThan(256 * 1024)
+  })
+})
+
+// Release 8, M10.5: an empty declared field keeps the run and gets one line naming it and the
+// value the input digest covers in its place.
+describe('emptyFieldsLine', () => {
+  const filled = { model: 'm', tools: 'a, b', context: 'c', harness: 'h' }
+  it('is absent when every field is filled', () => {
+    expect(emptyFieldsLine(filled)).toBeNull()
+  })
+  it('names each empty field, white space and a tools list of commas included', () => {
+    expect(emptyFieldsLine({ ...filled, tools: ' , ,' })).toBe('Left empty: Tools. The input digest covers the values used in their place: Tools an empty list.')
+    expect(emptyFieldsLine({ model: ' ', tools: '', context: '', harness: '\t' })).toBe(
+      'Left empty: Model, Tools, Context / system prompt id, Harness. The input digest covers the values used in their place: Model "unnamed-agent"; Tools an empty list; Context / system prompt id "none"; Harness "none".')
+  })
+  // The page binds the typed fields with normalizeAgentConfig, so these are the digested values.
+  it('names the values the configuration is bound with', () => {
+    expect(normalizeAgentConfig({ model: ' ', tools: ' , ,', context: '', harness: '\t' })).toEqual({ model: 'unnamed-agent', tools: [], context: 'none', harness: 'none' })
   })
 })

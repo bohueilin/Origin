@@ -1,0 +1,5 @@
+Contact: mailto:security@originphysicalai.com
+Expires: 2027-10-31T00:00:00.000Z
+Canonical: https://originphysicalai.com/.well-known/security.txt
+Policy: https://github.com/bohueilin/Origin/blob/main/SECURITY.md
+Preferred-Languages: en

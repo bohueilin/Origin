@@ -252,7 +252,6 @@ test('release 6 phase 2: the five-column stage strip starts where it fits, at 11
 
 for (const [width, height] of [[1919, 998], [1280, 720], [375, 812]] as const) test(`release 6 phase 2: at ${width} every stage fills one panel height, and the bar never moves`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
-  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width, height })
   await page.goto('/', { waitUntil: 'load' })
@@ -266,6 +265,19 @@ for (const [width, height] of [[1919, 998], [1280, 720], [375, 812]] as const) t
   })
 
   const start = await walkthrough(page)
+  // Release 8 (D1): no blank stretch over 10% of the panel where Avenir renders, 14% under the
+  // wider fallback font of CI's Linux runner (Avenir is absent there).
+  const avenir = await page.evaluate(() => {
+    // The panel asks for Avenir first, and this machine has it.
+    const family = getComputedStyle(document.querySelector('[data-demo-panel]')!).fontFamily
+    if (!/^\s*["']?Avenir/i.test(family)) return false
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = '40px monospace'
+    const fallback = ctx.measureText('Reverify the record').width
+    ctx.font = '40px "Avenir Next", monospace'
+    return ctx.measureText('Reverify the record').width !== fallback
+  })
+  const bandLimit = avenir ? 0.1 : 0.14
   expect(start.stages).toHaveLength(5)
   expect(new Set(start.stages.map((s) => s.height)).size, 'one panel height').toBe(1)
   for (const [i, stage] of start.stages.entries()) {
@@ -273,13 +285,13 @@ for (const [width, height] of [[1919, 998], [1280, 720], [375, 812]] as const) t
     expect(stage.empty, `stage ${i + 1} empty share`).toBeLessThanOrEqual(0.15)
     if (width >= 900) {
       // A balanced split: the left column about 52% of the panel, the schematic right. Release 7
-      // (R01/D1): the readout sits under the prose and the prose is centred above it, so no blank
-      // stretch above or below either column is taller than 15% of the panel (measured, Attest:
-      // 42 px of 358 with Avenir, 54 px of 383 with CI's Linux fallback font; it was 172 px of 388
-      // under the prose).
+      // (R01/D1): the readout sits under the prose and the prose is centred above it. Release 8
+      // (D1): Attest's key note moved from its figure into its prose, so no blank stretch above or
+      // below either column passes bandLimit (measured, Attest: 32 px of 358 with Avenir, 45 px of
+      // 383 with Verdana for CI's fallback font; Release 7 left 42 and 54 px, Release 6 172 px).
       expect(stage.side.y, `stage ${i + 1}`).toBeLessThan(stage.main.y + stage.main.height)
       expect(stage.main.y, `stage ${i + 1}`).toBeLessThan(stage.side.y + stage.side.height)
-      expect(Math.max(...stage.bands) / stage.height, `stage ${i + 1} largest blank band ${JSON.stringify(stage.bands)}`).toBeLessThanOrEqual(0.15)
+      expect(Math.max(...stage.bands) / stage.height, `stage ${i + 1} largest blank band ${JSON.stringify(stage.bands)}`).toBeLessThanOrEqual(bandLimit)
       expect(stage.side.x, `stage ${i + 1}`).toBeGreaterThan(stage.main.x + stage.main.width)
       const share = stage.main.width / (stage.main.width + stage.side.width)
       expect(share, `stage ${i + 1} left share`).toBeGreaterThan(0.5)

@@ -1,5 +1,6 @@
 import { verifyChain } from '@origin/evidence/env-evidence'
 import { tamperArtifact } from '../verify/detect.mjs'
+import './chain.css'
 
 const figure = document.querySelector<HTMLElement>('[data-diagram="trace"]')
 if (figure) {
@@ -8,12 +9,13 @@ if (figure) {
   const detail = figure.querySelector<HTMLElement>('[data-trace-detail]')!
   const block = figure.querySelector<HTMLElement>('[data-trace-block]')!
   const rows = [...document.querySelectorAll<HTMLElement>('.tr2-flow li')]
+  const items = [...figure.querySelectorAll<HTMLElement>('.trace-list li')]
   let position = 0
   let selected = 0
   const show = (seq: number) => {
     const line = document.getElementById(`trace-ev-${seq}`)?.textContent?.split(' Hash ')[0] || "Activate 'Step through the chain' to begin at Event 1."
     if (detail.textContent !== line) detail.textContent = line
-    rows.forEach(row => row.classList.toggle('is-current', Number(row.dataset.seq) === seq))
+    for (const row of [...rows, ...items]) row.classList.toggle('is-current', Number(row.dataset.seq) === seq)
   }
   const select = (seq: number) => {
     selected = selected === seq ? 0 : seq

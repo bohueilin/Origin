@@ -144,6 +144,7 @@ test('operations holds the last frame and a new wave or shift starts playback ag
 })
 
 test('3D playback pauses rendering off screen and hidden, finishes once, and replays on request', async ({ page }) => {
+  // Slow: a complete 3D run in software WebGL, up to 25 s on a CI runner (11 s here).
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install()
@@ -161,6 +162,8 @@ test('3D playback pauses rendering off screen and hidden, finishes once, and rep
     await route.fulfill({ response, body: (await response.text()).replace('siteMap: starterSiteMap(),', `siteMap: ${JSON.stringify(siteMap)},`) })
   })
   await page.goto('/proving-ground')
+  // The 3D view mounts once its section is near the viewport (M18.2), so scroll there first.
+  await page.locator('#pg-playback').scrollIntoViewIfNeeded()
   const canvas = page.locator('.pg3d-canvas')
   await canvas.scrollIntoViewIfNeeded()
   const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws)
@@ -215,7 +218,8 @@ const SCENE_CHANGES: Record<string, (page: Page) => Promise<void>> = {
 
 for (const [field, change] of Object.entries(SCENE_CHANGES)) {
   test(`changing ${field} opens a fresh, paused 3D preview after completion, which Play runs`, async ({ page }) => {
-    test.setTimeout(60_000) // Two complete previews also run with software WebGL in CI.
+    // Slow: two complete 3D previews in software WebGL, up to 36 s on a CI runner (about 11 s here).
+    test.setTimeout(60_000)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.clock.install()
     const siteMap = { width: 5, height: 5, start: { x: 0, y: 0 }, item: { x: 1, y: 0 }, drop: { x: 0, y: 0 }, robots: [{ x: 0, y: 0 }], obstacles: [], hazards: [], humanOnly: [] }
@@ -224,6 +228,8 @@ for (const [field, change] of Object.entries(SCENE_CHANGES)) {
       await route.fulfill({ response, body: (await response.text()).replace('siteMap: starterSiteMap(),', `siteMap: ${JSON.stringify(siteMap)},`) })
     })
     await page.goto('/proving-ground')
+    // The 3D view mounts once its section is near the viewport (M18.2), so scroll there first.
+    await page.locator('#pg-playback').scrollIntoViewIfNeeded()
     const canvas = page.locator('.pg3d-canvas')
     const controls = page.locator('.pg3d-controls')
     await canvas.scrollIntoViewIfNeeded()

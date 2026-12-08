@@ -31,7 +31,7 @@ describe('fleet operations SLA', () => {
   it('a well-coordinated shift PASSES with a high RSL level', () => {
     const cred = verifyOperations(runShift(777, 6, 4), DEFAULT_TARGETS)
     expect(cred.passed).toBe(true)
-    expect(['L3', 'L4']).toContain(cred.rsl_level)
+    expect(['L3', 'L4']).toContain(cred.shift_tier)
     expect(cred.metrics.fulfilment_rate).toBeGreaterThanOrEqual(DEFAULT_TARGETS.min_fulfilment)
     expect(cred.metrics.avg_utilization).toBeGreaterThanOrEqual(DEFAULT_TARGETS.min_utilization)
   })
@@ -39,9 +39,9 @@ describe('fleet operations SLA', () => {
   it('an under-performing shift FAILS the SLA (collision events counted, so tier L0)', () => {
     const cred = verifyOperations(runShift(20260713, 6, 4), DEFAULT_TARGETS)
     expect(cred.passed).toBe(false)
-    expect(['L0', 'L1', 'L2']).toContain(cred.rsl_level)
+    expect(['L0', 'L1', 'L2']).toContain(cred.shift_tier)
     expect(cred.metrics.collision_events).toBeGreaterThan(0) // counted events cap the shift
-    expect(cred.rsl_level).toBe('L0')
+    expect(cred.shift_tier).toBe('L0')
   })
 
   it('a shift with no counted collision event that misses its fulfilment target fails at L2', () => {
@@ -49,7 +49,7 @@ describe('fleet operations SLA', () => {
     expect(cred.metrics.collision_events).toBe(0)
     expect(cred.metrics.fulfilment_rate).toBeLessThan(DEFAULT_TARGETS.min_fulfilment)
     expect(cred.passed).toBe(false)
-    expect(cred.rsl_level).toBe('L2')
+    expect(cred.shift_tier).toBe('L2')
   })
 
   it('a passing shift states its counted collision events in its reason', () => {

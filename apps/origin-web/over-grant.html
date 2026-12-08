@@ -46,7 +46,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
 
     <style>
       /* Local helpers for the live demo panels, layered on the shared design system. */
@@ -178,7 +178,8 @@
         .product-route--over-grant .product-hero > .shell > .og-meter { grid-column: 2; grid-row: 1 / -1; margin-top: 0; }
       }
       /* The meter: granted scopes as a full bar, exercised scopes as a bar of the same scale, and
-         the never-exercised remainder left empty, outlined and bracketed in the one green. Bar widths are percentages of
+         the never-exercised remainder left empty and outlined in the one green (release 8: the
+         bracket under it read as a second outlined box, and is gone). Bar widths are percentages of
          the drawing, so the geometry stays proportional at every width. The labels and numbers
          are HTML rows above each bar, not SVG text: when a name and its number do not fit on
          one line (320 px, or with wider letter and word spacing), the number wraps under the
@@ -192,12 +193,15 @@
       .og-meter__num { margin-left: auto; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
       .og-meter__bar { display: block; width: 100%; overflow: visible; }
       .og-meter__bar + .og-meter__row { margin-top: 12px; }
-      .og-meter__never { margin: 4px 0 0; font-size: var(--fs-14); line-height: 1.4; font-weight: 700; text-align: right; color: var(--signal-ink); font-variant-numeric: tabular-nums; }
+      .og-meter__never { margin: 8px 0 0; font-size: var(--fs-14); line-height: 1.4; font-weight: 700; text-align: right; color: var(--signal-ink); font-variant-numeric: tabular-nums; }
       .og-meter__held { fill: var(--steel); }
       .og-meter__used { fill: var(--ink); }
       .og-meter__gap { fill: var(--paper-2); stroke: var(--signal); stroke-width: 2px; }
-      .og-meter__brace { stroke: var(--signal); stroke-width: 2px; }
       .og-meter__src { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-13); line-height: 1.6; color: var(--steel); }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
     </style>
   </head>
 
@@ -252,12 +256,9 @@
                 <rect class="og-meter__held" x="0" y="0" width="100%" height="28" data-meter-bar="granted" />
               </svg>
               <p class="og-meter__row"><span>Exercised in the window</span><b class="og-meter__num" data-meter="exercised">3,194 · 36.8%</b></p>
-              <svg class="og-meter__bar" width="100%" height="44" aria-hidden="true" focusable="false">
+              <svg class="og-meter__bar" width="100%" height="28" aria-hidden="true" focusable="false">
                 <rect class="og-meter__gap" x="36.8%" y="0" width="63.2%" height="28" data-meter-bar="never" />
                 <rect class="og-meter__used" x="0" y="0" width="36.8%" height="28" data-meter-bar="exercised" />
-                <line class="og-meter__brace" x1="36.8%" x2="36.8%" y1="34" y2="44" />
-                <line class="og-meter__brace" x1="100%" x2="100%" y1="34" y2="44" />
-                <line class="og-meter__brace" x1="36.8%" x2="100%" y1="44" y2="44" />
               </svg>
               <p class="og-meter__never" data-meter="never">5,481 never exercised · 63.2%</p>
             </div>
@@ -342,12 +343,12 @@
                 <track kind="captions" srclang="en" label="English" src="/video/shot02-2026-11-16.vtt" />
               </video>
             </div>
-            <div class="vband__tray" data-caption-tray></div>
+            <div class="vband__tray" data-caption-tray><span class="is-on">/over-grant analyzer · synthetic fleet, seed 20260818, 400 roots</span><span>2074 synthetic identities · 63.2% of granted scopes never exercised in the window</span><span>One delegation edge widened: the root reaches 55.6% → 66.7% of the sensitive resources</span><span>Fresh seeded corpus, 90 planted widened edges: 90/90 caught · 0 false positives (synthetic ground truth)</span></div>
             <figcaption class="vband__cap evidence-contract">
               <span class="vband__bar"><span class="pill pill--rec vband__pill">Recorded &middot; one take &middot; synthetic data</span> <b class="vband__sum">Recorded 2026-11-16 (965215b) &middot; synthetic demo data</b></span>
               <details class="vband__prov-details"><summary>Full provenance and limits</summary>
                 <span class="vband__detail">Recorded 2026-11-16 on originphysicalai.com (965215b), using synthetic demo data. The in-page analyzer uses seed 20260818, 400 roots and 2,074 synthetic identities. 63.2% of granted scopes were never exercised in the window. Widening one delegation edge changes the root’s sensitive-resource reach from 55.6% to 66.7%. A fresh seeded corpus has 90 planted widened edges: 90/90 caught, 0 false positives against synthetic ground truth. The separate <a href='/trust/over-grant-bench.json'>published benchmark</a> uses 2,000 roots.</span>
-                <small>Duration 0:29. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
+                <small>Duration 29 s. No audio. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. Each recording is pinned to the commit it was recorded at (965215b). <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
               </details></figcaption>
           </figure>
           <div class="og-recorded-stats" aria-label="Recorded synthetic demonstration results">

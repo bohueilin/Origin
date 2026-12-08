@@ -15,7 +15,9 @@
  * Rather than trusting a human to remember, the version IS the content hash:
  * change the CSS and this fails until every <link> is updated. Run with --fix
  * to rewrite them. This also covers cinematic.css and editorial.css so a
- * returning reader receives each coordinated visual release immediately.
+ * returning reader receives each coordinated visual release immediately, and
+ * (Release 8, M17.2) the Labs shell and simulation workspace stylesheets, which
+ * _headers now also caches as immutable.
  *
  *   node scripts/css-version-lint.mjs         # check (CI gate)
  *   node scripts/css-version-lint.mjs --fix   # rewrite every reference
@@ -25,7 +27,7 @@ import { createHash } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
 
 const WEB = resolve(dirname(new URL(import.meta.url).pathname), '..')
-const STYLESHEETS = ['home', 'cinematic', 'editorial']
+const STYLESHEETS = ['home', 'cinematic', 'editorial', 'lab-shell', 'simulation-workspace']
 const FIX = process.argv.includes('--fix')
 
 const expected = Object.fromEntries(STYLESHEETS.map((name) => [name,
@@ -42,7 +44,8 @@ const files = [
     : []),
 ]
 
-const RE = /(home|cinematic|editorial)\.css(?:\?v=([A-Za-z0-9]+))?/g
+// The leading lookbehind keeps a longer name ending in one of these from matching.
+const RE = new RegExp(`(?<![\\w-])(${STYLESHEETS.join('|')})\\.css(?:\\?v=([A-Za-z0-9]+))?`, 'g')
 let stale = []
 let fixed = 0
 

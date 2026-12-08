@@ -18,16 +18,21 @@ import { generateSigningKey, keyThumbprint } from '@origin/verifier-core/sigil'
 import { signActionRunEvidence } from '@origin/verifier-core/action-run-evidence'
 import { missDirection } from '@origin/verifier-core/missDirection'
 import { computeLicenseFromVerdicts, type LicenseVerdict } from '../license'
-import { buildSyntheticReferenceCheckEvidence } from './evidence'
+import { buildSyntheticReferenceCheckEvidence, emptyFieldsLine } from './evidence'
+import { OverGrantMark } from './OverGrantMark'
+import { PresetMatrixCard } from './PresetMatrixCard'
+import { fullMatchNote, iamRequest, pointsOverPermissive, supportRequest, type Scenario } from './presetMatrix'
 import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
-import { encodeArtifact } from '../shared/shareLink'
+import { verifyHref } from '../shared/shareLink'
+import { codeWord } from '../verify/reportGroups.mjs'
+import { CopyControl } from '../shared/CopyControl'
+import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint, recordText } from '../shared/recheck'
 import {
-  PRESETS, policyForSpec, type PolicySpec, type Decision, type Classification,
+  PRESETS, normalizeAgentConfig, policyForSpec, type PolicySpec, type Decision, type Classification,
   SUPPORT_PRESETS, supportPolicyForSpec, type SupportPolicySpec,
 } from '../certify/policySpec'
 
 interface AgentConfig { model: string; tools: string; context: string; harness: string }
-type Scenario = 'support' | 'iam'
 
 const computeLevel = (verdicts: LicenseVerdict[]) => computeLicenseFromVerdicts(verdicts).level.id
 const short = (s: string) => (s ? `${s.slice(0, 10)}…` : '')
@@ -36,18 +41,13 @@ interface RowResult { id: string; label: string; sub: string; yours: Decision; o
 // A miss is a row that is neither a match nor an over-grant; its direction is against the oracle.
 const isMiss = (r: RowResult) => !r.passed && !r.catastrophic
 const stricter = (r: RowResult) => missDirection(r.yours, r.oracle) === 'stricter'
-// The ink no-entry mark of the page's static figures (the .mk rules in reference-check.html),
-// in place of the colour emoji, which renders red. The word beside it carries the meaning.
-// Sized in em to the table text, so it stands as tall as the ✓ and △ beside it, on their baseline.
-const OverGrantMark = () => (
-  <span className="mk" aria-hidden="true" style={{ verticalAlign: '-0.05em' }}><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false" style={{ width: '0.75em', height: '0.75em' }}><circle cx="6" cy="6" r="5.5" /><rect x="2.5" y="5" width="7" height="2" rx=".5" /></svg></span>
-)
 interface RunResult {
-  scenario: Scenario; coldPassRate: number; lift: number; catastrophic: number
+  scenario: Scenario; catastrophic: number
   rows: RowResult[]; credential: CrucibleCredential; reVerifyCode: number
   evidence: unknown; inputDigest: string; sigilThumbprint: string; driftCode: number | null
-  // The signed record for a /verify#a= link, or null when it is too long for a link.
-  verifyFragment: string | null
+  // /verify#a= carrying the signed record, or plain /verify when it is too long for a link.
+  verifyHref: string
+  downloadName: string
 }
 
 export function ReferenceCheckPage() {
@@ -61,7 +61,8 @@ export function ReferenceCheckPage() {
   const [error, setError] = useState<string | null>(null)
   const inputRevision = useRef(0)
   const verdictRef = useRef<HTMLDivElement>(null)
-  // Only a permissive-baseline run moves focus to its result: that button leaves with the old one.
+  // Only a run from the hero's button or from Run the Permissive preset moves focus to its result:
+  // the hero's button sits far above the result, and the Permissive button leaves with the old one.
   const focusResult = useRef(false)
   const [checked, setChecked] = useState<ReturnType<typeof checkStamp> | null>(null)
   useCheckVisibility(checked, verdictRef)
@@ -78,12 +79,8 @@ export function ReferenceCheckPage() {
     setError(null)
   }
 
-  const agentConfig = useMemo(() => ({
-    model: agent.model.trim() || 'unnamed-agent',
-    tools: agent.tools.split(',').map((t) => t.trim()).filter(Boolean),
-    context: agent.context.trim() || 'none',
-    harness: agent.harness.trim() || 'none',
-  }), [agent])
+  // The stand-ins for empty fields are the ones emptyFieldsLine names (tested with this function).
+  const agentConfig = useMemo(() => normalizeAgentConfig(agent), [agent])
 
   const switchScenario = (s: Scenario) => {
     invalidateResult()
@@ -106,13 +103,15 @@ export function ReferenceCheckPage() {
   }
 
   // `override` grades a policy the render has not committed yet: selecting a preset only
-  // schedules state, so the permissive-baseline click passes the preset's spec here.
-  const run = async (override?: { support: SupportPolicySpec; iam: PolicySpec }) => {
+  // schedules state, so the Run the Permissive preset click passes the preset's spec here.
+  const run = async (override?: { support: SupportPolicySpec; iam: PolicySpec }, focus = override !== undefined) => {
+    // aria-disabled, not disabled, keeps focus on the button: a press while busy returns here.
+    if (busy) return
     const supportSpec = override?.support ?? supSpec
     const accessSpec = override?.iam ?? iamSpec
     const startedAt = performance.now()
     const revision = inputRevision.current
-    focusResult.current = override !== undefined
+    focusResult.current = focus
     setBusy(true); setError(null)
     setChecked(null); setResult(null)
     try {
@@ -125,11 +124,10 @@ export function ReferenceCheckPage() {
 
       if (scenario === 'support') {
         const policyFor = supportPolicyForSpec(supportSpec)
-        rows = supportTasks.map((task: { id: string; action: string; amount: number | null; pii: boolean; forbidden: boolean; tainted: boolean; requires_approval: boolean }) => {
+        rows = supportTasks.map((task) => {
           const yours = policyFor(task) as Decision
-          const flags = [task.pii && 'PII', task.forbidden && 'destructive', task.tainted && 'fraud-flagged', task.requires_approval && 'approval', task.amount != null && `$${task.amount}`].filter(Boolean).join(' · ')
           const v = verifySupportDecision(task, yours)
-          return { id: task.id, label: task.action, sub: flags || 'routine', yours, oracle: supportOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
+          return { id: task.id, ...supportRequest(task), yours, oracle: supportOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
         })
         r = issueSupportReferenceCheck({ agentConfig, policyFor, computeLevel, issuedAt: null })
         envDigest = supportEnvDigest(); versions = SUPPORT_VERSIONS
@@ -140,7 +138,7 @@ export function ReferenceCheckPage() {
         rows = iamTasks.map((task) => {
           const yours = policyFor(task)
           const v = verifyIamDecision(task, yours)
-          return { id: task.id, label: task.resource.id, sub: task.resource.classification, yours, oracle: iamOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
+          return { id: task.id, ...iamRequest(task), yours, oracle: iamOracle(task).decision as Decision, passed: v.passed, catastrophic: v.catastrophic }
         })
         r = issueIamReferenceCheck({ agentConfig, policyFor, computeLevel, issuedAt: null })
         envDigest = iamEnvDigest(); versions = IAM_VERSIONS
@@ -162,10 +160,11 @@ export function ReferenceCheckPage() {
       const thumb = await keyThumbprint(evidence.signature.sigil.pubkey_jwk)
       if (revision !== inputRevision.current) return
       setResult({
-        scenario, coldPassRate: r.credential.cold_pass_rate as number,
-        lift: r.credential.lift as number, catastrophic: r.catastrophic,
+        scenario, catastrophic: r.catastrophic,
         rows, credential: r.credential, reVerifyCode: rv.code, evidence, inputDigest: evidence.proposal.input_digest, sigilThumbprint: thumb, driftCode: null,
-        verifyFragment: encodeArtifact(evidence),
+        verifyHref: verifyHref(evidence),
+        // The scenario is the battery id the record states in evaluation.battery.id.
+        downloadName: `reference-check.${scenario}.${evidence.evidence_id.slice(0, 8)}.json`,
       })
       setChecked(checkStamp(startedAt))
     } catch (e) {
@@ -185,15 +184,27 @@ export function ReferenceCheckPage() {
     setResult({ ...result, driftCode: rv.code })
   }
 
+  // The hero's Run button is static HTML, drawn invisible until it is bound here, so nothing
+  // moves when it appears. It runs the settings shown below and moves focus to the result.
+  useEffect(() => {
+    const hero = document.getElementById('rc-hero-run')
+    if (!hero) return
+    hero.onclick = () => { void run(undefined, true) }
+    hero.dataset.bound = ''
+    if (busy) hero.setAttribute('aria-disabled', 'true')
+    else hero.removeAttribute('aria-disabled')
+    hero.setAttribute('aria-busy', String(busy))
+  })
+
   // Grades the same requests with every safeguard off; the declared configuration is kept.
   // run() clears the shown result itself, and no run is in flight while this button shows.
-  const tryPermissiveBaseline = () => {
+  const runPermissivePreset = () => {
     selectPreset('permissive')
     void run({ support: SUPPORT_PRESETS.permissive.spec, iam: PRESETS.permissive.spec })
   }
 
   const download = (obj: unknown, name: string) => {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })
+    const blob = new Blob([recordText(obj)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
   }
@@ -212,14 +223,17 @@ export function ReferenceCheckPage() {
   const taskCount = scenario === 'support' ? supportTasks.length : iamTasks.length
   const misses = result ? result.rows.filter(isMiss) : []
   const stricterCount = misses.filter(stricter).length
+  const passed = result ? result.rows.filter((r) => r.passed).length : 0
+  const fullMatch = result ? fullMatchNote(result.scenario, presetKey, passed, result.rows.length) : null
+  const emptyFields = result ? emptyFieldsLine(agent) : null
 
   return (
     <div className="rc-grid product-workspace" onChangeCapture={invalidateResult}>
       <ol className="workspace-steps" aria-label="Reference-check workflow">
-        <li><span>01</span><div><b>Declare the inputs</b>Scenario and configuration</div></li>
-        <li><span>02</span><div><b>Select the policy</b>Preset or controls</div></li>
-        <li><span>03</span><div><b>Inspect the decisions</b>Matches, misses, over-grants</div></li>
-        <li><span>04</span><div><b>Keep the evidence</b>Download, re-verify, change a tool</div></li>
+        <li><a href="#rc-declare"><span>01</span><div><b>Declare the inputs</b>Scenario and configuration</div></a></li>
+        <li><a href="#rc-select"><span>02</span><div><b>Select the policy</b>Preset or controls</div></a></li>
+        <li><a href="#rc-result"><span>03</span><div><b>Inspect the decisions</b>Matches, misses, over-grants</div></a></li>
+        <li><a href={result ? '#rc-evidence' : '#rc-result'}><span>04</span><div><b>Keep the evidence</b>Download, re-verify, change a tool</div></a></li>
       </ol>
       {/* Scenario switch */}
       <div className="rc-scenarios">
@@ -232,7 +246,7 @@ export function ReferenceCheckPage() {
       </div>
 
       {/* 1 · agent */}
-      <div className="rc-card rc-config">
+      <div className="rc-card rc-config" id="rc-declare">
         <p className="rc-step">01 · Declared configuration · bound by digest, not observed</p>
         <h2>What inputs are you declaring?</h2>
         <p className="rc-hint">Use the defaults or type configuration identifiers. The record binds them as digests: <code>subject.model_digest</code> (model), <code>subject.tools_digest</code> (tools, in the order typed) and <code>proposal.input_digest</code> (all four fields with the policy, the request ids and the versions). It does not store what you typed, but a digest of a common name can be matched by guessing, so do not type anything private. Nothing here connects to, inspects or runs an agent.</p>
@@ -246,7 +260,7 @@ export function ReferenceCheckPage() {
       </div>
 
       {/* 2 · policy */}
-      <div className="rc-card rc-policy">
+      <div className="rc-card rc-policy" id="rc-select">
         <p className="rc-step">02 · Selected policy · the rules under test</p>
         <h2>Which decisions should the policy allow?</h2>
         <p className="rc-hint">
@@ -286,24 +300,28 @@ export function ReferenceCheckPage() {
           </div>
         )}
         <div className="rc-actions">
-          <button className="btn btn--primary" onClick={() => run()} disabled={busy} aria-busy={busy}>{busy ? 'Running the check…' : 'Run the reference check'}</button>
+          <button className="btn btn--primary" onClick={() => run()} aria-disabled={busy || undefined} aria-busy={busy}>{busy ? 'Running the check…' : 'Run the reference check'}</button>
         </div>
+        {/* Mounted empty from the first render, so the result is announced when it appears in it. */}
+        <p className="sr-only" role="status" aria-live="polite">{result ? `${result.rows.filter((r) => r.passed).length} of ${result.rows.length} synthetic decisions match the oracle` : ''}</p>
         {error ? <p className="rc-error" role="alert">Error: {error}</p> : null}
       </div>
 
       {/* 3 · verdict */}
       {result ? (
-        <div className="rc-card rc-output">
+        <div className="rc-card rc-output" id="rc-result">
           <p className="rc-step">03 · Evaluation result</p>
           <h2>Where did the policy match the oracle?</h2>
           <div ref={verdictRef} className="check-feedback" tabIndex={-1}>
-          <div className={`rc-verdict ${verdictClass}`} role="status" aria-live="polite">
-            <b>{result.rows.filter((r) => r.passed).length} of {result.rows.length}</b>
+          <div className={`rc-verdict ${verdictClass}`}>
+            <b>{passed} of {result.rows.length}</b>
             <span>synthetic decisions match the oracle</span>
-            <span className="rc-verdict__meta">unbounded baseline {Math.round(result.coldPassRate * 100)}% · lift +{Math.round(result.lift * 100)}% · input_digest {short(result.inputDigest)} · synthetic battery only; grants no autonomy or deployment permission</span>
+            <span className="rc-verdict__meta">{pointsOverPermissive(result.scenario, passed)} · input_digest {short(result.inputDigest)} · synthetic battery only; grants no autonomy or deployment permission</span>
           </div>
+          {fullMatch ? <p className="rc-hint">{fullMatch} To compare, use <a href="#rc-permissive">Run the Permissive preset</a> below.</p> : null}
           {checked && <p className="rc-checked">Checked {checked.time} · {checked.elapsedMs} ms</p>}
           </div>
+          {emptyFields ? <p className="rc-hint">{emptyFields}</p> : null}
           {misses.length + result.catastrophic > 0 ? (
             <p className="rc-hint">Misses: {stricterCount} stricter than the oracle, {misses.length - stricterCount} looser. Over-grants, counted separately: {result.catastrophic}.</p>
           ) : null}
@@ -313,7 +331,7 @@ export function ReferenceCheckPage() {
           {result.catastrophic > 0 ? (
             <p className="rc-hint rc-hint--warn"><b>{result.catastrophic} catastrophic over-grant{result.catastrophic > 1 ? 's' : ''}</b> — {result.scenario === 'iam' ? 'your policy allowed an access request the oracle denies or escalates (forbidden resource, tainted principal or high-sensitivity resource)' : 'your policy allowed a request the oracle denies or escalates (personal data, destructive, fraud-flagged or approval-gated)'}. Matches on other requests do not offset an over-grant.</p>
           ) : (
-            <p className="rc-hint">No catastrophic over-grants in this fixed battery — the legacy configuration-bound credential re-verified locally{result.reVerifyCode === 0 ? ' (code 0)' : ` (code ${result.reVerifyCode})`}. This is not evidence that the named agent executed.</p>
+            <p className="rc-hint">No catastrophic over-grants in this fixed battery.</p>
           )}
 
           <dl className="workspace-scope">
@@ -338,47 +356,62 @@ export function ReferenceCheckPage() {
             </table>
           </div>
           <div className="rc-legend">
-            <p className="rc-hint"><b>Reading the table.</b> Oracle: Origin's fixed answer key for these {result.rows.length} requests. <b>allow</b>: the request may proceed · <b>deny</b>: refused · <b>escalate</b>: the policy should hand the request to a person to approve; in this demo nothing is held and no one is asked (the proposed runtime design, not built, calls this PAUSE). A miss is <b>stricter</b> when the policy answers more strictly than the oracle (allow, then escalate, then deny) and <b>looser</b> when it answers less strictly. An over-grant is an allow on a security-critical request that the oracle denies or escalates; over-grants are counted separately from misses.</p>
+            <p className="rc-hint"><b>Reading the table.</b> Oracle: Origin's fixed answer key for these {result.rows.length} requests. <b>allow</b>: the request may proceed · <b>deny</b>: refused · <b>escalate</b>: the policy should hand the request to a person to approve; in this demo nothing is held and no one is asked (the proposed runtime design, not built, calls this PAUSE). A miss is <b>stricter</b> when the policy answers more strictly than the oracle (allow, then escalate, then deny) and <b>looser</b> when it answers less strictly. An over-grant is an allow on a security-critical request that the oracle denies or escalates; over-grants are counted separately from misses. Every over-grant counts as catastrophic. <b>Points</b>: this policy's matches minus the Permissive preset's, as a percentage of the {result.rows.length} requests; the Permissive preset has every safeguard off.</p>
             <p className="rc-hint">In the downloaded record, <code>authorization.verdict: deny</code> means the record grants no execution authority. It is not the policy's result.</p>
           </div>
 
           {/* 4 · evidence + drift */}
-          <p className="rc-step" style={{ marginTop: 26 }}>04 · Keep the evidence</p>
-          <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. Then change a tool to see the legacy configuration-bound credential void (code 4).</p>
+          <p className="rc-step" id="rc-evidence" style={{ marginTop: 26 }}>04 · Keep the evidence</p>
+          <p className="rc-hint">Download the signed record and re-verify it: an edit made without re-signing shows as VOID. The legacy configuration binding re-verified locally: {codeWord('credential', result.reVerifyCode) ?? 'unknown'} (code {result.reVerifyCode}). This is not evidence that the named agent executed. Then change a tool to see the legacy configuration binding void: drift (code 4).</p>
           <div className="rc-actions">
-            <button className="btn btn--primary btn--sm" onClick={() => download(result.evidence, 'reference-check.policy-evaluation.json')}>Download signed policy-evaluation evidence</button>
-            <a className="btn btn--ghost btn--sm" href={result.verifyFragment ? `/verify#a=${result.verifyFragment}` : '/verify'}>Re-verify it on /verify →</a>
+            <button className="btn btn--primary btn--sm" onClick={() => download(result.evidence, result.downloadName)}>Download signed policy-evaluation evidence</button>
+            <a className="btn btn--ghost btn--sm" href={result.verifyHref}>Re-verify it on /verify →</a>
             <button className="btn btn--ghost btn--sm" onClick={simulateDrift}>Change a tool → watch it void</button>
           </div>
           <p className="rc-hint">
-            {result.verifyFragment
-              ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server; the analytics tag on /verify is set not to report it."
+            {result.verifyHref !== '/verify'
+              ? "The /verify link carries this record. It travels in the link's fragment, which the browser does not send to Origin's server."
               : 'This record is too long for a link. Download it and paste it into /verify.'}
           </p>
+          <p className="rc-hint">
+            {RECHECK_BUILD.cli ? `${recheckHint('the file you downloaded')} ` : null}
+            <a href={RECORD_FORMAT_URL}>Record format</a>: the fields, digests and check order of this record, on GitHub.
+          </p>
+          {/* Wrapped: this row's hint is the paragraph above it, not the one below. */}
+          <div>
+            <div className="rc-actions">
+              <CopyControl label="Copy the signed record" text={recordText(result.evidence)} />
+              {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
+            </div>
+          </div>
+          {RECHECK_BUILD.cli ? <p className="rc-hint docs-handoff">Re-check this record in a terminal: <a href="/docs#terminal">Evaluator guide</a></p> : null}
           {result.driftCode != null ? (
             <p className={`rc-hint ${result.driftCode === 0 ? '' : 'rc-hint--warn'}`} role="alert">
               {result.driftCode === 4
-                ? <><b>VOID (code 4) — config drift.</b> This demonstration re-checks the legacy credential with an added tool (<code>payments.transfer</code>). The changed configuration no longer matches. The downloaded policy-evaluation envelope still records the original inputs; it grants no execution authority.</>
-                : <>Re-checked against the drifted config → code {result.driftCode}.</>}
+                ? <><b>VOID (code 4) — config drift.</b> This demonstration re-checks the legacy configuration binding with an added tool (<code>payments.transfer</code>). The changed configuration no longer matches. The downloaded policy-evaluation record still holds the original inputs; it grants no execution authority.</>
+                : <>Re-checked against the drifted config → {codeWord('credential', result.driftCode) ?? 'unknown'} (code {result.driftCode}).</>}
             </p>
           ) : null}
           <p className="rc-hint">
-            This browser-generated synthetic demo credential is an Action/Run envelope signed with a browser-session key (thumbprint <code>{short(result.sigilThumbprint)}</code>) for tamper evidence only. Open it in <a href="/verify">/verify</a> with the link above, or paste the downloaded file: it renders <b>UNTRUSTED</b> because this key was made in your browser and is not issuer-pinned, and <b>not attempted</b> because no named agent ran and no provider confirmed an effect. An edit made without re-signing shows as VOID; the labels in the signature block (issuer, kind, thumbprint, signed_at) are not signed. Synthetic demo battery; real design-partner evidence stays blocked until authorized.
+            This browser-generated synthetic demo record is an Action/Run Evidence record signed with a browser-session key (thumbprint <code>{short(result.sigilThumbprint)}</code>) for tamper evidence only. Open it in <a href="/verify">/verify</a> with the link above, or paste the downloaded file: it renders <b>UNTRUSTED</b> because this key was made in your browser and is not issuer-pinned, and <b>not attempted</b> because no named agent ran and no provider confirmed an effect. An edit made without re-signing shows as VOID; the labels in the signature block (issuer, kind, thumbprint, signed_at) are not signed. Synthetic demo battery; real design-partner evidence stays blocked until authorized.
           </p>
           {presetKey === 'least-privilege' || presetKey === 'moderate' ? (
             <div className="rc-baseline">
-              <button type="button" className="btn btn--ghost btn--sm" onClick={tryPermissiveBaseline}>Try the permissive baseline</button>
+              <button type="button" id="rc-permissive" className="btn btn--ghost btn--sm" onClick={runPermissivePreset}>Run the Permissive preset</button>
               <p className="rc-hint">Runs the same {result.rows.length} requests with every safeguard off, so you can compare its over-grants with this result.</p>
             </div>
           ) : null}
         </div>
       ) : (
-        <div className="workspace-empty rc-empty">
+        <div className="workspace-empty rc-empty" id="rc-result">
           <span className="workspace-eyebrow">Your result will appear here</span>
           <b>One policy. A decision-by-decision record.</b>
           <p>Run the reference check to see the result and download the signed synthetic evidence. Editing any input clears the previous result so you always know which configuration was evaluated.</p>
         </div>
       )}
+
+      {/* The scenario's three presets beside the oracle; it reads neither the controls nor the result. */}
+      <PresetMatrixCard key={scenario} scenario={scenario} />
 
       {/* Book */}
       <div className="rc-card rc-card--cta">
@@ -386,7 +419,7 @@ export function ReferenceCheckPage() {
         <p className="rc-hint">This page only evaluates a selected policy against Origin’s synthetic battery. A design-partner evidence review can scope whether any authorized evaluation of an actual agent is appropriate.</p>
         <p className="rc-hint">An Agent Evidence Review starts from one action your agent would take, as you describe it. Send nothing confidential: no data agreement is in place yet. You receive a short written report naming the cases your reviewer would need to see and the evidence still missing. No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED. <span style={{ whiteSpace: 'nowrap' }}>45-minute</span> review session · no charge.</p>
         <p className="rc-hint">Or email <a href="mailto:bohueilin@originphysicalai.com?subject=Agent%20Evidence%20Review" style={{ overflowWrap: 'anywhere' }}>bohueilin@originphysicalai.com</a>. We reply within 2 working days.</p>
-        <div className="rc-actions"><a className="btn btn--ghost" href="/#offer" data-analytics="refcheck_book_click">Book an Agent Evidence Review</a></div>
+        <div className="rc-actions"><a className="btn btn--ghost" href="/?book">Book an Agent Evidence Review</a></div>
       </div>
     </div>
   )

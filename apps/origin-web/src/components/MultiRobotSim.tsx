@@ -4,11 +4,13 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { DescriptiveSiteMap } from '../workflowDraft'
-import { siteFleets, cellNumber, robotNumber } from '../workflowDraft'
+import { siteFleets, cellNumber } from '../workflowDraft'
 import { planMultiAgent } from '../multiAgent'
-import { EMBODIMENT_CODE, type RobotEmbodiment } from '../environmentPlan'
+import type { RobotEmbodiment } from '../environmentPlan'
 import { usePlaybackVisibility } from '../shared/usePlaybackVisibility'
 import { FloorCountStrip } from '../proving-ground/FloorCountStrip'
+import { robotCode, tickState } from '../proving-ground/tickState'
+import { TickReadout } from './TickReadout'
 // One colour per fleet, shared with the editor and the 3D scene.
 import { FLEET_COLORS } from '../shared/fleetPalette'
 import './floorPlayback.css'
@@ -22,10 +24,16 @@ export function MultiRobotSim({
   siteMap,
   verdictLabel,
   embodiment = 'amr',
+  initialTick,
+  onTick,
 }: {
   siteMap: DescriptiveSiteMap
   verdictLabel?: string
   embodiment?: RobotEmbodiment
+  /** The tick to open on, carried from the other view; left out, the view's own default. */
+  initialTick?: number
+  /** Told each tick the visitor moves the playback to, so the other view can open on it. */
+  onTick?: (tick: number) => void
 }) {
   const fleets = useMemo(() => siteFleets(siteMap), [siteMap])
   // per-fleet robot type → drives the cell label (HU1, DG2…); falls back to the workflow type
@@ -63,7 +71,7 @@ export function MultiRobotSim({
   const gridRef = useRef<HTMLDivElement>(null)
   const visible = usePlaybackVisibility(gridRef)
   const stepMax = Math.max(plan.ticks - 1, 0)
-  const [step, setStep] = useState(() => reduced ? stepMax : 0)
+  const [step, setStep] = useState(() => initialTick !== undefined ? Math.min(initialTick, stepMax) : reduced ? stepMax : 0)
   // Opens paused on its first frame (reduced motion: its last); only Play starts motion.
   const [playing, setPlaying] = useState(false)
   const [playbackPlan, setPlaybackPlan] = useState(plan)
@@ -75,6 +83,14 @@ export function MultiRobotSim({
     setPlaying(false)
   }
   const advancing = playing && step < stepMax
+  // Tell the page each tick this view comes to show, unless it is the tick the page already
+  // has (the one it opened this view on) or, with none carried, this view's untouched default.
+  const known = useRef(initialTick)
+  useEffect(() => {
+    if (step === (known.current ?? (reduced ? stepMax : 0))) return
+    known.current = step
+    onTick?.(step)
+  }, [step, stepMax, reduced, onTick])
   useEffect(() => {
     if (!advancing || !visible) return
     const timer = window.setTimeout(() => {
@@ -89,8 +105,16 @@ export function MultiRobotSim({
       setPlaying(true)
     } else setPlaying(value => !value)
   }
-
   const tick = Math.min(step, stepMax)
+  // One tick forward, or back to the first: both leave the playback paused.
+  const stepOnce = () => { if (tick < stepMax) { setPlaying(false); setStep(tick + 1) } }
+  const rewind = () => { if (tick > 0) { setPlaying(false); setStep(0) } }
+
+  // Each robot's code as the editor numbers it (AM1, AM2, HU1…), shared by its cell and the readout.
+  const codes = plan.robots.map((rp, i) => {
+    const home = rp.start ?? robots[i]
+    return robotCode(siteMap, home, siteMap.robotTypes?.[`${home.x},${home.y}`] ?? fleetEmbs[rp.fleet] ?? embodiment)
+  })
   const at = plan.robots.map((rp) => rp.timeline[Math.min(tick, rp.timeline.length - 1)])
   const robotAt = (x: number, y: number) => at.findIndex((p) => p && p.x === x && p.y === y)
 
@@ -118,9 +142,14 @@ export function MultiRobotSim({
 
   return (
     <>
-      <button className="btn btn--ghost btn--sm" onClick={togglePlayback}>
-        {advancing ? 'Pause playback' : 'Play'}
-      </button>
+      <div className="sim-controls">
+        {/* data-longest holds a button at its widest label; aria-disabled keeps focus on a button with nothing to do. */}
+        <button className="btn btn--ghost btn--sm" data-longest="Pause playback" onClick={togglePlayback}>
+          {advancing ? 'Pause playback' : 'Play'}
+        </button>
+        <button className="btn btn--ghost btn--sm" aria-disabled={tick >= stepMax || undefined} onClick={stepOnce}>Step</button>
+        <button className="btn btn--ghost btn--sm" aria-disabled={tick === 0 || undefined} onClick={rewind}>Back to tick 0</button>
+      </div>
       {/* The editor's axes and 44px cells, in a scroller like the editor's so a phone keeps
           every column reachable; the row numbers stay pinned while the floor scrolls sideways. */}
       <div className="sim-scroll" role="region" aria-label="2D playback (scrollable)" tabIndex={0}>
@@ -154,15 +183,10 @@ export function MultiRobotSim({
           let style: CSSProperties | undefined
           let label: ReactNode
           if (rIdx >= 0) {
-            const home = plan.robots[rIdx].start ?? robots[rIdx]
-            const emb =
-              siteMap.robotTypes?.[`${home.x},${home.y}`] ??
-              fleetEmbs[plan.robots[rIdx].fleet] ??
-              embodiment
             const slot = labelSlot.get(key(x, y))
             // The editor's number for this robot within its fleet (AM1, AM2, HU1…), beside the
             // glyph on paper, or in white inside it when no cell beside it is free.
-            const code = `${EMBODIMENT_CODE[emb]}${robotNumber(siteMap, home.x, home.y)}`
+            const code = codes[rIdx]
             const fleetTag = multiFleet ? `F${plan.robots[rIdx].fleet + 1}` : ''
             cls = `robot ${carrying ? 'carrying' : ''} ${slot ? '' : 'robot--named'}`
             if (slot) label = (
@@ -198,6 +222,7 @@ export function MultiRobotSim({
       </div>
       </div>
       </div>
+      <TickReadout state={tickState(plan, tick, codes)} live={!advancing} />
       <div className="site-legend sim-legend">
         {fleets.map((f, fi) => (
           <span key={fi} className="lg-robot" style={{ background: FLEET_COLORS[fi % FLEET_COLORS.length], borderColor: FLEET_COLORS[fi % FLEET_COLORS.length] }}>

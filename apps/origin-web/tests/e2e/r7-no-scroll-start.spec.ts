@@ -28,9 +28,7 @@ async function stillUntilPlay(page: Page, scroll: string, read: () => Promise<st
   await play().click()
   // The click can scroll the control's row to the top, leaving the playback below the fold.
   await page.locator(scroll).scrollIntoViewIfNeeded()
-  // 20 s: with software WebGL on a loaded CI runner, the 3D view draws few frames, and each
-  // frame advances the playback by at most 0.05 s (seen in CI: still unchanged at 8 s).
-  await expect.poll(read, { message: 'Play starts the playback', timeout: 20_000 }).not.toBe(first)
+  await expect.poll(read, { message: 'Play starts the playback' }).not.toBe(first)
 }
 
 test('/operations opens paused on its first frame and plays only on Play', async ({ page }) => {
@@ -50,19 +48,48 @@ test('/proving-ground 2D opens paused on its first frame and plays only on Play'
 })
 
 test('/proving-ground 3D opens paused on its first frame and plays only on Play', async ({ page }) => {
+  // A CI runner took 21.1 s and 24.3 s for this test in the phone project (7.2 s and 7.7 s on desktop).
+  test.setTimeout(45_000)
   await page.goto('/proving-ground')
   const webgl = await page.evaluate(() => {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')) } catch { return false }
   })
   test.skip(!webgl, 'This runner has no WebGL, so the proving ground cannot draw its 3D scene here.')
   await page.getByRole('button', { name: '3D', exact: true }).click()
-  await page.locator('.pg3d-canvas').scrollIntoViewIfNeeded()
+  const mount = page.locator('.pg3d-canvas')
+  await mount.scrollIntoViewIfNeeded()
+  await expect(mount).toBeInViewport()
   // The first frame is drawn once the canvas is visible: every fleet placed, nothing delivered.
+  // data-frames counts the frames the scene has drawn.
+  // Software WebGL on CI draws the phone project's frames several times slower than a desktop GPU;
+  // this wait took up to 1.8 s here under software WebGL.
+  await expect(mount, 'the first frame is drawn with the canvas in view').toHaveAttribute('data-frames', /^[1-9]/, { timeout: 20_000 })
   await expect(page.locator('.pg3d-prog-txt')).toHaveText(/^0 of \d+ items delivered$/)
   const progress = async () => `${await page.locator('.pg3d-prog-fill').evaluate((el) => (el as HTMLElement).style.transform)} ${await page.locator('.pg3d-prog-txt').textContent()}`
-  expect(await progress()).toMatch(/^scaleX\(0\) /)
-  await stillUntilPlay(page, '.pg3d-canvas', progress,
-    () => page.locator('.pg3d-controls').getByRole('button', { name: 'Play', exact: true }))
+  const first = await progress()
+  expect(first).toMatch(/^scaleX\(0\) /)
+  await page.waitForTimeout(2000)
+  expect(await progress(), 'nothing advanced after scrolling into view').toBe(first)
+  const play = page.locator('.pg3d-controls').getByRole('button', { name: 'Play', exact: true })
+  await expect(play).toHaveText('Play')
+  const drawn = Number(await mount.getAttribute('data-frames'))
+  await play.click()
+  // The click can scroll the control's row to the top, leaving the playback below the fold.
+  await mount.scrollIntoViewIfNeeded()
+  // Waits for a frame, not for a time: CI draws this scene with software WebGL, slowly. The scene
+  // draws only while the canvas is in view, so a wait that ends with no frame says which it saw.
+  const frameAfterPlay = () => mount.evaluate((el, before) => {
+    if (Number((el as HTMLElement).dataset.frames) > before) return 'a frame was drawn'
+    const box = el.getBoundingClientRect()
+    return box.bottom > 0 && box.top < innerHeight
+      ? 'no frame was drawn with the canvas in view: drawing is slow'
+      : 'no frame was drawn: the canvas is out of view'
+  }, drawn)
+  // Software WebGL on CI draws the phone project's frames several times slower than a desktop GPU;
+  // this wait took 0.3 to 1.4 s here under software WebGL.
+  await expect.poll(frameAfterPlay, { message: 'Play draws a frame', timeout: 20_000 }).toBe('a frame was drawn')
+  // Any frame drawn while playing moves the progress line.
+  expect(await progress(), 'Play starts the playback').not.toBe(first)
 })
 
 test('/simulation opens paused on its first frame and plays only on Play', async ({ page }) => {

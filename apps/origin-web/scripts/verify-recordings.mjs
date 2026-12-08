@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { requireRelease } from './recLib.mjs'
-import { trackName, vttFor } from './recording-tracks.mjs'
+import { encodedSeconds, trackName, vttFor } from './recording-tracks.mjs'
 const sha = path => createHash('sha256').update(fs.readFileSync(path)).digest('hex')
 const root = new URL('../', import.meta.url)
 for (const shot of ['shot01', 'shot02', 'shot04']) {
@@ -34,11 +34,12 @@ for (const shot of ['shot01', 'shot02', 'shot04']) {
     if (!(cue.to_s > cue.from_s)) throw new Error(`${shot}: caption ${i + 1} has no duration`)
     if (i > 0 && cue.from_s < cues[i - 1].to_s) throw new Error(`${shot}: captions ${i} and ${i + 1} show at once`)
   }
+  const encoded = encodedSeconds(run)
   const track = trackName(run)
-  if (fs.readFileSync(new URL(`public/video/${track}`, root), 'utf8') !== vttFor(run)) throw new Error(`${shot}: ${track} differs from the rendered captions (run scripts/recording-tracks.mjs)`)
+  if (fs.readFileSync(new URL(`public/video/${track}`, root), 'utf8') !== vttFor(run, encoded)) throw new Error(`${shot}: ${track} differs from the rendered captions (run scripts/recording-tracks.mjs)`)
   // Every page that shows this recording carries its text track and states the encoded duration.
-  const seconds = Math.round(mp4Seconds(fs.readFileSync(new URL(`public/video/${run.render.output}`, root))))
-  const label = `Duration ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.`
+  // Release 8 (M24.6): whole seconds, and the recording has no audio.
+  const label = `Duration ${Math.round(encoded)} s. No audio.`
   const pages = fs.readdirSync(root).filter(f => f.endsWith('.html')).map(f => [f, fs.readFileSync(new URL(f, root), 'utf8')])
     .filter(([, html]) => html.includes(`poster="/video/${run.render.poster}"`))
   if (!pages.length) throw new Error(`${shot}: no page shows this recording`)
@@ -48,14 +49,4 @@ for (const shot of ['shot01', 'shot02', 'shot04']) {
     if (!figure.includes(label)) throw new Error(`${shot}: ${file} must state "${label}" (encoded duration)`)
   }
   console.log(`${shot}: dated encode, poster, captions, text track, duration, font and release provenance match`)
-}
-
-// Movie duration from the MP4 'mvhd' box (version 0: 32-bit fields, version 1: 64-bit).
-function mp4Seconds(buf) {
-  const at = buf.indexOf('mvhd')
-  if (at < 0) throw new Error('mp4 without mvhd')
-  const v1 = buf[at + 4] === 1
-  const scale = buf.readUInt32BE(at + (v1 ? 24 : 16))
-  const duration = v1 ? Number(buf.readBigUInt64BE(at + 28)) : buf.readUInt32BE(at + 20)
-  return duration / scale
 }

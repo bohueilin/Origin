@@ -61,6 +61,9 @@ import {
 } from '../site-to-gym/authorizedFixtureGateSummary'
 import { DESIGN_PARTNER_INTAKE_SUMMARY } from '../site-to-gym/designPartnerIntakeSummary'
 
+// The floor-plan parse and voice calls are opt-in by build flag; off on the public build.
+const BACKEND_CALLS = import.meta.env.VITE_CAPTURE_BACKEND_CALLS === '1'
+
 const ROLE_LABEL: Record<CaptureRole, string> = {
   workflow_video: 'Workflow video',
   site_photo: 'Site photo',
@@ -591,7 +594,7 @@ export function CaptureConsole({
           ))}
         </div>
 
-        <VoiceInput onFields={applyVoice} />
+        {BACKEND_CALLS && <VoiceInput onFields={applyVoice} />}
 
         {voiceFilled && (
           <div className="voice-review" role="status">
@@ -1758,9 +1761,12 @@ export function CaptureConsole({
           <button className="btn ghost" onClick={() => submit('manual')} disabled={!canContinue}>
             Map manually instead
           </button>
-          {/* parserIntegration.ts posts a floor-plan image as a data URI to /api/foundry/parse-floor;
-              the public Pages Function refuses any request without the service token. */}
-          <span className="trust-note">Media stays in this browser, except a floor-plan image you add: it is sent, with up to 600 characters of your outcome and workflow text, to Origin's parse endpoint, which on the public site refuses it without a service token · verified labels only · no model self-grading</span>
+          {/* With VITE_CAPTURE_BACKEND_CALLS=1, parserIntegration.ts posts a floor-plan image as a data
+              URI to /api/foundry/parse-floor and voice text goes to /api/voice/structure. The public
+              build leaves the flag unset, so neither call exists there. */}
+          <span className="trust-note">{BACKEND_CALLS
+            ? "Media stays in this browser, except a floor-plan image you add: it is sent, with up to 600 characters of your outcome and workflow text, to Origin's parse endpoint, which on the public site refuses it without a service token"
+            : 'Nothing you add leaves this browser'} · verified labels only · no model self-grading</span>
         </div>
       </div>
     </section>

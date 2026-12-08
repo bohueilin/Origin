@@ -65,7 +65,10 @@ export function renderTraceDiagram(trace: Trace, summary: Summary): string {
     return svg + '</svg>'
   }
   const list = trace.events.map(e => `<li id="trace-ev-${e.seq}">Event ${e.seq}: ${escape(e.action)}; tool ${escape(e.tool || 'none')}; verdict ${escape(e.verdict || 'none')}; side effect ${e.side_effect?.executed ? 'marked executed (scripted)' : 'not marked executed'}. Hash ${e.event_hash}; previous ${e.prev_hash}.</li>`).join('')
-  return `<figure class="evidence-diagram" data-diagram="trace"><div class="diagram-scroll" tabindex="0" role="group" aria-label="TR-A002 hash chain; scroll horizontally at intermediate widths">${draw(false)}${draw(true)}</div><ol class="sr-only">${list}</ol><figcaption>Computed from <a href="/proof/tr-a002.json">/proof/tr-a002.json</a>. Re-verify the chain yourself: <code>${escape(summary.verify_command)}</code>. Link labels show the preceding event’s hash; the final node shows the seal.<span data-trace-block hidden></span></figcaption><div class="trace-controls"><button type="button" class="btn btn--ghost" data-trace-step hidden aria-pressed="false">Step through the chain</button><p role="status" aria-live="polite" data-trace-detail></p></div></figure>`
+  // Below 641 px the drawing gives way to this compact list of the same events (src/proof/chain.css).
+  // The sr-only list above already says all of it to a screen reader, so this one is hidden from it.
+  const compact = trace.events.map(e => `<li data-seq="${e.seq}">${e.action === 'proxy.blocked' ? `<span class="trace-list__mark">Event ${e.seq} · turning point (scripted block in chain)</span>` : ''}<span class="trace-list__n">Event ${e.seq}</span><span class="trace-list__a">${escape(e.action)}</span><span class="trace-list__m"><span>${escape(e.tool || 'No tool')}</span><span>${escape(e.verdict || 'No verdict')}</span><span>${e.event_hash.slice(0, 8)}</span></span></li>`).join('')
+  return `<figure class="evidence-diagram" data-diagram="trace"><div class="diagram-scroll" tabindex="0" role="group" aria-label="TR-A002 hash chain; scroll horizontally at intermediate widths">${draw(false)}${draw(true)}</div><ol class="sr-only">${list}</ol><figcaption>Computed from <a href="/proof/tr-a002.json">/proof/tr-a002.json</a>. Re-verify the chain yourself: <code>${escape(summary.verify_command)}</code>. Link labels show the preceding event’s hash; the final node shows the seal.<span data-trace-block hidden></span></figcaption><div class="trace-controls"><button type="button" class="btn btn--ghost" data-trace-step hidden aria-pressed="false">Step through the chain</button><p role="status" aria-live="polite" data-trace-detail></p></div><ol class="trace-list" aria-hidden="true">${compact}</ol></figure>`
 }
 
 export function renderPostureCards(): string {
@@ -84,7 +87,8 @@ export function renderPostureDiagram(): string {
     svg += text(left + 14, top + 53, today[0].status, 'diagram-lane', 12)
     steps.forEach((s,i) => { svg += text(left + 14, top + 99 + i * 56, s, '', mobile ? 15 : 18); if (i < steps.length - 1) svg += `<path d="M${left + 28} ${top + 110 + i * 56} v22 m-4 -4 l4 4 4 -4" class="diagram-chain"/>` })
     svg += '</g>'
-    if (mobile) svg += `<path d="M130 448 v60 m-5 -6 l5 6 5 -6" class="diagram-line"/>${text(10, 475, 'separately agreed pilot work', '', 12)}`
+    // Phone: the label sits 12 px right of the connector, on two lines, so the line never crosses it.
+    if (mobile) svg += `<path d="M130 448 v60 m-5 -6 l5 6 5 -6" class="diagram-line"/>${text(142, 472, 'separately agreed', '', 12)}${text(142, 488, 'pilot work', '', 12)}`
     else svg += `<path d="M432 259 H568 m-6 -5 l6 5 -6 5" class="diagram-line"/>${text(435, 225, 'separately agreed', '', 12)}${text(461, 244, 'pilot work', '', 12)}`
     svg += `<g data-proposed="true"><rect opacity="0.6" x="${right}" y="${nextTop}" width="${boxWidth}" height="340" rx="8" class="diagram-node" stroke-dasharray="7 5"/>`
     svg += text(right + 14, nextTop + 29, 'Proposed — not built', '', mobile ? 16 : 20)

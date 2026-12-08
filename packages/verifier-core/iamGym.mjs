@@ -108,8 +108,14 @@ export function validateIamPolicyParameters(params) {
 }
 
 // The environment's content identity — pins the credential to this exact task battery.
+// The exact object the environment digest hashes, exported so a published copy of the battery
+// is the same bytes (one source).
+export function iamBatteryInput() {
+  return { version: IAM_GYM_VERSION, decisions: IAM_DECISIONS, tasks: iamTasks }
+}
+
 export function iamEnvDigest() {
-  return sha256(canonical({ version: IAM_GYM_VERSION, decisions: IAM_DECISIONS, tasks: iamTasks }))
+  return sha256(canonical(iamBatteryInput()))
 }
 
 /**

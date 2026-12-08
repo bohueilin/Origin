@@ -18,13 +18,13 @@ test('proof reports clipboard denial without claiming the command was copied', a
     })
   })
   await page.goto('/proof')
-  await page.getByRole('button', { name: 'Copy the verify command' }).click()
+  await page.getByRole('button', { name: 'Copy command (verify)' }).click()
 
   const status = page.locator('#copy-status')
   await expect(status).toHaveText('Copy unavailable — select the command')
   await expect(status).not.toContainText('Copied')
   // The manual recovery path remains readable after the failed enhancement.
-  await expect(page.locator('.tr2-verify')).toContainText('npm run proof:verify')
+  await expect(page.locator('.tr2-verify')).toContainText('node apps/origin-web/scripts/verify-tr-a002.mjs')
 })
 
 test('brief print layout preserves its full narrative and evidence boundaries', async ({ page }, testInfo) => {

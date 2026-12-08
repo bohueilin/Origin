@@ -28,6 +28,15 @@ export interface BuildSyntheticReferenceCheckEvidenceInput {
 
 const digest = (value: unknown) => sha256(canonical(value))
 
+// A declared field left empty (tools: no name between the commas) is bound as the stand-in the
+// page puts in its place, so the line names the value the input digest covers.
+const STAND_INS = [['model', 'Model', '"unnamed-agent"'], ['tools', 'Tools', 'an empty list'], ['context', 'Context / system prompt id', '"none"'], ['harness', 'Harness', '"none"']] as const
+export function emptyFieldsLine(typed: { model: string; tools: string; context: string; harness: string }): string | null {
+  const empty = STAND_INS.filter(([key]) => (key === 'tools' ? typed.tools.split(',') : [typed[key]]).every((value) => !value.trim()))
+  if (empty.length === 0) return null
+  return `Left empty: ${empty.map(([, name]) => name).join(', ')}. The input digest covers the values used in their place: ${empty.map(([, name, value]) => `${name} ${value}`).join('; ')}.`
+}
+
 /**
  * Builds the browser Reference Check artifact from declared configuration and
  * deterministic policy decisions only. It intentionally does not represent a

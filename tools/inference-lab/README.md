@@ -11,13 +11,13 @@ The oracle is the only label and reward authority. No model grades a model. The 
 
 This is a T0 integration experiment on 24 synthetic tasks. It is not a model ranking, a benchmark claim or evidence about any real system.
 
-Nothing here is part of the website, the evidence formats or CI. It adds no dependency and no workspace.
+Nothing here is part of the website or the evidence formats. It adds no dependency and no workspace.
 
 ## Requirements
 
 - Use Node with `module.registerHooks` (22.15 or later in the 22.x line, or 23.5 and above). The offline harness was tested on Node 22.22.0 and 25.4.0.
 - `run.mjs` and `verify.mjs` load the scorer from this checkout's `packages/` through a resolve hook, so they need no `npm install`.
-- On Node 20 (the CI unit-test version), the harness refuses to start. CI does not run these tests, and no provider call is ever part of CI.
+- On Node 20, the harness refuses to start. CI runs these tests and the viewer's tests in their own job on Node 22, with no secret, and no provider call is ever part of CI.
 
 ## Reproduce the mock example (no network, no key, no spend)
 

@@ -189,7 +189,7 @@ test('release 6 phase 2: running the Permissive preset on /reference-check shows
   await page.goto('/reference-check')
   await expect(page.getByRole('button', { name: /^Customer-support agent/ })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Permissive \(the dangerous baseline\)/ }).click()
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const row = page.locator('.rc-table tbody tr').filter({ has: page.locator('td:first-child', { hasText: task.action }) })
   await expect(row).toHaveCount(1)
   const spec = specimen(page, RC_SPEC)
@@ -259,8 +259,8 @@ test('release 6 phase 2: before anything is verified, the /verify result card pr
   // Under the existing empty-state text, which stays.
   await expect(result.locator('.workspace-empty')).toContainText('Load an example or paste JSON')
   expect(await preview.evaluate((el) => el.previousElementSibling?.matches('.workspace-empty') ?? false)).toBe(true)
-  await expect(preview.locator('.vfy-preview__list > li > b')).toHaveText(['Verdict', 'Stated result', 'Checks', 'What this establishes'])
-  await expect(preview.locator('.vfy-preview__slot')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'Matches', 'Misses', 'Over-grants', 'pass', 'void', 'note'])
+  await expect(preview.locator('.vfy-preview__list > li > b')).toHaveText(['Verdict', 'Checks', 'Stated result', 'What this establishes'])
+  await expect(preview.locator('.vfy-preview__slot')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'pass', 'void', 'note', 'Matches', 'Misses', 'Over-grants'])
   // Labels only: no verdict, count, pill or check result, and nothing in the status region.
   await expect(preview).not.toContainText(/\bof 12\b|\d+ ms|Checked/)
   await expect(result.locator('.vfy-verdict, .vfy-stated, .vfy-score, .vfy-pill, .vfy-log')).toHaveCount(0)
@@ -277,6 +277,9 @@ test('release 6 phase 2: before anything is verified, the /verify result card pr
   await expect(verdict(page)).toContainText('Episode trace code 0: intact')
   await expect(result.locator('.vfy-preview')).toHaveCount(0)
   await expect(result.locator('.workspace-empty')).toHaveCount(0)
+  // Since Release 8, T2A.8 a VALID report's lines sit in closed groups: open the first, then its line shows.
+  await result.locator('.vfy-group > summary').first().click()
+  await expect(result.locator('.vfy-group').first()).toHaveAttribute('open', '')
   await expect(result.locator('.vfy-log li').first()).toBeVisible()
   // The preview's labels are the real report's own.
   await expect(result.locator('.vfy-note b').filter({ hasText: 'What this establishes' })).toHaveText('What this establishes:')

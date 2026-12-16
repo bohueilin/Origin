@@ -71,14 +71,17 @@ test('pass 2 phase 2: the evidence ladder figure states each rung\'s provenance,
   expect(await a003.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed')
   expect(await figure.textContent()).not.toMatch(/\bproves?\b/i)
 
-  // The existing proof-status ladder and rung cards keep their strings.
-  const status = page.locator('.proofladder')
-  await expect(status).toHaveAttribute('aria-label', 'Proof-status ladder')
-  await expect(status).toContainText('Authored specimen, shows the evidence-package format.')
-  await expect(status).toContainText('Machine-emitted from a scripted scenario: a real, re-verifiable SHA-256 hash chain.')
-  await expect(status).toContainText('First external design-partner trace.')
-  await expect(status.locator('.proofladder__status')).toHaveText(['Available', 'Available', 'Not earned yet'])
+  // Release 8: the "Proof status" strip folded into the rung cards, so the ladder shows twice on
+  // the page, the hero figure and #ladder, and the cards carry each rung's status.
+  await expect(page.locator('.proofladder')).toHaveCount(0)
+  await expect(page.locator('#ladder .kicker')).toHaveText('Proof status')
   await expect(page.locator('#ladder .rung h3')).toHaveText(['Authored evidence specimen', 'Machine-emitted trace of a scripted scenario', 'First design-partner trace'])
+  await expect(page.locator('#ladder .rung__badge')).toHaveText(['Available now', 'Available now', 'Not earned yet'])
+  const ladders = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) =>
+    ['TR-A001', 'TR-A002', 'TR-A003'].every((id) => el.textContent?.includes(id)) &&
+    ![...el.children].some((child) => ['TR-A001', 'TR-A002', 'TR-A003'].every((id) => child.textContent?.includes(id))) &&
+    el.querySelectorAll(':scope > *').length >= 3).length)
+  expect(ladders, 'containers that list all three rungs as items').toBe(2)
 })
 
 test('pass 2 phase 2: the ladder fills the hero\'s right column at 1280 px and follows the hero copy at 375 px', async ({ page }, testInfo) => {
@@ -142,7 +145,7 @@ test('pass 2 phase 2: event 11 carries an ink frame, a tinted ground and a mono 
 const OFF_PALETTE = ['rgb(217, 164, 65)', 'rgb(47, 158, 111)', 'rgb(188, 204, 255)', 'rgb(237, 198, 194)', 'rgb(253, 245, 244)',
   'rgb(251, 243, 224)', 'rgb(236, 217, 173)', 'rgb(138, 86, 0)', 'rgb(209, 73, 91)', 'rgb(253, 241, 242)',
   'rgb(178, 58, 48)', 'rgb(138, 88, 0)', 'rgb(15, 122, 87)']
-const STATIC = '.tr2-flow li, .tr2-flow li *, .tr2-digest, .tr2-digest *, #ladder .rung, #ladder .rung *, .tr2why__tile, .tr2why__tile *, .proof__label'
+const STATIC = '.tr2-flow li, .tr2-flow li *, .trace-list li, .trace-list li *, .tr2-digest, .tr2-digest *, #ladder .rung, #ladder .rung *, .tr2why__tile, .tr2why__tile *, .proof__label'
 
 test('pass 2 phase 2: scripted events and static labels on /proof use no status colour and read without colour', async ({ page }) => {
   await page.goto('/proof')
@@ -167,7 +170,7 @@ test('pass 2 phase 2: scripted events and static labels on /proof use no status 
   const notTile = page.locator('.tr2why__tile--no')
   await expect(notTile.locator('.tr2why__q')).toHaveText('What does it not prove?')
   expect(await notTile.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed')
-  await expect(page.locator('#ladder .rung').nth(2).locator('.rung__badge')).toHaveText('When earned')
+  await expect(page.locator('#ladder .rung').nth(2).locator('.rung__badge')).toHaveText('Not earned yet') // release 8
 
   // Every text in these keeps at least 4.5:1 against the ground it sits on.
   const contrasts = await page.locator(STATIC).evaluateAll((els) => {
@@ -192,10 +195,10 @@ test('pass 2 phase 2: scripted events and static labels on /proof use no status 
   // Stepping through the trace on request outlines scripted events in ink, not status colours.
   const step = page.locator('[data-trace-step]')
   for (let i = 0; i < trace.event_count; i += 1) await step.click()
-  await expect(page.locator('[data-diagram="trace"] svg:visible .is-stepped[data-trace-node]')).toHaveCount(trace.event_count)
+  await expect(page.locator('[data-diagram="trace"] .diagram-desktop .is-stepped[data-trace-node]')).toHaveCount(trace.event_count)
   await expect(page.locator('[data-trace-block]')).toBeVisible()
   await page.waitForTimeout(300) // the outline colour eases over 200 ms on request
-  const stepped = await painted('[data-diagram="trace"] svg:visible [data-trace-node] > rect, [data-trace-block]')
+  const stepped = await painted('[data-diagram="trace"] svg:visible [data-trace-node] > rect, [data-trace-block], .trace-list li')
   for (const off of OFF_PALETTE) expect(stepped, off).not.toContain(off)
 })
 

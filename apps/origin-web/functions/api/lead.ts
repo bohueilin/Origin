@@ -77,7 +77,7 @@ async function boundedJson(request: Request): Promise<Record<string, unknown> | 
  * A false return means "not stored", which the caller reports honestly rather than
  * turning into a 500 in front of the visitor.
  */
-async function storeLead(row: Record<string, string>, env: LeadEnv): Promise<boolean> {
+async function storeLead(row: Record<string, string>, env: LeadEnv, signal: AbortSignal): Promise<boolean> {
   if (!env.INSFORGE_BASE_URL || !env.INSFORGE_API_KEY) return false
   const base = env.INSFORGE_BASE_URL.replace(/\/+$/, '')
   try {
@@ -91,6 +91,7 @@ async function storeLead(row: Record<string, string>, env: LeadEnv): Promise<boo
       // The data API takes an array body even for a single row. `id`, `created_at`
       // and `status` are database-managed and rejected if sent.
       body: JSON.stringify([row]),
+      signal,
     })
     if (!r.ok) console.error(`[lead] store ${r.status} ${r.statusText}`)
     return r.ok
@@ -100,8 +101,31 @@ async function storeLead(row: Record<string, string>, env: LeadEnv): Promise<boo
   }
 }
 
+// Slack reads <!channel> and <@id> as mentions and & as an entity; a zero-width space after
+// @ stops "@everyone" pinging on Discord. Belt and braces with allowed_mentions below.
+const escapeMarkup = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escapeChat = (value: string): string => escapeMarkup(value).replace(/@/g, '@\u200b')
+
+// The dialog gives up at 10 s. One deadline from entry covers admission and the store, webhook
+// and email calls, so the answer always comes first; a call cut off by it counts as failed.
+const LEAD_DEADLINE_MS = 8000
+
 export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Promise<Response> => {
+  const deadline = new AbortController()
+  const timer = setTimeout(() => deadline.abort(), LEAD_DEADLINE_MS)
+  try { return await handleLead(ctx, deadline.signal) } finally { clearTimeout(timer) }
+}
+
+async function handleLead(ctx: { request: Request; env: LeadEnv }, signal: AbortSignal): Promise<Response> {
   const { request, env } = ctx
+
+  // A plain HTML form on another site can post text/plain with no preflight; the site's own
+  // dialog always sends JSON. Browsers send Origin on every POST, so a different one is a
+  // cross-site post. Compared with the request's own origin so www and preview hosts work.
+  const type = (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+  if (type !== 'application/json') return json({ ok: false, error: 'unsupported_media_type' }, 415)
+  const origin = request.headers.get('origin')
+  if (origin !== null && origin !== new URL(request.url).origin) return json({ ok: false, error: 'forbidden_origin' }, 403)
 
   let data: Record<string, unknown> | null
   try {
@@ -125,7 +149,7 @@ export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Pr
   const email = field('email').trim()
   if (!name || !EMAIL_RE.test(email)) return json({ ok: false, error: 'invalid' }, 422)
 
-  const admission = await admitLead(request, env)
+  const admission = await admitLead(request, env, signal)
   if (!admission.allowed) {
     const response = json({ ok: false, error: admission.status === 429 ? 'rate_limited' : 'admission_unavailable' }, admission.status)
     response.headers.set('retry-after', String(admission.retryAfter))
@@ -134,24 +158,28 @@ export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Pr
 
   const intent = (field('intent') || 'demo').slice(0, 40)
   const clip = (k: string, n: number) => field(k).slice(0, n)
-  const text = [
-    `New Origin lead — ${intent}`,
-    `Name: ${name}`,
-    `Email: ${email}`,
-    `Company: ${clip('company', 200)}`,
-    `Role: ${clip('role', 100)}`,
-    `Agent: ${clip('agent', 400)}`,
-    `Touches: ${clip('touches', 300)}`,
-    `Blocker: ${clip('blocker', 600)}`,
-    `Signs off: ${clip('signoff', 200)}`,
-    `Workaround: ${clip('workaround', 200)}`,
-    `Urgency: ${clip('urgency', 200)}`,
-    `Source: ${clip('cta_source', 80)} · ${clip('page_path', 120)} · role_path=${clip('role_path', 40)} · ${clip('opened_at', 40)}`,
-  ].join('\n')
+  // Escaped for the chat webhook only; the Resend e-mail is plain text.
+  const lines = (chat: boolean) => { const esc = chat ? escapeChat : (v: string) => v; return [
+    `New Origin lead — ${esc(intent)}`,
+    `Name: ${esc(name)}`,
+    // The validated address keeps its @ so it can be copied; it holds no space or mention.
+    `Email: ${chat ? escapeMarkup(email) : email}`,
+    `Company: ${esc(clip('company', 200))}`,
+    `Role: ${esc(clip('role', 100))}`,
+    `Agent: ${esc(clip('agent', 400))}`,
+    `Touches: ${esc(clip('touches', 300))}`,
+    `Blocker: ${esc(clip('blocker', 600))}`,
+    `Signs off: ${esc(clip('signoff', 200))}`,
+    `Workaround: ${esc(clip('workaround', 200))}`,
+    `Urgency: ${esc(clip('urgency', 200))}`,
+    `Source: ${esc(clip('cta_source', 80))} · ${esc(clip('page_path', 120))} · role_path=${esc(clip('role_path', 40))} · ${esc(clip('opened_at', 40))}`,
+  ].join('\n') }
+  const text = lines(false)
 
-  // Persist FIRST. The queue is the system of record; notification is a courtesy on
-  // top of it, and a broken courtesy must not cost us the request.
-  const stored = await storeLead(
+  // The queue is the system of record; notification is a courtesy on top of it, and a broken
+  // courtesy must not cost us the request. The two run side by side under the one deadline,
+  // so a hung store cannot use up the notification's time, nor a hung notification the store's.
+  const [stored, delivered] = await Promise.all([storeLead(
     {
       name: name.slice(0, COL_MAX.name),
       email: email.slice(0, COL_MAX.email),
@@ -162,41 +190,45 @@ export const onRequestPost = async (ctx: { request: Request; env: LeadEnv }): Pr
       page_path: clip('page_path', COL_MAX.page_path),
     },
     env,
-  )
-
-  let delivered = false
-  try {
-    if (env.LEAD_WEBHOOK_URL) {
-      // `text` is the Slack field, `content` is the Discord field — send both;
-      // each service ignores the key it doesn't use.
-      const r = await fetch(env.LEAD_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, content: text }),
-      })
-      delivered = r.ok
-    } else if (env.RESEND_API_KEY && env.LEAD_TO_EMAIL) {
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${env.RESEND_API_KEY}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: env.LEAD_FROM_EMAIL || 'Origin <onboarding@resend.dev>',
-          to: [env.LEAD_TO_EMAIL],
-          reply_to: email,
-          subject: `Origin lead — ${intent}`,
-          text,
-        }),
-      })
-      delivered = r.ok
-    }
-  } catch {
-    delivered = false
-  }
+    signal,
+  ), notify()])
 
   return json({ ok: true, stored, delivered })
+
+  async function notify(): Promise<boolean> {
+    try {
+      if (env.LEAD_WEBHOOK_URL) {
+        // `text` is the Slack field, `content` is the Discord field — send both;
+        // each service ignores the key it doesn't use. Discord pings no one with parse [].
+        const chat = lines(true)
+        const r = await fetch(env.LEAD_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: chat, content: chat, allowed_mentions: { parse: [] } }),
+          signal,
+        })
+        return r.ok
+      } else if (env.RESEND_API_KEY && env.LEAD_TO_EMAIL) {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${env.RESEND_API_KEY}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: env.LEAD_FROM_EMAIL || 'Origin <onboarding@resend.dev>',
+            to: [env.LEAD_TO_EMAIL],
+            reply_to: email,
+            subject: `Origin lead — ${intent}`,
+            text,
+          }),
+          signal,
+        })
+        return r.ok
+      }
+    } catch { /* a failed or cut-off call counts as not delivered */ }
+    return false
+  }
 }
 
 // Friendly response for accidental GETs / health checks.

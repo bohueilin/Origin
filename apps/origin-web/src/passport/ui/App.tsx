@@ -26,7 +26,7 @@ import type { ScenarioSpec } from '../scenarios/types'
 import { fetchOrderContext } from '../orderContext'
 import type { OrderContext } from '../orderContext'
 import type { DiscordSendResult } from '../discordClient'
-import { isOwnerEmail, useAuth } from '../../auth/AuthProvider'
+import { useAuth } from '../../auth/AuthProvider'
 import { linkedApproval } from './linkedApproval'
 
 const STAGES: { key: SessionStatus | 'planning'; label: string }[] = [
@@ -42,9 +42,9 @@ export function App() {
   const auth = useAuth()
   // Only the logged-in Origin owner may TRIGGER actions on the public site; everyone else
   // (anonymous or any other account) is view-only. Display stays fully live for all viewers.
-  // The owner test is imported, not restated: AuthProvider is the one place that decides who
-  // the owner is, and it is the thing that signs everyone else back out.
-  const isOwner = isOwnerEmail(auth.user?.email)
+  // AuthProvider admits a user only when the server's role answer is super_admin and signs
+  // everyone else back out, so a live user here is the owner.
+  const isOwner = Boolean(auth.user)
   // Wait for the session to resolve before saying anything about it. While a restore is
   // in flight `isOwner` is false only because the answer has not arrived yet, and painting
   // the read-only notice in that gap tells the owner their own session failed, then takes

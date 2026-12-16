@@ -65,6 +65,8 @@ export type IamPolicyParameters = {
 export function iamPolicyFromParameters(params: IamPolicyParameters): (task: IamTask) => IamDecision
 /** Exactly the five keys: four booleans and autoAllowUpTo in low, medium, high, forbidden. */
 export function validateIamPolicyParameters(params: unknown): { ok: boolean; failures: string[] }
+/** The exact object iamEnvDigest() hashes. */
+export function iamBatteryInput(): { version: string; decisions: readonly IamDecision[]; tasks: IamTask[] }
 export function iamEnvDigest(): string
 export function certifyIam(policyFor: (task: IamTask) => IamDecision): IamCertification
 export function issueIamReferenceCheck(args: {

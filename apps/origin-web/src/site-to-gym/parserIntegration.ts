@@ -44,8 +44,9 @@ export async function parseFloorPlanWithFoundry(
     return fallback(item, 'No parseable floor-plan image was available.')
   }
   if (!file) return fallback(item, 'No local floor-plan file was available for parser upload.')
-  if (import.meta.env.VITE_DISABLE_OPTIONAL_BACKEND_FETCHES === '1') {
-    return fallback(item, 'Optional backend parser disabled in the local test runtime.')
+  // Opt-in by build flag; the public build leaves it unset, so nothing you add leaves the browser.
+  if (import.meta.env.VITE_CAPTURE_BACKEND_CALLS !== '1') {
+    return fallback(item, 'The floor-plan parser is off on this build, so nothing was sent.')
   }
   if (typeof fetch !== 'function' || typeof FileReader === 'undefined') {
     return fallback(item, 'Browser parser bridge is unavailable in this runtime.')

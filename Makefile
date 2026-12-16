@@ -6,7 +6,7 @@
 SHELL := /bin/bash
 PY_SERVICES := services/cobra services/chronos
 
-.PHONY: help install install-js install-py build test gates gates-all honesty \
+.PHONY: help install install-js install-py build test gates gates-all honesty preserved \
         functions-check dev-web dev-janus dev-chronos-ui py-sync py-test clean
 
 help: ## list targets
@@ -37,6 +37,9 @@ gates-all: ## run EVERYTHING (TS + Python + evidence-verify + honesty) → one s
 
 honesty: ## honesty-lint the served pages (overclaim tripwire)
 	node scripts/honesty-lint.mjs
+
+preserved: ## fail if a byte-preserved file (public/trust, proof, legal, robots, sitemap, insforge.toml, OG images) or a served page's head fields differ from HEAD
+	node scripts/check-preserved-files.mjs
 
 functions-check: ## typecheck the deployed Deno edge functions (money path) — needs `deno`
 	@command -v deno >/dev/null 2>&1 || { echo "deno not installed — see https://deno.land (CI runs this via setup-deno)"; exit 1; }

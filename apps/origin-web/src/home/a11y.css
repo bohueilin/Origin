@@ -1,0 +1,48 @@
+/* Release 8, T2C1: keyboard and field fixes for the pages that load enhance.ts. They live here, not
+   in the shared sheet, because the legal pages load that sheet with a version line that is
+   byte-preserved. These rules win by specificity (the html body or #lead-form prefix), never by
+   load order, which is not fixed between a bundled sheet and a static link. */
+
+/* The open phone menu fits under the header and scrolls inside itself at short heights and 400 %
+   zoom. It hangs at top: 100% of the header, and 100% in max-height is that same header height
+   (86 px from 681 to 960 px wide, 74 px below), so its bottom is the viewport's at every width.
+   The scroll padding keeps a Tab-focused link's ring (3 px + 2 px offset) inside the menu. */
+@media (max-width: 960px) {
+  html body .site-nav.is-open {
+    max-height: calc(100vh - 100%);
+    max-height: calc(100dvh - 100%);
+    scroll-padding-block: 8px;
+    flex-wrap: nowrap; /* one column: capped in height, the links would otherwise wrap into a second */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Review-request fields: a steel boundary (6.1:1 on white) and the site's 3 px focus ring. */
+#lead-form .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not([aria-invalid="true"]):not(:focus) {
+  border-color: var(--steel);
+}
+#lead-form .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* Release 8, M4.3: 16 px fields, because an iPhone zooms into a focused field set smaller. */
+#lead-form .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  font-size: var(--fs-16);
+}
+
+/* Release 8, step 8: the shared sheet gives its 44 px minimums only up to 600 px, so from 601
+   to 760 px (a phone held sideways) buttons were 43 px tall, the Labs card links 30 px and the
+   footer links 30 px. These are the same minimums, plus the footer links' padding from that
+   block. Screen only, so print is unchanged. The home page's text links get theirs from
+   cinematic.css only up to 680 px, so from 681 px they were 29 px tall: they join the list. */
+@media screen and (min-width: 601px) and (max-width: 760px) {
+  html body :is(.btn, .btn--sm, .chip, .walk__mode, .walk__tab, .cin-text-link) { min-height: 44px; }
+  html body .site-footer__nav a { padding: 11px 0; }
+}
+
+/* Release 8: while the booking dialog is open the page behind it does not scroll, and the
+   gutter stays, so nothing behind the backdrop shifts sideways when the scrollbar goes. */
+html:has(#lead-modal[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#lead-modal { overscroll-behavior: contain; }

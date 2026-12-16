@@ -6,7 +6,6 @@ const PORT = 5290
 const LOCAL_DEMO_PORT = 5291
 
 const authTestEnv = {
-  VITE_DISABLE_OPTIONAL_BACKEND_FETCHES: '1',
   // PUBLIC test values. Every browser test stubs the related network surface.
   VITE_INSFORGE_URL: 'https://82fs5fqk.us-west.insforge.app',
   VITE_INSFORGE_ANON_KEY: 'anon_public_test_fixture_only',

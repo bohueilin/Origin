@@ -9,7 +9,7 @@ describe('artifact-derived diagrams', () => {
   it('renders all real nodes and links in both layouts and an accessible ordered list', () => {
     const html = renderTraceDiagram(trace, summary)
     expect((html.match(/data-trace-node=/g) ?? []).length).toBe(trace.event_count * 2)
-    expect((html.match(/<li(?:\s[^>]*)?>/g) ?? []).length).toBe(trace.event_count)
+    expect((html.match(/<li id="trace-ev-/g) ?? []).length).toBe(trace.event_count)
     for (const [i, event] of trace.events.entries()) {
       expect(html).toContain(event.action)
       expect(html).toContain(event.event_hash.slice(0, 8))
@@ -29,6 +29,20 @@ describe('artifact-derived diagrams', () => {
     }
     expect(html).toContain('data-trace-step hidden')
     expect(html).toContain('data-trace-detail')
+  })
+  it('draws the same events as a compact phone list: number, action, tool, verdict and 8-character hash, with Event 11 named in words', () => {
+    const html = renderTraceDiagram(trace, summary)
+    const list = html.match(/<ol class="trace-list" aria-hidden="true">([\s\S]*?)<\/ol>/)![1]
+    const items = list.split('</li>').filter(Boolean)
+    expect(items).toHaveLength(trace.event_count)
+    for (const [i, event] of trace.events.entries()) {
+      const text = items[i].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      const fields = `Event ${event.seq} ${event.action} ${event.tool || 'No tool'} ${event.verdict || 'No verdict'} ${event.event_hash.slice(0, 8)}`
+      expect(text).toBe(event.seq === 11 ? `Event 11 · turning point (scripted block in chain) ${fields}` : fields)
+    }
+    expect((list.match(/trace-list__mark/g) ?? []).length).toBe(1)
+    // The step control comes before the list, so on a phone it sits above it.
+    expect(html.indexOf('data-trace-step')).toBeLessThan(html.indexOf('class="trace-list"'))
   })
   it('rejects a changed event, broken link, incorrect count or summary digest', () => {
     expect(() => validateTrace({ ...trace, event_count: 1 }, summary)).toThrow()

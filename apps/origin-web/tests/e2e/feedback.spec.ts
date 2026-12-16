@@ -52,7 +52,7 @@ test('a mobile reference check brings its verdict into view', async ({ page }) =
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toContainText('synthetic decisions match the oracle')
   await expectUnobscured(page.locator('.rc-verdict'))
 })
@@ -120,7 +120,7 @@ test('parse and example-generation errors clear the previous check stamp', async
 for (const method of ['generateKey', 'sign'] as const) {
   test(`a failed reference-check rerun clears its previous result (${method})`, async ({ page }) => {
     await page.goto('/reference-check')
-    const run = page.getByRole('button', { name: 'Run the reference check', exact: true })
+    const run = page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true })
     await run.click()
     await expect(page.locator('.rc-verdict')).toBeVisible()
     await expect(page.locator('.rc-checked')).toBeVisible()
@@ -152,7 +152,7 @@ function recordRequests(page: import('@playwright/test').Page) {
 
 test('wave 2: /verify opens a downloaded reference-check record from a file, shows its stated result first and sends nothing', async ({ page }) => {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download signed policy-evaluation evidence' }).click()
   const download = await downloading
@@ -172,11 +172,17 @@ test('wave 2: /verify opens a downloaded reference-check record from a file, sho
   const stated = page.locator('.vfy-stated--reproduced')
   await expect(stated).toContainText('Stated in this record and reproduced in this tab:')
   await expect(stated).toContainText(/\b\d+ of 12 synthetic decisions match the oracle/)
-  // The stated result comes first, above the headline and the integrity lines.
-  const tops = await page.locator('.vfy-result').evaluate((result) =>
-    ['.vfy-stated', '.section__lede', '.vfy-log'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
-  expect(tops[0]).toBeLessThan(tops[1])
-  expect(tops[1]).toBeLessThan(tops[2])
+  // Since Release 8, C1 the reproduced result comes after the headline, the integrity lines and both groups.
+  const [lede, log, groupsEnd, statedTop] = await page.locator('.vfy-result').evaluate((result) => [
+    result.querySelector('.section__lede')!.getBoundingClientRect().top,
+    result.querySelector(':is(.vfy-log, .vfy-group)')!.getBoundingClientRect().top,
+    Math.max(...[...result.querySelectorAll('.vfy-group')].map((g) => g.getBoundingClientRect().bottom)),
+    result.querySelector('.vfy-stated')!.getBoundingClientRect().top,
+  ])
+  await expect(page.locator('.vfy-result .vfy-group')).toHaveCount(2)
+  expect(lede).toBeLessThan(log)
+  expect(log).toBeLessThan(groupsEnd)
+  expect(groupsEnd).toBeLessThanOrEqual(statedTop)
 
   expect(sent.filter((request) => request.path.startsWith('/api/'))).toEqual([])
   for (const value of [record.evidence_id, record.evidence_digest]) expect(sent.filter((request) => request.wire.includes(value))).toEqual([])
@@ -192,11 +198,16 @@ test('wave 2: /verify refuses a file that is not JSON or is over 256 KB, and ver
   await expect(verdict).toContainText('notes.txt is not a .json file; open or paste JSON')
   await open.setInputFiles({ name: 'large.json', mimeType: 'application/json', buffer: Buffer.alloc(256 * 1024 + 1, ' ') })
   await expect(verdict.locator('b')).toHaveText('NOT VERIFIABLE')
-  await expect(verdict).toContainText('large.json is 257 KB; the limit is 256 KB')
+  await expect(verdict).toContainText('The text is 257 KB; this page checks up to 256 KB. Nothing was verified. A record made with a preset on /reference-check is under 6 KB: check that you pasted one record.')
+  await expect(verdict).not.toHaveClass(/vfy-verdict--bad/)
   await expect(page.getByLabel('Artifact JSON', { exact: true })).toHaveValue('')
   await expect(page.getByRole('button', { name: 'Verify', exact: true })).toBeDisabled()
   expect(sent.filter((request) => request.path.startsWith('/api/'))).toEqual([])
   expect(sent.filter((request) => request.wire.includes('wave-two-file-probe'))).toEqual([])
+  // Exactly 256 KB is opened, not refused for size.
+  const fits = '{"events":[]}'.padEnd(256 * 1024, ' ')
+  await open.setInputFiles({ name: 'fits.json', mimeType: 'application/json', buffer: Buffer.from(fits) })
+  await expect(page.getByLabel('Artifact JSON', { exact: true })).toHaveValue(fits)
 })
 
 test('wave 2: /verify reads a .json file dropped on the editor', async ({ page }) => {

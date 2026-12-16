@@ -1,0 +1,49 @@
+{
+  "about": "Hand-written canonical() expectations for the parity gate (Release 8, T2B1.3): each input file, the exact canonical string, and the SHA-256 of its UTF-8 bytes. 9007199254740993 parses to 9007199254740992 (a JSON number is a double); the astral key sorts before U+FFFF because keys sort by UTF-16 code units.",
+  "cases": {
+    "neg-zero.json": {
+      "canonical": "[0,0]",
+      "sha256": "3d5812abc84c11768aa73a732c85d75dbed439188f5bb3239e9b762ea31d9862"
+    },
+    "one-point-zero.json": {
+      "canonical": "1",
+      "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    },
+    "exp-21.json": {
+      "canonical": "1e+21",
+      "sha256": "241c4643fa70b1dcde1205b71be4e3bebb17e9f880c8e1a33d0ead6c27271d3c"
+    },
+    "point-one-plus-point-two.json": {
+      "canonical": "0.30000000000000004",
+      "sha256": "06bad31060c1212ae832de4c031f7b31e3b48aed57858294478cb19450cf34ca"
+    },
+    "non-ascii.json": {
+      "canonical": "{\"name\":\"Gr\u00fc\u00dfe, \u6771\u4eac\"}",
+      "sha256": "7e917792649626059475ff5db5c1e2a21482dbea213fd529978696c186203658"
+    },
+    "astral.json": {
+      "canonical": "\"\ud83d\ude00 \ud83d\ude00\"",
+      "sha256": "433646a884a5193ceb2ccb60d969c542c27f58fadbea918adcb651699624d67d"
+    },
+    "key-order-utf16.json": {
+      "canonical": "{\"x\ud83d\ude00\":2,\"x\uffff\":1}",
+      "sha256": "8efb4a15136b4d396851b678a0c7552509c9d577d40f096f1c4f0a015325c03f"
+    },
+    "lone-surrogate.json": {
+      "canonical": "\"\\ud800\"",
+      "sha256": "8c0c59dd0d275aadcd462a5fe12eb352cbdfeaf961eae4f85a4660521df7d2f5"
+    },
+    "number-like-keys.json": {
+      "canonical": "{\"10\":\"a\",\"1e3\":\"c\",\"2\":\"b\"}",
+      "sha256": "667664f3037a8f7df821c0854db7eea16771a8241f676f2ca5ac17bfc6c13ac2"
+    },
+    "max-safe-plus-two.json": {
+      "canonical": "9007199254740992",
+      "sha256": "c681da39d7273a6a24c15c9cac3a75526ff2ecf8ba4ee60346a0c70c8163bdb2"
+    },
+    "proto-data-key.json": {
+      "canonical": "{\"__proto__\":{\"a\":1},\"b\":2}",
+      "sha256": "8d6c652f4aa72c9b091d3bbace50453a7acf63914c029720b36c6feb1db06324"
+    }
+  }
+}

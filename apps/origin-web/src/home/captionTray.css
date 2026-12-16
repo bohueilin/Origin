@@ -10,6 +10,11 @@
 }
 .vband__tray > span { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; visibility: hidden; }
 .vband__tray > span.is-on { visibility: visible; }
+/* Release 8 (M24.5): a click on the picture plays it, and a recording that did not load shows one
+   status line in the cues' grid cell instead of the cues. */
+.vband__v { cursor: pointer; }
+.vband__tray > .vband__status { grid-area: 1 / 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.vband__tray.is-failed > span { visibility: hidden; }
 @media (forced-colors: active) { .vband__tray { border: 1px solid CanvasText; } }
 /* The whole player still fits under the 87px sticky header on a 1280x720 laptop: the shared
    width cap (home.css .vband__fig, and 850 px in the home hero) also leaves room for the tray

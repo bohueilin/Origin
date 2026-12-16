@@ -59,6 +59,11 @@ export const BANNED = [
   [/\bcheck an agent\b/i, '"check an agent" — the reference check evaluates a selected policy, not the agent'],
   // /auth is owner-only (AuthProvider.tsx; insforge.toml disable_signup): nobody is invited.
   [/\binvite[-\s]only\b/i, '"invite-only" — the console is owner-only; there are no invited customer accounts'],
+  // Release 8, M17.5: phrases found in served data files nothing linked. Origin has no LLM judge
+  // (the oracle grades), no moat claim, and no HUD run on the site.
+  [/\bno LLM judge reachable\b/i, '"no LLM judge reachable" — reads as an LLM judge that was offline; the deterministic oracle is the only grader'],
+  [/\bcompounding moat\b/i, '"compounding moat" — a strategy claim, not something the page shows'],
+  [/\breal HUD run\b/i, '"real HUD run" — a run the public site cannot reproduce'],
 ]
 
 // Shared by prose, social-card and recording-caption checks.

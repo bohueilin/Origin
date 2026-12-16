@@ -10,12 +10,7 @@ const PILLARS = [
   { k: 'Agent security', d: 'Every action is tied to identity, scope, policy, and revocation.' },
   { k: 'Governance', d: 'Intent, permissions, approvals, denials, and residual risk are explicit and auditable.' },
   { k: 'Trust', d: 'You can understand, approve, inspect, and revoke what agents do on your behalf.' },
-  { k: 'Safe deployment', d: 'Powerful workflows without silent overreach, credential exposure, or runaway spend.' },
-]
-
-const SPONSORS = [
-  { role: 'Voice', name: 'VoiceCursor', note: 'speak your intent' },
-  { role: 'Inference', name: 'GMI Cloud', note: 'the agent’s brain' },
+  { k: 'Gated actions', d: 'Powerful workflows without silent overreach, credential exposure, or runaway spend.' },
 ]
 
 export function Home({ onRun, canRun = true }: { onRun: (s: ScenarioSpec) => void; canRun?: boolean }) {
@@ -92,7 +87,7 @@ export function Home({ onRun, canRun = true }: { onRun: (s: ScenarioSpec) => voi
                  so a screen reader announced an unnamed edit field (fails 4.1.2/3.3.2).
                  The placeholder is a hint, not a name: it disappears on first keystroke. */
               aria-label="What should the agent do?"
-              placeholder={voice.listening ? 'Listening… speak now' : 'e.g. Plan me a FIFA catch-up night and order my usual DoorDash…'}
+              placeholder={voice.listening ? 'Listening… speak now' : 'e.g. Plan me a game catch-up night and order my usual dinner…'}
               value={shown}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void route(shown) }}
@@ -108,15 +103,12 @@ export function Home({ onRun, canRun = true }: { onRun: (s: ScenarioSpec) => voi
                     ? <span className="pp-voice-live"><span className="pp-hero-dot" /> Listening…</span>
                     : matched
                       ? <>Heard you — looks like <b>{matched.title}</b>. Press <b>Run</b> or Enter.</>
-                      : <>Try “airport pickup”, “FIFA night + DoorDash”, or “fill my night”.</>}
+                      : <>Try “airport pickup”, “game night + dinner”, or “fill my night”.</>}
             </div>
           </div>
           <button className="pp-btn pp-btn-primary pp-run-btn" disabled={!shown.trim() || thinking || !canRun} aria-disabled={!canRun} onClick={() => void route(shown)}>
             {thinking ? 'Thinking…' : 'Run'}
           </button>
-        </div>
-        <div className="pp-voice-cursor">
-          🖱 Prefer to dictate? <b>VoiceCursor</b> types straight into this box on Mac, Windows, iOS &amp; Android — speak anywhere.
         </div>
 
         {thinking && (
@@ -161,7 +153,7 @@ export function Home({ onRun, canRun = true }: { onRun: (s: ScenarioSpec) => voi
               <span className="pp-scenario-tag">{s.tagline}</span>
               {s.tools && (
                 <div className="pp-example-tools">
-                  {s.tools.slice(0, 4).map((t) => <span key={t.name} className="pp-example-tool">{t.name}</span>)}
+                  {s.tools.slice(0, 4).map((t) => <span key={t.name} className="pp-example-tool">{t.category}</span>)}
                   {s.tools.length > 4 && <span className="pp-example-tool pp-example-tool-more">+{s.tools.length - 4}</span>}
                 </div>
               )}
@@ -171,21 +163,8 @@ export function Home({ onRun, canRun = true }: { onRun: (s: ScenarioSpec) => voi
         </div>
       </section>
 
-      <section className="pp-sponsors">
-        <span className="pp-sponsors-label">Powered by</span>
-        <div className="pp-sponsor-row">
-          {SPONSORS.map((s) => (
-            <div key={s.name} className="pp-sponsor">
-              <span className="pp-sponsor-role">{s.role}</span>
-              <span className="pp-sponsor-name">{s.name}</span>
-              <span className="pp-sponsor-note">{s.note}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
       <section className="pp-pillars">
-        <div className="pp-kicker">Why Passport advances the infrastructure for safe agent adoption</div>
+        <div className="pp-kicker">What this local demo shows</div>
         <div className="pp-pillar-grid">
           {PILLARS.map((p) => (
             <div key={p.k} className="pp-pillar">

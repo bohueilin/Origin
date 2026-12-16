@@ -23,7 +23,9 @@ import { dirname, join } from 'node:path'
 import { visibleText, jsonLdText } from './lib/visible-text.mjs'
 import { BANNED, checkText } from './lib/banned.mjs'
 import { checkMediaCopy } from './lib/media-copy.mjs'
+import { cliMentionFailures } from './lib/cli-mention.mjs'
 import { CARDS } from '../apps/origin-web/scripts/og-cards.mjs'
+import { regenerate, regenerateDocs } from './record-format-fields.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'apps', 'origin-web')
@@ -82,6 +84,8 @@ const MODULE_SRC = /<script[^>]*\btype=["']module["'][^>]*\bsrc=["']([^"']+)["']
 const IMPORT_FROM = /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s*['"]([^'"]+)['"]/g
 // Side-effect imports (`import './x'`) carry no `from`; follow them too, except stylesheets.
 const SIDE_EFFECT_IMPORT = /(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g
+// Lazy imports (`import('./x')`): a page's copy can sit in a chunk it loads later.
+const DYNAMIC_IMPORT = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 const CODE_EXT = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
 const resolveModule = (spec, fromFile) => {
@@ -116,7 +120,7 @@ const collectReactCopy = () => {
     seen.add(file)
     let src
     try { src = readFileSync(file, 'utf8') } catch { continue }
-    for (const m of [...src.matchAll(IMPORT_FROM), ...src.matchAll(SIDE_EFFECT_IMPORT)]) {
+    for (const m of [...src.matchAll(IMPORT_FROM), ...src.matchAll(SIDE_EFFECT_IMPORT), ...src.matchAll(DYNAMIC_IMPORT)]) {
       if (m[1].endsWith('.css')) continue
       const next = resolveModule(m[1], file)
       if (next && !seen.has(next)) queue.push(next)
@@ -162,6 +166,14 @@ for (const rel of EXTRA_PROSE) {
   for (const { label, match } of checkText(text)) note(`${rel}: BANNED overclaim — ${label} (matched "${match}")`)
 }
 
+// Release 8, M17.5: every text file the build serves from public/ (.json, .md, .txt). Unlinked
+// data files used to carry claims no page made, and nothing read them.
+const textFiles = readdirSync(join(WEB, 'public'), { recursive: true })
+  .map(String).filter((f) => /\.(json|md|txt)$/i.test(f)).sort()
+for (const rel of textFiles) {
+  for (const { label, match } of checkText(readFileSync(join(WEB, 'public', rel), 'utf8'))) note(`public/${rel} (served text file): BANNED overclaim — ${label} (matched "${match}")`)
+}
+
 // React-rendered marketing copy (a curated set of demo-surface components).
 // Comments are not shipped copy. Widening the population from a hand-list to a derived
 // walk brought engineering prose into scope ("halt safely", "the anon key is safe to
@@ -204,6 +216,36 @@ for (const rel of REACT_COPY_GLOBS) {
   for (const [file, phrase] of EXEMPT) if (file === rel) src = src.split(phrase).join(' ')
   for (const { label, match } of checkText(src)) note(`${rel} (React copy): BANNED overclaim — ${label} (matched "${match}")`)
 }
+
+// Release 8, M11.5: what /verify prints comes from its detect module and the verifier-core package
+// (a bare import the walk above does not follow). Their strings meet the banned list, and they may
+// not call anything certified, say "proves" or name the format Sigil (its public name is Origin
+// Attestation; identifiers such as verifySigil do not match). Comments are stripped, as for React copy.
+// The evidence package's Action/Run checks also print their failures in the report.
+const VERIFIER_OUTPUT = [
+  'apps/origin-web/src/verify/detect.mjs',
+  'packages/evidence/action-run-evidence.mjs',
+  ...readdirSync(join(ROOT, 'packages/verifier-core')).filter((f) => f.endsWith('.mjs')).sort().map((f) => `packages/verifier-core/${f}`),
+]
+for (const rel of VERIFIER_OUTPUT) {
+  const src = codeCopy(readFileSync(join(ROOT, rel), 'utf8'))
+  for (const { label, match } of checkText(src)) note(`${rel} (verifier output): BANNED overclaim — ${label} (matched "${match}")`)
+  for (const [re, why] of [[/certified/i, 'a configuration or result called certified'], [/\bproves\b/i, '"proves" outside the settled maxim'], [/\bSigil\b/, 'the format named Sigil']]) {
+    const match = src.match(re)
+    if (match) note(`${rel} (verifier output): ${why} (matched "${match[0]}")`)
+  }
+}
+
+// Release 8, T2B1.5: terminal re-check wording only once the command exists, and never without
+// the sentence that it runs Origin's own verifier code (scripts/lib/cli-mention.mjs).
+const cliSurfaces = [
+  ...SERVED.filter((file) => existsSync(join(WEB, file))).map((file) => {
+    const raw = readFileSync(join(WEB, file), 'utf8')
+    return { name: file, text: `${visibleText(raw)} ${metaAndTitleText(raw)}` }
+  }),
+  ...REACT_COPY_GLOBS.filter((rel) => existsSync(join(WEB, rel))).map((rel) => ({ name: `${rel} (React copy)`, text: codeCopy(readFileSync(join(WEB, rel), 'utf8')) })),
+]
+for (const failure of cliMentionFailures(cliSurfaces, existsSync(join(WEB, 'scripts/verify-record.mjs')))) note(failure)
 
 // Text that will be rasterized is linted from its reproducible source.
 const captionsDir = join(WEB, 'scripts/captions')
@@ -538,6 +580,8 @@ const LAUNCH_CONTRACTS = [
     file: 'packages/verifier-core/crucible.mjs',
     forbid: [
       [/nothing was altered/, 'an unsigned credential described as unaltered (anyone can recompute its digest)'],
+      // Release 8, M9 (W02): the config check compares digests; Origin certifies nothing.
+      [/certified/i, 'a configuration called certified (the check compares the supplied config with config_digest)'],
     ],
   },
   {
@@ -705,6 +749,16 @@ const LAUNCH_CONTRACTS = [
       [/Simulated\s+\/\s+sandbox\s+data/i, 'scripted scenario data labelled as sandbox data'],
     ],
   },
+  // Release 8, M9.2: /app computes no hashes, so no scripted state reads as checked. New objects only.
+  {
+    file: 'apps/origin-web/app.html',
+    forbid: [
+      [/hash-chain\s*·\s*valid/i, 'a scripted audit chain shown as a valid hash chain (this page computes no hashes)'],
+      [/"audit_chain":\s*"valid"/, 'illustrative JSON that calls its audit chain valid'],
+      [/identity\s+verified/i, 'a scripted identity check shown as verified'],
+      [/real-money/i, 'a real-money path named on a scripted page'],
+    ],
+  },
   ...['apps/origin-web/index.html', 'apps/origin-web/labs.html'].map((file) => ({
     file,
     forbid: [
@@ -765,7 +819,33 @@ const LAUNCH_CONTRACTS = [
       [/Gemma\s+proposes[.,]\s+Origin\s+verifies/i, 'the RSI lab line presented as the site maxim'],
     ],
   })),
+  // Release 8, W1B (M14.5, ED-15): the repository front pages behind "Source on GitHub" use the
+  // site's wording, not phrases the site has retired. \s+ because Markdown wraps lines.
+  // T2B2 adds the record format page, which /verify and /reference-check link to.
+  ...['README.md', 'PROJECT_OVERVIEW.md', 'apps/origin-web/README.md', 'docs/RECORD_FORMAT.md'].map((file) => ({
+    file,
+    forbid: [
+      [/independent\s+verification/i, 'an affirmative "independent" about Origin\'s own checks'],
+      [/Origin\s+issues\s+evidence/i, 'Origin-issued evidence (the public demo\'s evidence is not Origin-issued)'],
+      [/sandbox\s+trace/i, 'a sandbox trace (TR-A002 is a machine-emitted trace of a scripted scenario)'],
+      [/correctly\s+verifies/i, '"correctly", a word the site avoids'],
+    ],
+  })),
 ]
+
+// The record format page is linked from served pages, so the banned overclaims apply to it too.
+for (const { label, match } of checkText(readFileSync(join(ROOT, 'docs/RECORD_FORMAT.md'), 'utf8'))) note(`docs/RECORD_FORMAT.md: BANNED overclaim — ${label} (matched "${match}")`)
+// CI's honesty job runs this file with no install, so the format page's generated tables are
+// checked here too (record-format.test.mjs, which needs the workspace, runs in make gates-all).
+{
+  const page = readFileSync(join(ROOT, 'docs/RECORD_FORMAT.md'), 'utf8')
+  if (regenerate(page) !== page) note('docs/RECORD_FORMAT.md: generated tables differ from the code; run node scripts/record-format-fields.mjs')
+}
+// /docs carries the same verdict list (Release 8, T2B3), generated from the same module.
+{
+  const docs = readFileSync(join(WEB, 'docs.html'), 'utf8')
+  if (regenerateDocs(docs) !== docs) note('apps/origin-web/docs.html: generated verdict table differs from the code; run node scripts/record-format-fields.mjs')
+}
 
 for (const contract of LAUNCH_CONTRACTS) {
   const path = join(ROOT, contract.file)
@@ -783,6 +863,15 @@ for (const contract of LAUNCH_CONTRACTS) {
   }
 }
 
+// Release 8, W1B (M14.6, SG-15): a root Markdown file that says "private-pilot" describes an
+// earlier state (no pilot exists), so it must open with a historical banner in its first five lines.
+for (const rel of readdirSync(ROOT).filter((f) => f.endsWith('.md')).sort()) {
+  const text = readFileSync(join(ROOT, rel), 'utf8')
+  if (/private-pilot/i.test(text) && !/historical/i.test(text.split('\n').slice(0, 5).join('\n'))) {
+    note(`${rel}: says "private-pilot" without a historical banner in its first five lines`)
+  }
+}
+
 // Privacy invariant: any served page that loads Google Analytics MUST also set
 // Consent Mode with analytics_storage denied by default — otherwise it sets
 // cookies with no consent, contradicting the published privacy policy.
@@ -796,7 +885,7 @@ for (const file of SERVED) {
 }
 
 if (violations === 0) {
-  console.log(`honesty-lint: clean — ${SERVED.length} served pages (prose + meta/title) + ${REACT_COPY_GLOBS.length} React copy files, ${CARDS.length} social cards + ${captions.length} caption files + cover template, ${BANNED.length} banned patterns, ${REQUIRED.length} required disclaimers, ${LAUNCH_CONTRACTS.length} launch contracts.`)
+  console.log(`honesty-lint: clean — ${SERVED.length} served pages (prose + meta/title) + ${REACT_COPY_GLOBS.length} React copy files, ${CARDS.length} social cards + ${captions.length} caption files + cover template, ${textFiles.length} served text files, ${BANNED.length} banned patterns, ${REQUIRED.length} required disclaimers, ${LAUNCH_CONTRACTS.length} launch contracts.`)
   process.exit(0)
 }
 console.log(`\nhonesty-lint: ${violations} violation(s). Keep claims scoped ("reproducible under this verifier," never "safe"/"correct").`)

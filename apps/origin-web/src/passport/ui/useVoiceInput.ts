@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 // Minimal Web Speech API typing (not in lib.dom). Free, browser-native, no key.
-// Branded in the UI as voice dictation; VoiceCursor is featured as the premium path.
+// Shown in the UI as voice dictation.
 interface SpeechAlt { transcript: string }
 interface SpeechResult { 0: SpeechAlt; isFinal: boolean }
 interface SpeechResultList { length: number; [i: number]: SpeechResult }

@@ -1,0 +1,28 @@
+{
+  "_about": "Engine differences recorded as not defects, by spec file and test title (scripts/e2e-engines.mjs prints any other failure as new). Baseline: the first --plus run in Release 8, T2A (WebKit 2359, Firefox 1543).",
+  "webkit": [
+    "tests/e2e/a11y-interaction.spec.ts › promoted delegation graph supports keyboard widening before the recording",
+    "tests/e2e/editorial.spec.ts › brief shows the founder and a contact on screen, and prints the contact once on one page",
+    "tests/e2e/editorial.spec.ts › /proof prints in black on white, without interactive chrome, with every digest whole",
+    "tests/e2e/editorial.spec.ts › /trust prints in black on white, without interactive chrome, with every digest whole",
+    "tests/e2e/r6-p1-blue.spec.ts › /foundry: every keyboard focus ring is solid, at least 3:1 on its ground, and never blue",
+    "tests/e2e/r6-p1-blue.spec.ts › /proof: every keyboard focus ring is solid, at least 3:1 on its ground, and never blue",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: while a /verify check runs its four buttons are disabled and keep focus, and a second press starts nothing",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 360 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 375 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 430 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 768 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 960 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 1280 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: the /verify check's controls are at least 44 x 44 at 1919 px and nothing sticks out",
+    "tests/e2e/r8-m2-tamper-and-diff.spec.ts › release 8 M2: one click on a request opens its graded row and leaves the others as they are; a second click closes it",
+    "tests/e2e/r8-m3-foundry-explorer.spec.ts › M3: the grid is one tab stop driven by the arrow keys, and the arrow buttons do the same"
+  ],
+  "firefox": [
+    "tests/e2e/editorial.spec.ts › brief shows the founder and a contact on screen, and prints the contact once on one page",
+    "tests/e2e/editorial.spec.ts › /proof prints in black on white, without interactive chrome, with every digest whole",
+    "tests/e2e/editorial.spec.ts › /trust prints in black on white, without interactive chrome, with every digest whole",
+    "tests/e2e/r6-p2-tool-heroes-b.spec.ts › release 6 phase 2: the /over-grant meter draws the recorded run to scale, in real text",
+    "tests/e2e/r6-p4-pg-3d.spec.ts › on a shallow 12 × 4 warehouse floor every rack stands wholly inside the canvas"
+  ]
+}

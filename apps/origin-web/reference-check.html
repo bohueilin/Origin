@@ -4,22 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- Google Analytics with Consent Mode v2 — analytics_storage denied by default,
-         so no non-essential cookies are set until (optional) consent is granted. -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-75QBVCL212"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('consent', 'default', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'denied'
-      });
-      gtag('config', 'G-75QBVCL212', { anonymize_ip: true, page_location: location.origin + location.pathname + location.search });
-    </script>
-
     <title>Run a synthetic policy reference check | Origin</title>
     <meta
       name="description"
@@ -45,7 +29,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-2026-09-28.png" />
 
     <script>document.documentElement.classList.add('nav-ready');addEventListener('load',function(){if(!document.documentElement.classList.contains('nav-bound'))document.documentElement.classList.remove('nav-ready')})</script>
-    <link rel="stylesheet" href="/home.css?v=9bc30cbe" />
+    <link rel="stylesheet" href="/home.css?v=795c3699" />
 
     <style>
       .rc-grid { display: grid; gap: 22px; margin-top: 26px; }
@@ -113,6 +97,11 @@
       .product-route .product-hero > .shell > .section__lede { max-width: 65ch; font-size: clamp(17px, 1.7vw, 20px); line-height: 1.65; margin-top: 24px; }
       .product-route .product-hero__scope { max-width: 75ch; font-size: var(--fs-14); line-height: 1.75; color: var(--ink-soft); padding-left: 18px; border-left: 2px solid #adbd9d; margin: 24px 0 0; }
       .product-route .section--tint { padding-block: 48px; }
+      /* Release 8, M10.1: the hero's Run button, under the lede. It is drawn invisible until the
+         page's module binds it, so its space is held and nothing moves when it appears. */
+      .product-hero__run { margin: 24px 0 0; }
+      #rc-hero-run { min-height: 44px; }
+      #rc-hero-run:not([data-bound]) { visibility: hidden; }
 
       /* Release 6 Phase 2: the hero as a two-column poster from 960px, with the copy on the left
          (about 55%) and a static specimen card on the right (about 45%); the five-stage figure
@@ -144,10 +133,10 @@
       .hero-spec__chip { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-13); line-height: 1.5; color: var(--ink-soft); }
       .hero-spec__chip code { margin-right: 4px; padding: 1px 6px; background: var(--paper-3); border: 1px solid var(--line); border-radius: 6px; }
       @media (min-width: 960px) {
-        .product-route .product-hero > .shell { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto auto auto 1fr auto; column-gap: clamp(40px, 4.4vw, 72px); }
+        .product-route .product-hero > .shell { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: clamp(40px, 4.4vw, 72px); }
         .product-route .product-hero > .shell > * { grid-column: 1; }
-        .product-route .product-hero > .shell > .stagefig { grid-column: 1 / -1; grid-row: 5; }
-        .product-route .product-hero > .shell > .hero-spec { grid-column: 2; grid-row: 1 / 5; margin-top: 0; max-width: none; }
+        .product-route .product-hero > .shell > .stagefig { grid-column: 1 / -1; grid-row: 6; }
+        .product-route .product-hero > .shell > .hero-spec { grid-column: 2; grid-row: 1 / 6; margin-top: 0; max-width: none; }
       }
 
       /* Pass 2 Phase 2: explanatory figures. Static by design: no animation, no transition,
@@ -268,6 +257,14 @@
         .rcx-anat__note::before { content: ''; position: absolute; left: 9.25px; top: 0; height: 16px; border-left: 1.5px solid var(--ink-soft); }
         .rcx-anat__n { top: 16px; }
       }
+      /* The header brand holds its name's height, so a paint made before the name is parsed
+         draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
+      @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
+      @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* The header's links and its menu button sit at the right edge, so each one parsed after a
+         paint would push the earlier ones left. They are drawn once the menu button, the header's
+         last part, has arrived. */
+      @media screen { .site-header__inner:not(:has(.site-header__burger)) :is(.site-nav, .site-header__cta) { visibility: hidden; } }
     </style>
   </head>
 
@@ -286,10 +283,10 @@
           <a href="/proving-ground">Labs: Proving Ground</a>
           <a href="/#evidence">Evidence</a>
           <a href="/trust">Trust</a>
-          <a class="btn btn--ghost btn--sm" href="/reference-check" data-analytics="nav_cta_click">Run reference check</a>
+          <a class="btn btn--ghost btn--sm" href="#refcheck-root" aria-current="page" data-analytics="nav_cta_click">Run reference check</a>
         </nav>
         <div class="site-header__cta">
-          <a class="btn btn--ghost btn--sm site-header__cta-mobile" href="/reference-check" data-analytics="nav_cta_click_mobile">Run reference check</a>
+          <a class="btn btn--ghost btn--sm site-header__cta-mobile" href="#refcheck-root" aria-current="page" data-analytics="nav_cta_click_mobile">Run reference check</a>
           <button type="button" class="site-header__burger" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
           </button>
@@ -303,6 +300,7 @@
           <p class="kicker">Synthetic policy evaluation</p>
           <h1 id="rc-title">Know where a policy draws the line.</h1>
           <p class="section__lede">Choose a scenario, declare a configuration, and test a selected policy against a fixed deterministic battery. Inspect each decision, then download evidence you can re-check in your own browser.</p>
+          <p class="product-hero__run"><button type="button" class="btn btn--primary" id="rc-hero-run">Run the reference check</button></p>
           <p class="product-hero__scope">This is browser-only synthetic evidence. No named agent is contacted or executed. The download is session-signed (signed with a key your browser makes for that run), so an edit made without re-signing shows as VOID; it is unpinned (no published key it must match), and therefore UNTRUSTED by default. It grants no production permission. <a href="/reference-check-vs-runtime">See how it differs from proposed runtime enforcement →</a></p>
           <figure class="stagefig" id="rc-stagefig" aria-labelledby="rc-stagefig-title" aria-describedby="rc-stagefig-desc">
             <figcaption class="stagefig__cap"><b id="rc-stagefig-title">The reference check in five stages</b> <span id="rc-stagefig-desc">What each stage does and the record fields involved. The requests are synthetic; your agent is not run.</span></figcaption>
@@ -395,12 +393,12 @@
                 <track kind="captions" srclang="en" label="English" src="/video/shot04-2026-11-16.vtt" />
               </video>
             </div>
-            <div class="vband__tray" data-caption-tray></div>
+            <div class="vband__tray" data-caption-tray><span class="is-on">/reference-check · a selected policy vs a synthetic battery; no agent contacted</span><span>12 synthetic policy decisions scored by the deterministic oracle</span><span>Signed policy-evaluation evidence downloaded (browser-session key)</span><span>One tool added (payments.transfer): the legacy config-bound credential VOIDs (code 4); the downloaded evidence is unchanged</span><span>The /verify link carries the same record; the field is cleared and the downloaded file pasted in is byte-identical</span><span>Pasted into /verify: UNTRUSTED — intact, but the session signer is unpinned</span></div>
             <figcaption class="vband__cap evidence-contract">
               <span class="vband__bar"><span class="pill pill--rec vband__pill">Recorded &middot; one take &middot; synthetic data</span> <b class="vband__sum">Recorded 2026-11-16 (965215b) &middot; synthetic demo data</b></span>
               <details class="vband__prov-details"><summary>Full provenance and limits</summary>
                 <span class="vband__detail">Recorded 2026-11-16 on originphysicalai.com (965215b), using synthetic demo data. 12 of 12 selected-policy decisions match the deterministic oracle on a synthetic battery; no agent is contacted. Signed policy-evaluation evidence is downloaded with a browser-session key. Adding <code>payments.transfer</code> produces a legacy credential VOID (code 4); the downloaded evidence is unchanged. The file is pasted into /verify and returns UNTRUSTED: intact, but its session signer is unpinned. This is not execution evidence or deployment permission.</span>
-                <small>Duration 0:42. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
+                <small>Duration 42 s. No audio. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it. The run is one continuous take. Each recording is pinned to the commit it was recorded at (965215b). <a href="https://github.com/bohueilin/Origin/blob/main/apps/origin-web/scripts/RECORDINGS.md">Recording method and provenance</a>.</small>
               </details></figcaption>
           </figure>
       </div></section>

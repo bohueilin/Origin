@@ -1,7 +1,7 @@
 // What a REFUSED account sees.
 //
-// Origin is owner-only while it is being built: AuthProvider.refresh() signs any other
-// account straight back out. That half worked. The other half — telling the person what
+// Origin is owner-only while it is being built: AuthProvider.refresh() signs any account the
+// server's role answer (ensure_my_role) does not call super_admin straight back out. That half worked. The other half — telling the person what
 // just happened — did not exist. A rejected visitor was handed the exact pixels an
 // anonymous visitor gets, down to a "Sign in →" link whose only possible outcome is the
 // same silent rejection, and a /auth page that opened in sign-up mode telling them to
@@ -16,21 +16,21 @@
 import { test, expect } from '@playwright/test'
 
 const DENIED = 'not-the-owner@example.com'
-// The owner address, duplicated here deliberately: a test that imported the constant
-// from the module under test could not catch that module changing it.
-const OWNER = 'bohueilin@gmail.com'
+// Since Release 8, M17.4 the role answer decides, not the address, so the owner fixture uses a
+// neutral one.
+const OWNER = 'owner@example.com'
 
-test.beforeEach(async ({ page }) => {
-  // Keep auth tests local. Later stubSession routes take precedence over this guard.
-  await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url())
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-      || url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      return route.abort('blockedbyclient')
-    }
-    await route.continue()
-  })
+// Keep auth tests local. Later stubSession routes take precedence over this guard.
+const keepLocal = (page: import('@playwright/test').Page) => page.route('**/*', async (route) => {
+  const url = new URL(route.request().url())
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    || url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    return route.abort('blockedbyclient')
+  }
+  await route.continue()
 })
+
+test.beforeEach(async ({ page }) => { await keepLocal(page) })
 
 /** Seed the provider's record of a refused sign-in, as a real denial would leave it. */
 async function seedDenial(page: import('@playwright/test').Page, email = DENIED) {
@@ -40,7 +40,8 @@ async function seedDenial(page: import('@playwright/test').Page, email = DENIED)
 /**
  * Answer the InsForge session-refresh call with `user`, and count every auth call.
  * The browser SDK keeps no token in storage, so a restore always goes through
- * POST /api/auth/refresh — stubbing it is enough to hand the app a live session.
+ * POST /api/auth/refresh. The role lookup answers as the server would: super_admin for the
+ * owner, 'user' for anyone else.
  */
 async function stubSession(
   page: import('@playwright/test').Page,
@@ -48,6 +49,8 @@ async function stubSession(
   opts: { delayMs?: number } = {},
 ): Promise<string[]> {
   const calls: string[] = []
+  await page.route('**/api/database/rpc/ensure_my_role', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user?.email === OWNER ? 'super_admin' : 'user') }))
   await page.route('**/api/auth/**', async (route) => {
     const url = route.request().url()
     calls.push(url)
@@ -416,4 +419,111 @@ test('a Google sign-in stores the default when the given destination is off this
   await page.locator('.ap-google').click()
   await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem('origin.auth.next')))
     .toBe('/admin')
+})
+
+test('a sign-in return whose role lookup fails forwards to /admin, which says so', async ({ page }) => {
+  // Since Release 8, M17.4 the role lookup follows sign-in. When it fails, /auth used to keep
+  // the visitor on the sign-in form with no word of what happened.
+  await stubSession(page, { id: 'fixture-owner', email: OWNER })
+  await page.route('**/api/database/rpc/ensure_my_role', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"unavailable"}' }))
+  await page.goto('/auth?insforge_code=stub')
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.locator('.ap-denied')).toContainText(/couldn.t confirm your role/i)
+})
+
+// Release 8, T2A.2: the two password-form forwards the block above does not reach. Each runs
+// the four hostile values a crafted link could carry; every one must end on /admin.
+const HOSTILE_NEXT = [
+  "javascript:void(document.title='MARK')",
+  '//evil.example',
+  'https://evil.example',
+  '/\\evil.example',
+]
+
+async function signInOnForm(page: import('@playwright/test').Page, next: string) {
+  await page.goto('/auth?next=' + encodeURIComponent(next))
+  await page.locator('.ap-alt .ap-link').click() // sign-ups are paused; switch to sign-in
+  await page.locator('input[type=email]').fill('fixture@example.test')
+  await page.locator('input[type=password]').fill('fixture-only-pass')
+  await page.locator('.ap-submit').click()
+}
+
+const FORM_FORWARDS: { name: string; arrive: (page: import('@playwright/test').Page, next: string) => Promise<void> }[] = [
+  {
+    // The server answers the password with "verify your email" (403); the code check then admits.
+    name: 'after an email-code verification',
+    arrive: async (page, next) => {
+      await stubSession(page, null)
+      await page.route('**/api/auth/sessions', (route) => route.fulfill({
+        status: 403, contentType: 'application/json', body: '{"message":"Email not verified"}',
+      }))
+      await page.route('**/api/auth/email/verify', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'stub-access-token', user: { id: 'owner-1', email: OWNER } }),
+      }))
+      await signInOnForm(page, next)
+      await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible()
+      await page.locator('input[inputmode=numeric]').fill('123456')
+      await page.locator('.ap-submit').click()
+    },
+  },
+  {
+    // A password sign-in by an account the role answer admits (the owner).
+    name: 'after an admitted password sign-in',
+    arrive: async (page, next) => {
+      await stubSession(page, { id: 'owner-1', email: OWNER })
+      await page.route('**/api/auth/sessions', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'stub-access-token', user: { id: 'owner-1', email: OWNER } }),
+      }))
+      await signInOnForm(page, next)
+    },
+  },
+  {
+    // A password sign-in the role answer refuses: the account is signed back out, and the
+    // form still forwards (to /admin, which explains the refusal).
+    name: 'after a refused password sign-in',
+    arrive: async (page, next) => {
+      await stubSession(page, { id: 'intruder-1', email: DENIED })
+      await page.route('**/api/auth/sessions', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'stub-access-token', user: { id: 'intruder-1', email: DENIED } }),
+      }))
+      await signInOnForm(page, next)
+      await expect(page.locator('.ap-denied')).toContainText(DENIED)
+    },
+  },
+]
+
+// One test per state; each value runs in its own fresh context, so it starts signed out. Reusing
+// one page let the signed-in /admin write the session hint back after a clear, and the next value
+// was then forwarded on load instead of by the form.
+for (const f of FORM_FORWARDS) {
+  test(`forward ${f.name}: every hostile value ends on /admin`, async ({ browser }) => {
+    for (const next of HOSTILE_NEXT) {
+      await test.step(next, async () => {
+        const context = await browser.newContext()
+        const page = await context.newPage()
+        await keepLocal(page)
+        const offSite: string[] = []
+        page.on('request', (r) => { if (new URL(r.url()).hostname === 'evil.example') offSite.push(r.url()) })
+        await f.arrive(page, next)
+        await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/admin$/)
+        expect(await page.title(), next).not.toBe('MARK')
+        expect(offSite).toEqual([])
+        await context.close()
+      })
+    }
+  })
+}
+
+test('/auth?next=/auth ends on /admin in one hop, not a loop', async ({ page }) => {
+  await stubSession(page, { id: 'owner-1', email: OWNER })
+  await page.addInitScript(() => { window.localStorage.setItem('origin.auth.session', '1') })
+  const visited: string[] = []
+  page.on('framenavigated', (fr) => { if (fr === page.mainFrame()) visited.push(new URL(fr.url()).pathname) })
+  await page.goto('/auth?next=/auth')
+  await expect(page).toHaveURL(/\/admin$/)
+  expect(visited, visited.join(' -> ')).toEqual(['/auth', '/admin'])
 })

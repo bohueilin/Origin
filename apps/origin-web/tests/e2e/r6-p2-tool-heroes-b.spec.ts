@@ -274,9 +274,10 @@ test('release 6 phase 2: a TR-A002 card under the /proof hero buttons balances t
     await expect(card.locator('.tr2-card__lbl')).toHaveText("Re-check the chain in the public repository's apps/origin-web folder:")
     await expect(card.locator('.tr2-card__cmd code')).toHaveText([DOWNLOAD_COMMAND, VERIFY_COMMAND])
     await expect(page.locator('.tr2why__a code', { hasText: VERIFY_COMMAND })).toHaveCount(1)
-    // The same two lines, in the same order, as the page's full verify block.
+    // The same two lines, in the same order, as the page's full verify block. Since Release 8 (M9.4)
+    // the block is run from the root of a clone, so its script path names the folder the card names.
     const block = (await page.locator('.tr2-verify pre').textContent())!.split('\n')
-    expect(block.indexOf(VERIFY_COMMAND) - block.indexOf(DOWNLOAD_COMMAND), at).toBe(1)
+    expect(block.indexOf(VERIFY_COMMAND.replace('scripts/', 'apps/origin-web/scripts/')) - block.indexOf(DOWNLOAD_COMMAND), at).toBe(1)
 
     // Directly under the buttons, inside the left column.
     const actions = await box(copy.locator('.editorial-actions'))
@@ -302,10 +303,17 @@ test('release 6 phase 2: a TR-A002 card under the /proof hero buttons balances t
 test('release 6 phase 2: the three tool heroes load without layout shift', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
   await page.addInitScript(() => {
-    const w = window as unknown as { __shift: number }
+    const w = window as unknown as { __shift: number, __moved: string[] }
     w.__shift = 0
+    w.__moved = []
+    type Source = { node: Node | null, previousRect: DOMRectReadOnly, currentRect: DOMRectReadOnly }
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as unknown as { value: number, hadRecentInput: boolean }[]) if (!entry.hadRecentInput) w.__shift += entry.value
+      for (const entry of list.getEntries() as unknown as { value: number, hadRecentInput: boolean, startTime: number, sources: Source[] }[]) {
+        if (entry.hadRecentInput) continue
+        w.__shift += entry.value
+        // Name what moved, so a failure says where to look.
+        for (const s of entry.sources) w.__moved.push(`${Math.round(entry.startTime)}ms ${s.node instanceof Element ? `${s.node.tagName.toLowerCase()}.${s.node.className}` : s.node?.nodeName} ${JSON.stringify(s.previousRect)} -> ${JSON.stringify(s.currentRect)}`)
+      }
     }).observe({ type: 'layout-shift', buffered: true })
   })
   const mounted: Record<string, string> = { '/over-grant': '#fleet-analysis', '/security': '#signatures', '/proof': '.editorial-hero .ladderfig' }
@@ -317,7 +325,8 @@ test('release 6 phase 2: the three tool heroes load without layout shift', async
       await expect(page.locator(mounted[hero.route])).toBeAttached()
       await page.waitForTimeout(500)
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      expect(await page.evaluate(() => (window as unknown as { __shift: number }).__shift), `${hero.route} at ${width}px`).toBe(0)
+      const { shift, moved } = await page.evaluate(() => { const w = window as unknown as { __shift: number, __moved: string[] }; return { shift: w.__shift, moved: w.__moved } })
+      expect(shift, `${hero.route} at ${width}px; moved: ${moved.join('; ')}`).toBe(0)
     }
   }
 })

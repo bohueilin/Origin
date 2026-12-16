@@ -35,10 +35,13 @@ export default defineConfig({
     // 'reduce' would delete those branches from ALL coverage. Desktop keeps the
     // default (no-preference) so they stay exercised; mobile uses 'reduce' because
     // scroll-behavior:smooth fights Playwright's auto-scroll at 390px.
-    { name: 'desktop-chromium', grepInvert: /@foundry-local/, use: { ...devices['Desktop Chrome'], reducedMotion: 'no-preference' } },
+    { name: 'desktop-chromium', grepInvert: /@foundry-local/, grep: /opens a fresh, paused 3D preview after completion, which Play runs/, repeatEach: 30, use: { ...devices['Desktop Chrome'], reducedMotion: 'no-preference' } },
     {
       name: 'mobile-chromium',
       grepInvert: /@foundry-local/,
+      // SCRATCH, never merged: 30 repeats of one named test in both Chromium projects only.
+      grep: /opens a fresh, paused 3D preview after completion, which Play runs/,
+      repeatEach: 30,
       use: {
         ...devices['Pixel 7'],
         viewport: { width: 390, height: 844 },
@@ -51,6 +54,7 @@ export default defineConfig({
       // submitted and every Foundry/provider request is failed by the test.
       name: 'foundry-local-demo-chromium',
       grep: /@foundry-local/,
+      grepInvert: /@foundry-local/, // SCRATCH: run nothing in this project.
       use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://localhost:${LOCAL_DEMO_PORT}`,

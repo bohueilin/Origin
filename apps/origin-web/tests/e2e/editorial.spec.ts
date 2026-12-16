@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
@@ -94,12 +95,25 @@ test('trust jump labels match their section kickers and the meta claims no unsho
 
 const TR_A002_DIGEST = 'ca1d4690206e4dcf3d654b907d02d2bccf9bcdc16ddc555071fec21874578b32'
 
-for (const route of ['/proof', '/trust']) {
-  test(`${route} prints in black on white, without interactive chrome, with every digest whole`, async ({ page }) => {
+// A local `make gates-all` rewrites public/trust/gates-summary.json. scripts/gates-all.sh then
+// writes the verifier's whole line and, after it, a tamper-test row whose name also contains
+// "ev:proof:verify". The print test must hold for that file as well as for the committed one.
+const committed = JSON.parse(readFileSync(new URL('../../public/trust/gates-summary.json', import.meta.url), 'utf8'))
+const proofRow = committed.suites.findIndex((s: { name: string }) => s.name === 'ev:proof:verify')
+const LOCAL_GATES_RUN = {
+  ...committed,
+  suites: committed.suites.toSpliced(proofRow, 1,
+    { name: 'ev:proof:verify', result: 'PASS', detail: `ALL CHECKS PASSED — TR-A002 hash chain verified (12 events, digest ${TR_A002_DIGEST.slice(0, 12)}…)` },
+    { name: 'ev:proof:verify (tamper test)', result: 'PASS', detail: '3 passed' }),
+}
+
+for (const [route, summary] of [['/proof'], ['/trust'], ['/trust', LOCAL_GATES_RUN]] as const) {
+  test(`${route} prints in black on white, without interactive chrome, with every digest whole${summary ? ' (after a local make gates-all)' : ''}`, async ({ page }) => {
+    if (summary) await page.route('**/trust/gates-summary.json', (r) => r.fulfill({ json: summary }))
     await page.goto(route)
     const digest = route === '/proof'
       ? page.locator('.tr2-digest .mono')
-      : page.locator('#gates-scoreboard tr').filter({ hasText: 'ev:proof:verify' }).locator('.gates-detail')
+      : page.locator('#gates-scoreboard tr').filter({ has: page.getByText('ev:proof:verify', { exact: true }) }).locator('.gates-detail')
     const expected = route === '/proof' ? TR_A002_DIGEST : TR_A002_DIGEST.slice(0, 12)
     await expect(digest).toBeVisible()
 

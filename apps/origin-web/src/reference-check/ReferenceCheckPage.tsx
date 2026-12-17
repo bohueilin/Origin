@@ -68,6 +68,13 @@ export function ReferenceCheckPage() {
   useEffect(() => {
     if (!checked || !focusResult.current) return
     focusResult.current = false
+    // A smooth scroll can still be running here, for example toward the button just pressed. If
+    // the new result is already in view, focus() starts no scroll of its own and that one carries
+    // the page past the result. An instant scroll stops it; a scroll to the same position is not
+    // enough in Firefox, so move one pixel and back.
+    const { scrollX, scrollY } = window
+    window.scrollTo({ top: scrollY + 1, left: scrollX, behavior: 'instant' })
+    window.scrollTo({ top: scrollY, left: scrollX, behavior: 'instant' })
     verdictRef.current?.focus()
   }, [checked])
 

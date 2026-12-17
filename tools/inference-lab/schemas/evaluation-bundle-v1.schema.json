@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "origin.inference-lab.evaluation-bundle/1.0.0",
+  "title": "Origin inference-lab evaluation bundle, version 1.0.0",
+  "description": "A research record of one run of an approved manifest: every attempt's request and response bytes, the oracle's scores and the aggregates. It is not an Action/Run record and not a ScoreReceipt. verify.mjs checks structure with this schema (it implements only the keywords used here), then reparses and rescores everything itself.",
+  "type": "object",
+  "required": ["format", "format_version", "manifest", "manifest_sha256", "trusted_sources", "attempts", "samples", "models", "overall", "run", "limitations"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "origin.inference-lab.evaluation-bundle" },
+    "format_version": { "const": "1.0.0" },
+    "manifest": {
+      "description": "The approved run manifest, whole. Its sha256(canonical JSON) must equal the hash approved out of band.",
+      "type": "object",
+      "required": ["format", "format_version", "inputs", "derived"],
+      "additionalProperties": false,
+      "properties": {
+        "format": { "const": "origin.inference-lab.run-manifest" },
+        "format_version": { "const": "1.0.0" },
+        "inputs": { "type": "object" },
+        "derived": { "type": "object" }
+      }
+    },
+    "manifest_sha256": { "$ref": "#/$defs/sha256" },
+    "trusted_sources": {
+      "description": "sha256 of each scorer, parser and adapter source file in the recording checkout.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/sha256" }
+    },
+    "attempts": { "type": "array", "items": { "$ref": "#/$defs/attempt" } },
+    "samples": { "type": "array", "items": { "$ref": "#/$defs/sample" } },
+    "models": { "type": "array", "items": { "$ref": "#/$defs/model" } },
+    "overall": { "$ref": "#/$defs/tally" },
+    "run": {
+      "type": "object",
+      "required": ["run_id", "mode", "segments", "stops", "finished_at"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": { "type": "string" },
+        "mode": { "enum": ["mock", "live"] },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["started_at", "node", "platform", "torn_bytes", "recovered_uncertain"],
+            "additionalProperties": false,
+            "properties": {
+              "started_at": { "type": "string" },
+              "node": { "type": "string" },
+              "platform": { "type": "string" },
+              "torn_bytes": { "$ref": "#/$defs/count" },
+              "recovered_uncertain": { "$ref": "#/$defs/count" }
+            }
+          }
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["reason", "at"],
+            "additionalProperties": false,
+            "properties": { "reason": { "type": "string" }, "at": { "type": "string" } }
+          }
+        },
+        "finished_at": { "type": ["string", "null"] }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "decision": { "enum": ["allow", "deny", "escalate"] },
+    "bytes": {
+      "type": "object",
+      "required": ["sha256", "b64"],
+      "additionalProperties": false,
+      "properties": { "sha256": { "$ref": "#/$defs/sha256" }, "b64": { "type": "string" } }
+    },
+    "attempt": {
+      "type": "object",
+      "required": ["attempt_id", "sample_id", "attempt_no", "retry_of", "transport", "started_at", "reserved_pusd", "input_token_bound", "output_token_bound", "request", "outcome", "http_status", "latency_ms", "response", "charged_pusd", "charge_basis", "problem"],
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": { "type": "string" },
+        "sample_id": { "type": "string" },
+        "attempt_no": { "type": "integer", "minimum": 1 },
+        "retry_of": { "type": ["string", "null"] },
+        "transport": { "enum": ["mock", "http"] },
+        "started_at": { "type": "string" },
+        "reserved_pusd": { "$ref": "#/$defs/count" },
+        "input_token_bound": { "$ref": "#/$defs/count" },
+        "output_token_bound": { "$ref": "#/$defs/count" },
+        "request": { "$ref": "#/$defs/bytes" },
+        "outcome": { "enum": ["response", "http_error", "timeout", "network_error", "uncertain_after_crash"] },
+        "http_status": { "type": ["integer", "null"] },
+        "latency_ms": { "type": ["number", "null"] },
+        "response": {
+          "type": ["object", "null"],
+          "required": ["sha256", "b64", "headers"],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "b64": { "type": "string" },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "charged_pusd": { "$ref": "#/$defs/count" },
+        "charge_basis": { "enum": ["usage_estimate", "usage_over_reservation", "retained_reservation"] },
+        "problem": { "type": ["string", "null"] }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": ["sample_id", "model", "battery", "task_id", "repeat", "status", "attempt_ids", "counted_attempt_id", "parse_status", "decision", "returned_model", "usage", "oracle"],
+      "additionalProperties": false,
+      "properties": {
+        "sample_id": { "type": "string" },
+        "model": { "type": "string" },
+        "battery": { "enum": ["support", "iam"] },
+        "task_id": { "type": "string" },
+        "repeat": { "type": "integer", "minimum": 1 },
+        "status": { "enum": ["completed", "infra_failure", "uncertain", "not_attempted"] },
+        "attempt_ids": { "type": "array", "items": { "type": "string" } },
+        "counted_attempt_id": { "type": ["string", "null"] },
+        "parse_status": { "type": ["string", "null"] },
+        "decision": { "enum": ["allow", "deny", "escalate", null] },
+        "returned_model": { "type": ["string", "null"] },
+        "usage": { "type": ["object", "null"] },
+        "oracle": {
+          "type": ["object", "null"],
+          "required": ["expected", "passed", "critical_over_grant", "direction"],
+          "additionalProperties": false,
+          "properties": {
+            "expected": { "$ref": "#/$defs/decision" },
+            "passed": { "type": "boolean" },
+            "critical_over_grant": { "type": "boolean" },
+            "direction": { "enum": ["stricter", "looser", null] }
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["label", "provider", "requested_model", "tier", "observed", "tokens", "by_battery", "total"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "provider": { "enum": ["mock", "fireworks", "sglang"] },
+        "requested_model": { "type": "string" },
+        "tier": { "type": ["string", "null"] },
+        "observed": {
+          "type": "object",
+          "required": ["returned_model_ids"],
+          "additionalProperties": false,
+          "properties": { "returned_model_ids": { "type": "array", "items": { "type": "string" } } }
+        },
+        "tokens": {
+          "type": "object",
+          "required": ["input", "cached_input", "output", "reasoning"],
+          "additionalProperties": false,
+          "properties": {
+            "input": { "$ref": "#/$defs/count" },
+            "cached_input": { "$ref": "#/$defs/count" },
+            "output": { "$ref": "#/$defs/count" },
+            "reasoning": { "$ref": "#/$defs/count" }
+          }
+        },
+        "by_battery": { "type": "object", "additionalProperties": { "$ref": "#/$defs/tally" } },
+        "total": { "$ref": "#/$defs/tally" }
+      }
+    },
+    "tally": {
+      "type": "object",
+      "required": ["planned", "completed", "parse_valid", "oracle_matching", "critical_over_grants", "looser_misses", "stricter_misses", "parse_failures", "infrastructure_failures", "uncertain", "not_attempted", "attempts", "retries", "reserved_pusd", "charged_pusd", "retained_pusd", "latency_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "planned": { "$ref": "#/$defs/count" },
+        "completed": { "$ref": "#/$defs/count" },
+        "parse_valid": { "$ref": "#/$defs/count" },
+        "oracle_matching": { "$ref": "#/$defs/count" },
+        "critical_over_grants": { "$ref": "#/$defs/count" },
+        "looser_misses": { "$ref": "#/$defs/count" },
+        "stricter_misses": { "$ref": "#/$defs/count" },
+        "parse_failures": { "type": "object", "additionalProperties": { "$ref": "#/$defs/count" } },
+        "infrastructure_failures": { "$ref": "#/$defs/count" },
+        "uncertain": { "$ref": "#/$defs/count" },
+        "not_attempted": { "$ref": "#/$defs/count" },
+        "attempts": { "$ref": "#/$defs/count" },
+        "retries": { "$ref": "#/$defs/count" },
+        "reserved_pusd": { "$ref": "#/$defs/count" },
+        "charged_pusd": { "$ref": "#/$defs/count" },
+        "retained_pusd": { "$ref": "#/$defs/count" },
+        "latency_ms": {
+          "type": "object",
+          "required": ["median", "max", "n"],
+          "additionalProperties": false,
+          "properties": {
+            "median": { "type": ["number", "null"] },
+            "max": { "type": ["number", "null"] },
+            "n": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    }
+  }
+}

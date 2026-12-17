@@ -228,7 +228,7 @@ describe('stage-pages-deploy', () => {
     expect(ci).toContain('production-audit:')
     expect(ci).toContain('npm audit --omit=dev --audit-level=moderate')
     expect(ci).toContain('npm exec --yes --package=wrangler@4.92.0 -- wrangler pages functions build functions --outdir .wrangler-pages-build')
-    expect(ci).toContain('needs: [workspace-apps, chronos-ui, python-services, functions-typecheck, evidence-verify, secret-scan, honesty-lint, browser-e2e, pages-stage, production-audit]')
+    expect(ci).toContain('needs: [workspace-apps, chronos-ui, python-services, functions-typecheck, evidence-verify, secret-scan, honesty-lint, browser-e2e, pages-stage, production-audit, inference-lab]')
   })
 
   it('runs every pinned Wrangler Pages compilation on Node 22 or newer', () => {

@@ -50,3 +50,7 @@ site-to-gym/
 # planning material, not product source; one `git add -A` would publish them.
 # Ignored rather than deleted so the move-to-private decision stays open.
 docs/superpowers/
+
+# Local review packs: reports, logs and copies of evidence prepared for outside review.
+# Working material, not product source. Ignored so one `git add -A` cannot publish them.
+docs/roadmap/share/

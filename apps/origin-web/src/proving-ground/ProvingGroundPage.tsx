@@ -5,7 +5,7 @@
 // type → terminal outcomes are sealed as synthetic signed evidence that
 // re-verifies on /verify. Placements are DESCRIPTIVE — they
 // drive the animation, never the verdict (the oracle scores geometry + policy).
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import '../shared/product-workspace.css'
 import { ReflectAlign } from '../components/ReflectAlign'
 import { MultiRobotSim } from '../components/MultiRobotSim'
@@ -18,6 +18,7 @@ import type { FloorPlanSnapshot } from '../floorPlanStore'
 import { freezeWorkflow, type FrozenWorkflow } from '../workflowDraft'
 import { signSigil, generateSigningKey, keyThumbprint } from '@origin/verifier-core/sigil'
 import { canonical, sha256 } from '@origin/evidence/env-evidence'
+import { verifyHref } from '../shared/shareLink'
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -44,6 +45,13 @@ export function ProvingGroundPage() {
   const [signing, setSigning] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
+  // The tick the shown view last reported (each view reports a tick it comes to show, by a
+  // press, by playing or by a changed floor). Switching between 2D and 3D opens the other view
+  // on it. With none reported, each view opens on its own default.
+  const tickRef = useRef<number | undefined>(undefined)
+  const [startTick, setStartTick] = useState<number | undefined>(undefined)
+  const noteTick = useCallback((t: number) => { tickRef.current = t }, [])
+  const showView = (v: '2d' | '3d') => { setStartTick(tickRef.current); setView(v) }
 
   const siteMap = snapshot?.siteMap ?? draft.siteMap
   const embodiment = snapshot?.embodiment ?? draft.embodiment
@@ -109,13 +117,13 @@ export function ProvingGroundPage() {
         <div className="pg-stage__bar">
           <div><p className="pg-h">02 · Watch the playback</p><h2>The floor you just drew.</h2></div>
           <div className="pg-toggle" role="group" aria-label="Playback view">
-            <button aria-pressed={view === '2d'} className={view === '2d' ? 'is-on' : ''} onClick={() => setView('2d')}>2D</button>
-            <button aria-pressed={view === '3d'} className={view === '3d' ? 'is-on' : ''} onClick={() => setView('3d')}>3D</button>
+            <button aria-pressed={view === '2d'} className={view === '2d' ? 'is-on' : ''} onClick={() => showView('2d')}>2D</button>
+            <button aria-pressed={view === '3d'} className={view === '3d' ? 'is-on' : ''} onClick={() => showView('3d')}>3D</button>
           </div>
         </div>
         {view === '2d'
-          ? <MultiRobotSim siteMap={siteMap} embodiment={embodiment} verdictLabel={uniformVerdict ? episodes[0]?.evaluation.verdict : 'mixed per robot type — see episodes below'} />
-          : <ProvingGround3D siteMap={siteMap} embodiment={embodiment} domain={domain} />}
+          ? <MultiRobotSim siteMap={siteMap} embodiment={embodiment} initialTick={startTick} onTick={noteTick} verdictLabel={uniformVerdict ? episodes[0]?.evaluation.verdict : 'mixed per robot type — see episodes below'} />
+          : <ProvingGround3D siteMap={siteMap} embodiment={embodiment} domain={domain} initialTick={startTick} onTick={noteTick} />}
         <p className="pg-note">
           The animation is <b>descriptive</b> — robot placements drive what you watch, never the verdict.
           The deterministic oracle scores the floor's geometry and robot types; move every robot and the
@@ -177,7 +185,7 @@ export function ProvingGroundPage() {
               </button>
             : <>
                 <button className="btn btn--ghost btn--sm" onClick={download}>Download signed floor evidence</button>
-                <a className="btn btn--ghost btn--sm" href="/verify">Re-verify it on /verify →</a>
+                <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
                 <span className="pg-thumb">signed · synthetic floor evidence · key {sigil.thumb.slice(0, 10)}…</span>
               </>}
         </div>

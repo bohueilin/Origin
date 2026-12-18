@@ -154,3 +154,70 @@ describe('published TR-A002 proof through the real /verify path', () => {
     expect(r.verdict).toBe('VOID')
   })
 })
+
+// Release 8, M9 (W01): a copy of TR-A002 with one event edited and every hash recomputed
+// re-derives, but it is not the published trace. Every name that reads as TR-A002 gets the
+// published-digest check.
+describe('a re-chained TR-A002 copy is not the published trace', () => {
+  const rechained = async (artifact: string) => {
+    const { canonical, sha256 } = await import('@origin/evidence/env-evidence')
+    const trace = clone()
+    trace.artifact = artifact
+    trace.events[0].side_effect.amount_usd = 481
+    let prev = '0'.repeat(64)
+    for (const event of trace.events as Record<string, unknown>[]) {
+      delete event.event_hash
+      event.prev_hash = prev
+      if (event.action === 'evidence.digest_sealed') event.chain_root = prev
+      event.event_hash = sha256(canonical(event))
+      prev = event.event_hash as string
+    }
+    trace.final_digest = prev
+    trace.log_digest = sha256(canonical(trace.events.map((e: { event_hash: string }) => e.event_hash)))
+    return trace
+  }
+  const prefix = (d: string) => d.slice(0, 12)
+
+  for (const name of ['TR-A002', 'TR-A002 ', 'TR‑A002', 'tr-a002', 'TR​-A002']) {
+    it(`reads VOID with no code and both digest prefixes under ${JSON.stringify(name)}`, async () => {
+      const trace = await rechained(name)
+      const r = await verifyArtifact(trace)
+      expect(r).toMatchObject({ verdict: 'VOID', code: null, ok: false })
+      const line = r.lines.find((l: { label: string }) => l.label === 'published digest')
+      expect(line).toMatchObject({ tone: 'bad' })
+      expect(line?.text).toContain(prefix(trace.final_digest))
+      expect(line?.text).toContain(prefix(publishedProof.final_digest))
+      expect(line?.text).toContain('this is not the published trace')
+    })
+  }
+
+  it('leaves a trace named something else to the plain chain check', async () => {
+    const trace = await rechained('TR-A999')
+    const r = await verifyArtifact(trace)
+    expect(r).toMatchObject({ verdict: 'VALID', code: 0 })
+    expect(r.lines.find((l: { label: string }) => l.label === 'published digest')).toBeUndefined()
+  })
+
+  it('passes the published trace with a published-digest line', async () => {
+    const r = await verifyArtifact(clone())
+    expect(r).toMatchObject({ verdict: 'VALID', code: 0 })
+    expect(r.lines.find((l: { label: string }) => l.label === 'published digest')).toMatchObject({ tone: 'ok' })
+  })
+
+  // Only TR-A002 has no score to re-run: every other trace keeps the env:verify limit.
+  it('keeps the env:verify limit in the scope of a trace that is not TR-A002', async () => {
+    const other = await verifyArtifact(await rechained('TR-A999'))
+    expect(other.scope).toContain('Re-scoring the recorded actions needs the pinned verifier via env:verify.')
+    const example = await verifyArtifact(await makeExample('trace'))
+    expect(example).toMatchObject({ verdict: 'VALID' })
+    expect(example.scope).toContain('Re-scoring the recorded actions needs the pinned verifier via env:verify.')
+    expect((await verifyArtifact(clone())).scope).not.toContain('env:verify')
+  })
+
+  it('says nothing in a trace result that "proves"', async () => {
+    for (const trace of [clone(), await rechained('TR-A002'), await rechained('TR-A999')]) {
+      const r = await verifyArtifact(trace)
+      expect(JSON.stringify(r)).not.toMatch(/proves/i)
+    }
+  })
+})

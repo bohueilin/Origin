@@ -177,7 +177,7 @@ for (const route of ['/foundry', '/proof']) {
     expect(stops.length).toBeGreaterThan(10)
     if (route === '/proof') {
       // The walk crosses the strip: its repo link, the command block and the in-page re-check buttons.
-      for (const name of [/^a "github\.com\/bohueilin\/Origin"/, /^pre "# in the repo/, /^button "Re-verify in this tab"/, /^button "Flip one character/]) {
+      for (const name of [/^a "github\.com\/bohueilin\/Origin"/, /^pre "# Node alone, no install/, /^button "Re-verify in this tab"/, /^button "Flip one character/]) {
         expect(stops.map((stop) => stop.name)).toContainEqual(expect.stringMatching(name))
       }
     }

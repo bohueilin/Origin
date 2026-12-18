@@ -16,6 +16,9 @@ import { dirname, resolve } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FILE = process.argv[2] || resolve(HERE, '../public/proof/tr-a002.json')
+// The published digest, from the dated summary beside the trace. A copy with an edited event and
+// recomputed hashes re-derives, so the chain alone cannot tell it from the published trace.
+const PUBLISHED_DIGEST = JSON.parse(readFileSync(resolve(HERE, '../public/proof/tr-a002-summary.json'), 'utf8')).final_digest
 const GENESIS = '0'.repeat(64)
 
 function canonical(value) {
@@ -62,6 +65,7 @@ check('every event hash + prev_hash link verifies', ok)
 const last = trace.events[trace.events.length - 1]
 check('sealing event is evidence.digest_sealed', last.action === 'evidence.digest_sealed')
 check('final_digest == sealing event hash', trace.final_digest === last.event_hash)
+check('final_digest is the published TR-A002 digest', trace.final_digest === PUBLISHED_DIGEST)
 check(
   'log_digest recomputes',
   trace.log_digest === sha256(canonical(trace.events.map((e) => e.event_hash))),

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-const ENHANCED_ROUTES = ['/', '/trust', '/labs', '/brief', '/verify', '/over-grant', '/security', '/reference-check', '/simulation', '/operations', '/proving-ground', '/proof', '/reference-check-vs-runtime']
+const ENHANCED_ROUTES = ['/', '/trust', '/labs', '/brief', '/verify', '/over-grant', '/security', '/reference-check', '/simulation', '/operations', '/proving-ground', '/proof', '/reference-check-vs-runtime', '/app'] // /app from Release 8, M9.1
 
 async function localOnly(page: Page) {
   await page.route('**/*', (route) => {

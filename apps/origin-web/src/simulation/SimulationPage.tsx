@@ -8,6 +8,7 @@ import { Warehouse2DRenderer } from './render2d'
 import { Warehouse3DRenderer } from './render3d'
 import { signSigil, generateSigningKey, keyThumbprint } from '@origin/verifier-core/sigil'
 import { canonical, sha256 } from '@origin/evidence/env-evidence'
+import { verifyHref } from '../shared/shareLink'
 
 const FPS = 7 // deliberate, readable cadence
 
@@ -173,7 +174,7 @@ export function SimulationPage() {
             ? <button className="btn btn--primary btn--sm" onClick={signRun}>Sign this run → Sigil</button>
             : <>
                 <button className="btn btn--ghost btn--sm" onClick={download}>Download the Sigil</button>
-                <a className="btn btn--ghost btn--sm" href="/verify">Re-verify it on /verify →</a>
+                <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
                 <span className="sim-thumb">signed · key {sigil.thumb.slice(0, 10)}…</span>
               </>}
         </div>

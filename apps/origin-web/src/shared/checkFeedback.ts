@@ -9,7 +9,8 @@ export function checkStamp(startedAt: number) {
   }
 }
 
-export function useCheckVisibility(check: object | number | null, verdict: RefObject<HTMLElement | null>, mobileOnly = true) {
+// block 'start' puts the verdict at the top of the view, with what follows it below.
+export function useCheckVisibility(check: object | number | null, verdict: RefObject<HTMLElement | null>, mobileOnly = true, block: ScrollLogicalPosition = 'nearest') {
   useEffect(() => {
     if (!check || (mobileOnly && window.innerWidth >= 961)) return
     const frame = requestAnimationFrame(() => {
@@ -18,8 +19,8 @@ export function useCheckVisibility(check: object | number | null, verdict: RefOb
       const rect = element.getBoundingClientRect()
       const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0
       if (rect.top >= headerBottom + 16 && rect.bottom <= window.innerHeight) return
-      element.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      element.scrollIntoView({ block, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [check, verdict, mobileOnly])
+  }, [check, verdict, mobileOnly, block])
 }

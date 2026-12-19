@@ -1,6 +1,7 @@
 // render3d — a Three.js view of the SAME deterministic sim frames. Warehouse floor, pod-rack
 // shelves, outbound docks, robot bots (colour + carried pod), and the human marker,
-// with a gentle drag-to-orbit camera. Three.js is MIT (installed via npm; see PRIOR_ART.md).
+// with a gentle drag-to-orbit camera. There is no wheel zoom: a page scroll that crossed the
+// canvas used to zoom the view out a step at a time (release 8), so scrolling now scrolls the page. Three.js is MIT (installed via npm; see PRIOR_ART.md).
 // The 2D and 3D views are two renderings of one verified run — the sim is the source of truth.
 import * as THREE from 'three'
 import type { SimScene, SimResult, SimFrame } from './warehouseSim'
@@ -26,7 +27,6 @@ export class Warehouse3DRenderer {
   private onDown: (e: PointerEvent) => void
   private onMove: (e: PointerEvent) => void
   private onUp: () => void
-  private onWheel: (e: WheelEvent) => void
 
   constructor(container: HTMLElement) {
     this.container = container
@@ -57,11 +57,9 @@ export class Warehouse3DRenderer {
       this.updateCamera()
     }
     this.onUp = () => { this.dragging = false; this.renderer.domElement.style.cursor = 'grab' }
-    this.onWheel = (e) => { e.preventDefault(); this.dist = Math.max(10, Math.min(60, this.dist + e.deltaY * 0.02)); this.updateCamera() }
     this.renderer.domElement.addEventListener('pointerdown', this.onDown)
     window.addEventListener('pointermove', this.onMove)
     window.addEventListener('pointerup', this.onUp)
-    this.renderer.domElement.addEventListener('wheel', this.onWheel, { passive: false })
 
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(container)
@@ -164,7 +162,6 @@ export class Warehouse3DRenderer {
     window.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerup', this.onUp)
     this.renderer.domElement.removeEventListener('pointerdown', this.onDown)
-    this.renderer.domElement.removeEventListener('wheel', this.onWheel)
     this.renderer.dispose()
     if (this.renderer.domElement.parentElement === this.container) this.container.removeChild(this.renderer.domElement)
   }

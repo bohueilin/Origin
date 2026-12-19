@@ -108,6 +108,23 @@ check('row 4 freshness: a record dated in the future gets the second headline an
   future.verdict === 'VOID' && future.headline === "Action/Run Evidence is void: it is dated 2026-09-12T00:00:00.000Z, later than this device's clock. The digest and signature still check."
   && future.lines.some((line) => line.tone === 'bad' && line.text === "dated 2026-09-12T00:00:00.000Z, later than this device's clock; a record dated in the future is not fresh")
   && future.result?.status === 'outside', future.headline)
+// Release 8, M2: the report carries both digests and the first failed check as values, and a
+// check against a stated time names that time in place of the device clock.
+check('the report gives the stated and the recomputed digest: equal when intact, different after an unsigned edit',
+  actionRunUntrusted.failed === null
+  && actionRunUntrusted.digest.stated === actionRun.evidence_digest && actionRunUntrusted.digest.recomputed === actionRunEvidenceDigest(actionRun)
+  && flippedReport.failed.check === 'digest' && flippedReport.failed.text === 'the unsigned envelope content-address does not recompute'
+  && flippedReport.digest.stated === actionRun.evidence_digest && flippedReport.digest.recomputed === actionRunEvidenceDigest(flipped.value)
+  && flippedReport.digest.recomputed !== flippedReport.digest.stated,
+  `${flippedReport.digest.stated} -> ${flippedReport.digest.recomputed}`)
+const statedClock = `the stated check time ${at(31 * DAY)}`
+const staleStated = await verifyArtifact(actionRun, { now: at(31 * DAY), clockName: statedClock })
+check('a check against a stated time names it: the failed line and the scope note do not say the device clock',
+  staleStated.verdict === 'VOID' && staleStated.failed.check === 'freshness' && staleStated.digest.stated === staleStated.digest.recomputed
+  && staleStated.failed.text === `the 30-day window ended 2026-10-12T00:00:00.000Z by ${statedClock}`
+  && staleStated.scope === `Do not rely on this record: the 30-day window ended 2026-10-12T00:00:00.000Z by ${statedClock}. A VOID result establishes nothing about the policy, the requests or any agent.`
+  && ![staleStated.headline, staleStated.scope, ...staleStated.lines.map((line) => line.text)].some((text) => text.includes("this device's clock"))
+  && stale.failed.text === bads(stale)[0].text, staleStated.scope)
 const staleFlip = await verifyArtifact(await resign(actionRun, (r) => { r.evaluation.decisions[1].decision = 'deny' }), { now: at(31 * DAY) })
 check('row 4 over 5c: a stale record whose replay does not reproduce takes the freshness headline and the mismatch block, no counts',
   staleFlip.verdict === 'VOID' && staleFlip.headline === stale.headline && staleFlip.result?.status === 'mismatch' && !/\bof \d+\b/.test(staleFlip.result.text), staleFlip.result?.text)

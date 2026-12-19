@@ -444,6 +444,20 @@ for (const [width, height] of [[375, 812], [1280, 800]] as const) test(`pass 2 p
   }
 })
 
+// Release 8, M8 repair: a slow parse can paint /brief's intro before its lede column arrives.
+// Bottom-aligned columns then moved the heading down by the lede's extra height (0.0044 of
+// layout shift at 1280, seen in the DejaVu Sans pass). The heading's place must not depend
+// on what is parsed after it, so taking the lede column away must leave it where it is.
+for (const width of [1280, 980]) test(`release 8 M8: the /brief heading stays put whether or not the lede column is there yet, at ${width}`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto('/brief', { waitUntil: 'load' })
+  const heading = page.locator('.brief__intro > div').first()
+  const before = await heading.boundingBox()
+  await page.locator('.brief__intro > div').nth(1).evaluate((lede) => lede.remove())
+  expect(await heading.boundingBox()).toEqual(before)
+})
+
 test('pass 2 phase 2: without JavaScript the /reference-check figures show', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } })
   await context.route('**/*', (route) => ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort('blockedbyclient'))

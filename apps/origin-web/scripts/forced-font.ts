@@ -61,7 +61,6 @@ export const LEFT_OUT: readonly { title: RegExp; fonts: readonly ForcedFont['key
   { title: /@declared-font/, fonts: ['verdana', 'dejavu'], why: 'tests tagged @declared-font read a declared family, which the rule replaces by construction' },
   { title: /a TR-A002 card under the \/proof hero buttons balances the ladder/, fonts: ['verdana'], why: 'the /proof hero balance test: its 48 px tolerance fits the site font\'s line breaks and Verdana breaks the caption onto a third line (owner item 15)' },
   { title: /on phones the locked walkthrough height and the slack under every stage stay within the measured pins/, fonts: ['verdana', 'dejavu'], why: 'pass2-followup-home\'s phone walkthrough pins: measured in Avenir Next, and its own skip cannot see the rule' },
-  { title: /\/trust prints in black on white/, fonts: ['verdana', 'dejavu'], why: 'editorial\'s /trust print test, the known baseline issue: it fails whenever a local gate run has rewritten public/trust/gates-summary.json' },
 ]
 
 /** The id of the <style> that carries the rule: once in every page the check's server serves. */

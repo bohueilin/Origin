@@ -46,7 +46,7 @@ with pinned Wrangler `4.92.0`.
 
 Before authorizing the protected Environment:
 
-- Confirm branch protection requires the aggregate `CI green` status.
+- Confirm CI is green on the commit to deploy. `main` has no required status checks; a ruleset blocks deletion and force push.
 - Confirm required reviewers are configured for the GitHub `production`
   Environment.
 - Confirm `CLOUDFLARE_API_TOKEN` is a least-privilege Pages-edit token stored only

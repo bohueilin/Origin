@@ -791,6 +791,30 @@ test('wave 3: the Run the Permissive preset button grades the Permissive spec, k
   }
 })
 
+test('wave 3: a smooth scroll still running when the permissive baseline is pressed does not carry the result away', async ({ page }) => {
+  // CI failure of smoke.spec.ts:727 (desktop): pressing the off-screen button starts a smooth focus
+  // scroll toward it; when the new verdict is already in view at that moment, focusing it starts no
+  // scroll, and the old one ran on past it. This starts a long smooth scroll on purpose, then presses.
+  await page.goto('/reference-check')
+  await runReferenceCheck(page)
+  await expect(page.locator('.rc-verdict b')).toHaveText('12 of 12')
+  const baseline = page.getByRole('button', { name: 'Run the Permissive preset', exact: true })
+  await page.locator('.check-feedback').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await baseline.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.rc-verdict b')).toHaveText('4 of 12')
+  await expect(page.locator('.rc-output .check-feedback')).toBeFocused()
+  // Wait until the page has stopped scrolling, then check where it stopped.
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  await expect.poll(async () => {
+    const before = await scrollY()
+    await page.waitForTimeout(200)
+    return (await scrollY()) === before
+  }).toBe(true)
+  await expect(page.locator('.rc-verdict')).toBeInViewport({ ratio: 1 })
+})
+
 test('wave 3: Run the Permissive preset is offered for a named preset, not for a custom policy', async ({ page }) => {
   await page.goto('/reference-check')
   const baseline = page.getByRole('button', { name: 'Run the Permissive preset', exact: true })

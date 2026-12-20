@@ -283,7 +283,7 @@ in the table in section 1.
 
 A record is fresh for the window it declares, `completeness.freshness.max_age_ms` from
 `observed_at` (which a 1.1.0 record sets equal to `issued_at`); `/reference-check` declares 30 days
-(`apps/origin-web/src/reference-check/ReferenceCheckPage.tsx:153`). A simulated record is checked
+(`apps/origin-web/src/reference-check/ReferenceCheckPage.tsx:160`). A simulated record is checked
 against at most 30 days whatever it declares (`apps/origin-web/src/verify/detect.mjs:132`). A record
 dated more than 5 minutes after the verifier's clock is not fresh
 (`packages/evidence/action-run-evidence.mjs:19`). Past its window, or dated in the future, a record

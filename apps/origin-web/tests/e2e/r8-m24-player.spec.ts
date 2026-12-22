@@ -42,6 +42,11 @@ for (const [route, shot] of RECORDINGS) {
       const toggles = () => video.evaluate((el: Counted) => el.toggles)
       await video.click()
       await expect.poll(() => paused(page, shot), { message: `${where}: first click plays`, timeout: 1000 }).toBe(false)
+      // The second click waits until the recording has played for a second: the file has loaded
+      // and Firefox's own play button has faded out. Not covered: a click during loading (Chromium
+      // and WebKit ignore it and the recording goes on to play) and a click across the end of
+      // that 0.4 s fade (Firefox drops it).
+      await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime), { message: `${where}: the recording has played for a second` }).toBeGreaterThanOrEqual(1)
       await video.click()
       await expect.poll(() => paused(page, shot), { message: `${where}: second click pauses`, timeout: 1000 }).toBe(true)
       let events = 2

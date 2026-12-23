@@ -12,8 +12,8 @@ function Pill({ tone }: { tone: Tone }) {
   return <span className={`sec-pill sec-pill--${tone}`}>{txt}</span>
 }
 
+// Mounted (empty) before the first run, so the first result is announced when it appears in it.
 export function Log({ steps, status = false }: { steps: Step[]; status?: boolean }) {
-  if (steps.length === 0) return null
   const log = (
     <ul className="sec-log" aria-live={status ? undefined : 'polite'}>
       {steps.map((s, i) => (

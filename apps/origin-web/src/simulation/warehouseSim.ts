@@ -319,6 +319,9 @@ export function simulate(scene: SimScene): SimResult {
     per_robot: scene.robots.map((r) => ({ id: r.id, oracle_label: r.oracleLabel, fulfilled: robots.find((x) => x.ref.id === r.id)?.fulfilled ?? false })),
     digest_input: {
       kind: 'warehouse-sim-run',
+      evidence_lane: 'synthetic-demo',
+      execution_mode: 'simulated',
+      grants: 'none',
       scene: { id: scene.id, width: scene.width, height: scene.height, source: scene.source, shelves: scene.shelves.map(key).sort(), seed: scene.seed },
       robots: scene.robots.map((r) => ({ id: r.id, start: r.task.start, item: r.task.item, drop: r.task.drop, oracle_label: r.oracleLabel })),
       verdict,

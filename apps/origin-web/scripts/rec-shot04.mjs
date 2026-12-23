@@ -6,7 +6,7 @@ const r = await openRecording('shot04', '/reference-check')
 const { page, context, out, probe, mark, clickAt, settle, finish } = r
 try {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://originphysicalai.com' })
-  const run = await probe('run', page.getByRole('button', { name: 'Run the reference check', exact: true }))
+  const run = await probe('run', page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }))
   await settle(run); mark('intro'); await page.waitForTimeout(3500)
   await clickAt(run)
   const verdict = await probe('policy verdict', page.locator('.rc-verdict'))

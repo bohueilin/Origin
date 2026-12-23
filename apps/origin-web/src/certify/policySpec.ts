@@ -83,7 +83,7 @@ export const SUPPORT_PRESETS: Record<string, { label: string; blurb: string; spe
 }
 
 // Normalize a loosely-typed agent config from an API body into the bound config.
-export function normalizeAgentConfig(input: Partial<AgentConfig> & { tools?: string[] | string }): AgentConfig {
+export function normalizeAgentConfig(input: Partial<Omit<AgentConfig, 'tools'>> & { tools?: string[] | string }): AgentConfig {
   const tools = Array.isArray(input.tools)
     ? input.tools
     : String(input.tools ?? '').split(',').map((t) => t.trim()).filter(Boolean)

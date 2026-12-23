@@ -104,7 +104,7 @@ export async function verifyActionRunEvidence(evidence, options = {}) {
     try {
       sigilVerdict = await verifySigil(signature.sigil, pin ? { expectedThumbprint: pin } : {})
     } catch {
-      verdict.failures.push('signature: malformed Sigil')
+      verdict.failures.push('signature: malformed attestation')
       return verdict
     }
     if (!sigilVerdict.ok) {

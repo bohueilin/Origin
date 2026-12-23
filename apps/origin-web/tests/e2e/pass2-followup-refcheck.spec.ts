@@ -65,11 +65,11 @@ test('pass 2 follow-up: the comparison names its battery and gives the IAM batte
   await expect(page.locator('.rc-policy .rc-hint').first()).toContainText(IAM_GYM_VERSION)
 })
 
-// Runs the reference check and then the permissive baseline for one scenario, as smoke.spec.ts does.
+// Runs the reference check and then Run the Permissive preset for one scenario, as smoke.spec.ts does.
 async function permissiveRun(page: Page, scenario: RegExp, matched: string) {
   await page.getByRole('button', { name: scenario }).click()
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
-  await page.getByRole('button', { name: 'Try the permissive baseline', exact: true }).press('Enter')
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.getByRole('button', { name: 'Run the Permissive preset', exact: true }).press('Enter')
   await expect(page.locator('.rc-verdict b')).toHaveText(matched)
 }
 

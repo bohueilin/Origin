@@ -220,10 +220,12 @@ export function chainEpisode(header, steps) {
 export function verifyChain(trace) {
   const failures = []
   let prev = GENESIS
-  for (const e of trace.events || []) {
+  // An event is named by its position (from 1), which every event has; seq is a field that an
+  // altered event may lack. On an intact chain the two are equal.
+  for (const [i, e] of (trace.events || []).entries()) {
     const { event_hash, ...payload } = e
-    if (payload.prev_hash !== prev) failures.push(`event ${e.seq} prev_hash link`)
-    if (sha256(canonical(payload)) !== event_hash) failures.push(`event ${e.seq} event_hash`)
+    if (payload.prev_hash !== prev) failures.push(`event ${i + 1} prev_hash link`)
+    if (sha256(canonical(payload)) !== event_hash) failures.push(`event ${i + 1} event_hash`)
     prev = event_hash
   }
   // The sealing event is the last event. Accept both sealing conventions: the

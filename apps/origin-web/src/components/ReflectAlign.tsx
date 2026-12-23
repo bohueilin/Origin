@@ -18,14 +18,20 @@ import {
 import type { GridPos } from '../warehouse'
 import { embodimentMedia } from '../embodimentImages'
 import { listFloorPlans, saveFloorPlan, deleteFloorPlan, type SavedFloorPlan, type FloorPlanSnapshot } from '../floorPlanStore'
-import { cloudListFloorPlans, cloudSaveFloorPlan, cloudDeleteFloorPlan } from '../cloudFloorPlans'
 import { renameFloorPlan, planStoreFor, SAVE_FAILED_NOTICE, type FloorPlanWriter } from '../floorPlanActions'
-import { useAuth } from '../auth/AuthProvider'
+import { useAuth } from '../auth/authContext'
 import { StepBridge } from './StepBridge'
 import { GRID_MIN, GRID_MAX, clampN, planResize, type LostCell, type ResizePlan } from '../siteMapResize'
 import { FloorCountStrip } from '../proving-ground/FloorCountStrip'
 import { floorCounts, floorTypes, type FloorType } from '../proving-ground/floorCounts'
 import { FLEET_COLORS, FLEET_COLOR_NAMES } from '../shared/fleetPalette'
+
+// The account store pulls in the sign-in SDK, so it loads only when a signed-in owner uses it.
+// A chunk that cannot load answers as the store does on failure: no plans, nothing saved.
+const cloud = () => import('../cloudFloorPlans').catch(() => null)
+const cloudListFloorPlans = async () => (await cloud())?.cloudListFloorPlans() ?? []
+const cloudSaveFloorPlan = async (name: string, snapshot: FloorPlanSnapshot) => (await cloud())?.cloudSaveFloorPlan(name, snapshot) ?? null
+const cloudDeleteFloorPlan = async (id: string) => (await cloud())?.cloudDeleteFloorPlan(id) ?? false
 
 /** A type as a word inside a sentence: "humanoid", "robot dog", but "AMR". Counted more
  *  than once it is plural ("AMRs", "tuggers (tow AGV)"), except "other / custom". */
@@ -1142,9 +1148,11 @@ export function ReflectAlign({
                             <button
                               className="smp-step-btn"
                               aria-label={`One fewer ${label} in fleet ${fi + 1}`}
-                              disabled={count === 0 || minLock}
+                              // aria-disabled, not disabled: a stepper that reaches its limit keeps focus.
+                              aria-disabled={count === 0 || minLock || undefined}
                               onClick={(e) => {
                                 e.stopPropagation()
+                                if (count === 0 || minLock) return
                                 removeFromFleet(fi, layer)
                               }}
                             >
@@ -1160,9 +1168,10 @@ export function ReflectAlign({
                             <button
                               className="smp-step-btn"
                               aria-label={`One more ${proving && layer === 'robot' ? robotNoun(robotPaintType) : label} in fleet ${fi + 1}`}
-                              disabled={count >= MAX_PER_FLEET}
+                              aria-disabled={count >= MAX_PER_FLEET || undefined}
                               onClick={(e) => {
                                 e.stopPropagation()
+                                if (count >= MAX_PER_FLEET) return
                                 addToFleet(fi, layer)
                               }}
                             >

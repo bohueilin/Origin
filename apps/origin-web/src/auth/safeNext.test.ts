@@ -22,6 +22,9 @@ describe('safeNext accepts paths on this origin', () => {
     ['%2F%2Fother.example', '/%2F%2Fother.example'],
     ['∕∕other.example', '/%E2%88%95%E2%88%95other.example'],
     ['／／other.example', '/%EF%BC%8F%EF%BC%8Fother.example'],
+    // The /auth test is case-sensitive, so /AUTH is kept: it stays on this origin. Whether the
+    // host serves /AUTH as the sign-in page is not checked; changing this is a decision.
+    ['/AUTH', '/AUTH'],
   ])('%j -> %j', (raw, want) => {
     expect(safeNext(raw, ORIGIN)).toBe(want)
   })
@@ -64,6 +67,8 @@ describe('safeNext falls back to the default for everything else', () => {
     '/auth/',
     '/auth.html',
     '/auth?next=/auth',
+    '/auth.html?x=1',
+    '/auth#x',
     `${ORIGIN}/auth`,
     // nothing supplied
     '',

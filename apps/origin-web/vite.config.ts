@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { evidenceDiagrams } from './scripts/evidence-diagrams.ts'
 import { delegationDiagram } from './scripts/delegation-diagram.ts'
+import { pinDocs, releaseCommit } from './scripts/lib/pinning.mjs'
 
 // Public identity defaults to the canonical product website in source. Optional
 // build overrides affect only website pages and discovery files; copied evidence,
@@ -69,7 +70,7 @@ function siteUrlRewrite(): Plugin {
 // `${origin}/app` 404s locally and the `insforge_code` is never exchanged — i.e. "Continue
 // with Google" appears to do nothing in local dev.
 function devCleanUrls(): Plugin {
-  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html' }
+  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html', '/docs': '/docs.html' }
   return {
     name: 'dev-clean-urls',
     configureServer(server) {
@@ -84,6 +85,27 @@ function devCleanUrls(): Plugin {
   }
 }
 
+// Build-time facts for "Copy the re-check command" (src/shared/recheck.ts): whether this tree has
+// the record command, and the commit a release build was stamped at, read from the same gate
+// summary the home and /trust stamps read. Only all 40 characters count; a local run's
+// summary names no release commit. scripts/check-release-pins.mjs checks the built result.
+function recheckBuild(): { cli: boolean; commit: string | null } {
+  let commit: string | null = null
+  try {
+    commit = releaseCommit(JSON.parse(readFileSync(resolve(__dirname, 'public/trust/gates-summary.json'), 'utf8')))
+  } catch { /* no summary, no commit */ }
+  return { cli: existsSync(resolve(__dirname, 'scripts/verify-record.mjs')), commit }
+}
+
+// /docs is static HTML: on a release build its clone command and its format and schema links
+// name the same commit.
+function pinDocsPage(commit: string | null): Plugin {
+  return {
+    name: 'origin-pin-docs',
+    transformIndexHtml(html, ctx) { return commit && ctx.path === '/docs.html' ? pinDocs(html, commit) : html },
+  }
+}
+
 // https://vite.dev/config/
 //
 // The backend is the standalone Hono server (`server/main.ts`, `npm run server`).
@@ -94,9 +116,11 @@ export default defineConfig(() => {
   // Non-secret override for the backend origin the dev server proxies to.
   const backendOrigin =
     process.env.VITE_BACKEND_ORIGIN || process.env.BACKEND_ORIGIN || 'http://localhost:8787'
+  const recheck = recheckBuild()
 
   return {
-    plugins: [react(), devCleanUrls(), evidenceDiagrams(), delegationDiagram(), siteUrlRewrite()],
+    plugins: [react(), devCleanUrls(), evidenceDiagrams(), delegationDiagram(), siteUrlRewrite(), pinDocsPage(recheck.commit)],
+    define: { __ORIGIN_RECHECK__: JSON.stringify(recheck) },
     build: {
       // Entries: marketing home (index.html), evidence console (app.html), capture preview (capture.html), auth (auth.html), admin portal (admin.html).
       rollupOptions: {
@@ -122,6 +146,7 @@ export default defineConfig(() => {
           operations: resolve(__dirname, 'operations.html'),
           labs: resolve(__dirname, 'labs.html'),
           provingGround: resolve(__dirname, 'proving-ground.html'),
+          docs: resolve(__dirname, 'docs.html'),
         },
       },
     },

@@ -96,9 +96,10 @@ export function AuthPage() {
 
   // Already signed in → go straight to the destination. (The key is already gone by now:
   // the one-shot effect above consumes it on mount, whatever happens next.)
+  // A signed-in account whose role lookup failed goes there too: /admin explains it and offers Retry.
   useEffect(() => {
-    if (auth.ready && auth.user) window.location.replace(next)
-  }, [auth.ready, auth.user, next])
+    if (auth.ready && (auth.user || auth.roleUnavailable)) window.location.replace(next)
+  }, [auth.ready, auth.user, auth.roleUnavailable, next])
 
   const go = () => window.location.assign(next)
   const switchMode = (m: Mode) => { setChosenMode(m); setStep('details'); setError(''); setNote(''); setPassword(''); setConfirm(''); setOtp('') }

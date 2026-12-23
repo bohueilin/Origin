@@ -37,7 +37,7 @@ for (const [route, shot, claim] of [
     }
     await video.evaluate((el: HTMLVideoElement) => { el.textTracks[0].mode = 'hidden' })
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length ?? 0)).toBeGreaterThan(1)
-    await expect(figure.locator('figcaption small')).toContainText(/Duration \d:\d\d\./)
+    await expect(figure.locator('figcaption small')).toContainText(/Duration \d+ s\. No audio\./)
     await video.evaluate((el: HTMLVideoElement) => el.play())
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0)
   })

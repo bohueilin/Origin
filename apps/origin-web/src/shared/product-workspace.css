@@ -18,13 +18,16 @@
   outline: 3px solid var(--signal); outline-offset: 4px;
 }
 .product-workspace :is(button, a).btn { min-height: 44px; white-space: normal; text-align: center; }
+/* Release 8, M10.4: the workspace's own buttons keep the site's button weight; `font: inherit`
+   above would set them to the text's. /verify's example chips keep the text weight. */
+.product-workspace button.btn:not(.vfy-examples > *) { font-weight: 600; }
 .product-workspace :is(h2, h3) { color: var(--ink); font-family: var(--font-display, 'Avenir Next', system-ui, sans-serif); }
 .product-workspace h2 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.16; letter-spacing: -.035em; font-weight: 600; }
 .product-workspace h3 { margin: 0 0 12px; font-size: var(--fs-22); line-height: 1.25; letter-spacing: -.025em; }
 .product-workspace .section__lede { font-size: 15px; line-height: 1.65; max-width: 74ch; }
 .workspace-intro { padding: 24px 28px; border-radius: var(--radius); background: var(--paper-3); }
 .workspace-intro p { margin: 0; font-size: 15px; line-height: 1.7; max-width: 75ch; }
-.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.workspace-eyebrow { display: block; margin: 0 0 9px; color: var(--signal-ink); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
 .workspace-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .workspace-steps li { display: flex; align-items: center; gap: 12px; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-soft); }
 .workspace-steps li > span { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; color: var(--signal-ink); flex: none; }
@@ -44,11 +47,20 @@
 .workspace-scope dt { color: var(--steel); font-size: 11px; letter-spacing: .04em; margin-bottom: 6px; }
 .workspace-scope dd { color: var(--ink); font-size: var(--fs-14); font-weight: 600; margin: 0; line-height: 1.45; }
 .product-workspace :is(.rc-hint, .vfy-note, .sec-note, .pg-note) { max-inline-size: 75ch; font-size: 14px; line-height: 1.65; color: var(--ink-soft); }
+/* The /docs handoff line: on /reference-check it follows a button row, which ends with no margin of
+   its own; the link's two words stay together on phones. */
+.product-workspace .rc-hint.docs-handoff { margin-top: 10px; }
+.product-workspace .docs-handoff a { white-space: nowrap; }
 /* Eyebrows on /reference-check and /proving-ground: at the 12 px floor for text a visitor reads. */
 .product-workspace :is(.rc-step, .pg-h) { color: var(--signal-ink); letter-spacing: .1em; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .product-workspace :is(.rc-field input, .rc-toggle--select select, .field input, .field textarea) {
   min-width: 0; max-width: 100%; width: 100%; border: 1px solid #bfc9b7; border-radius: 10px; background: var(--paper-2); color: var(--ink); padding: 12px 14px; font-size: 14px;
 }
+/* Release 8, T2C1: every text field, select and textarea has a steel boundary (3:1 or more on white,
+   paper and tint) and the 3 px focus ring. The weight of the :not() chain beats the page-head rules
+   and the shared .field rule that sets outline: none. */
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not([aria-invalid="true"]) { border-color: var(--steel); }
+.product-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):focus-visible { outline: 3px solid var(--signal); outline-offset: 4px; }
 .product-workspace .field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .product-workspace :is(.rc-actions, .vfy-actions, .sec-actions, .pg-evidence) { gap: 10px; margin-top: 22px; }
 .product-workspace :is(.rc-scroll, .vfy-scroll) { border: 1px solid var(--line); border-radius: 15px; }
@@ -61,10 +73,24 @@
 .product-workspace :is(.vfy-verdict--info, .sec-pill--info, .vfy-pill--info) { color: #4b5744; background: var(--status-neutral-surface); }
 .product-workspace :is(.rc-hint--warn, .rc-hint--warn b, .rc-error) { color: var(--danger); }
 .product-workspace :is(.sec-log, .vfy-log) { gap: 12px; }
+/* The log stays mounted (empty) before a run so its first result is announced. Empty, it is a plain
+   block with no margin, so the margins around it still collapse through it (a flex list stops them)
+   and it takes no room. */
+.product-workspace .sec-log:empty { display: block; margin: 0; }
 .product-workspace :is(.sec-log li, .vfy-log li) { min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-14); line-height: 1.65; overflow-wrap: anywhere; }
 .product-workspace :is(.sec-pill, .vfy-pill) { min-width: 40px; justify-content: center; border-radius: 6px; padding: 3px 7px; flex: none; }
+/* The pages' head rules size these pills at 11 px; this beats them by specificity (12 px floor). */
+.product-workspace :is(.vfy-pill, .sec-pill) { font-size: 12px; }
 .product-workspace :is(.sec-peek, .workspace-details) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 30px; cursor: pointer; color: var(--signal-ink); font-size: 13px; font-weight: 600; }
+/* /verify: a report group under a ruled line (an open list, or an open group) reuses that rule. */
+.product-workspace :is(.vfy-log, .vfy-group[open]) + .vfy-group { border-top: 0; margin-top: 0; }
+/* /verify: a failed digest's stated and recomputed values, each on its own full-width line, so
+   both fit the first phone screen. */
+.product-workspace .vfy-log__digest { flex-wrap: wrap; row-gap: 4px; }
+.product-workspace .vfy-log__hex { flex-basis: 100%; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-12); line-height: 1.5; color: var(--ink); word-break: break-all; }
+/* /verify: the browser's own words for an unexpected error, closed by default. */
+.product-workspace .vfy-error-detail code { display: block; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
 .product-workspace .sec-peek pre { max-width: 100%; max-height: 350px; background: #f1f4ed; color: #2b3d28; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
 
 /* Reference check: context beside policy, then one continuous evidence record. */
@@ -87,6 +113,9 @@
 .product-workspace .rc-toggle--select select { width: auto; max-width: 55%; padding: 9px; }
 .product-workspace .rc-verdict b { font-size: 34px; }
 .product-workspace .rc-verdict__meta { flex-basis: 100%; font-size: var(--fs-14); }
+/* On phones the score, its label and the meta line stack, and the score's line height already
+   leaves room below it: the 12 px gap meant for side-by-side items doubles it, row by row. */
+@media (max-width: 600px) { .product-workspace .rc-verdict { row-gap: 4px; } }
 .product-workspace .rc-card--cta { background: var(--paper-3); }
 /* Four workflow steps, one per panel; a tagged proposal; the table legend; the baseline comparison. */
 .rc-grid > .workspace-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -95,6 +124,8 @@
 .product-workspace .rc-legend { margin-top: 18px; }
 .product-workspace .rc-baseline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .product-workspace .rc-baseline .rc-hint { flex: 1 1 32ch; margin: 0; }
+/* Its four step items are links to their cards; they keep the strip's look, as on /proving-ground. */
+.rc-grid > .workspace-steps a { text-decoration: none; }
 
 /* Verification: examples first; an evidence editor and a distinct result pane. */
 .vfy-grid.product-workspace { gap: 24px; }
@@ -524,6 +555,16 @@ body.product-route--proving-ground { overflow-x: clip; }
   .product-workspace .vfy-input { min-height: 240px; }
   .product-workspace .vfy-result { padding: 16px; }
   .product-workspace .vfy-verdict { padding: 16px; }
+  /* /verify on a phone: tighter spacing, so both group summaries end in the first 812 px, in wide
+     fallback fonts too (Verdana, DejaVu Sans). Each summary is still a 44 px target under its
+     rule. Spacing only: no word, size, colour or order changes. */
+  .product-workspace .vfy-group { padding-top: 0; }
+  .product-workspace .vfy-group + .vfy-group { margin-top: 0; }
+  .product-workspace .vfy-result .vfy-log .vfy-pill { margin-top: 0; line-height: 15px; }
+  .product-workspace .vfy-result .vfy-verdict b { line-height: 1.2; }
+  .product-workspace .vfy-result .vfy-verdict { padding-block: 12px; row-gap: 6px; }
+  .product-workspace .vfy-result .vfy-log { gap: 8px; }
+  .product-workspace .vfy-result .vfy-log li { padding-bottom: 8px; }
   .og-workspace .section { padding-block: 24px; }
   .og-workspace .scorecard-wrap { border: 0; background: transparent; box-shadow: none; }
   .og-workspace .scorecard td { gap: 10px; }
@@ -583,7 +624,8 @@ body.product-route--proving-ground { overflow-x: clip; }
 
 /* Release 6 follow-up (Gate 7): on phones every tap target is at least 44 x 44 CSS px. */
 @media screen and (max-width: 760px) {
-  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; display: flex; align-items: center; }
+  /* Padding, not flex: a flex summary loses its disclosure marker in every engine. */
+  .product-workspace :is(.sec-peek, .workspace-details) > summary { min-height: 44px; padding-block: 11px; }
   .product-workspace :is(.vfy-file, .vfy-toggle) { min-height: 44px; box-sizing: border-box; }
 }
 
@@ -711,3 +753,19 @@ body.product-route--proving-ground { overflow-x: clip; }
   .product-workspace .rcm-table .rcm-cell { grid-row: 3 / span 3; }
   .product-workspace .rcm-col { display: block; font-size: var(--fs-12); color: var(--ink-soft); }
 }
+
+/* /verify report groups print open. The ::details-content rule does it in current engines; the
+   display rule is a fallback for an engine without ::details-content, and stands alone for it. */
+@media print {
+  .vfy-group::details-content { content-visibility: visible; display: contents; }
+  .vfy-group:not([open]) > :not(summary) { display: block; }
+}
+
+/* Copy controls (src/shared/CopyControl.tsx). Both labels sit in one grid cell, so the button
+   keeps one width when "Copied ✓" shows; the fallback field takes a row of its own. */
+.product-workspace .copy-control { display: inline-grid; place-items: center; }
+.product-workspace .copy-control > span { grid-area: 1 / 1; }
+.product-workspace .copy-control > .is-off { visibility: hidden; }
+/* order: 1 puts every open field after all the buttons in its row, so no other button wraps. */
+.product-workspace .copy-fallback { display: grid; gap: 6px; order: 1; flex-basis: 100%; width: 100%; font-size: 14px; color: var(--ink-soft); }
+.product-workspace .copy-fallback textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--steel); border-radius: 10px; background: #fff; color: var(--ink); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; overflow-wrap: anywhere; }

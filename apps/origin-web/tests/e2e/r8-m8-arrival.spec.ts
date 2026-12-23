@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Request } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 import { readFile } from 'node:fs/promises'
 import { verifyArtifact } from '../../src/verify/detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
@@ -16,7 +16,7 @@ import { decodeArtifact } from '../../src/shared/shareLink'
 const SIZES = [[375, 812], [1280, 800]] as const
 const EXAMPLE = 'Example, not the record in your link'
 // Every request the page makes, third-party ones included (the route below aborts those after they
-// are seen, so the analytics script never loads: tagLeaks checks what its beacon would carry).
+// are seen). /verify loads no analytics tag (T2C3); tagLeaks checks what one would read.
 const requests: Request[] = []
 
 test.beforeEach(async ({ page }) => {
@@ -30,27 +30,22 @@ test.beforeEach(async ({ page }) => {
 
 async function referenceLink(page: Page) {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   const link = page.getByRole('link', { name: /^Re-verify it on \/verify/ })
   await expect(link).toHaveAttribute('href', /^\/verify#a=[A-Za-z0-9_-]+$/)
   return link
 }
 
-// The route above aborts the analytics script itself, so its beacon is never made. What that
-// beacon would carry comes from the tag's inputs on this page: every dataLayer entry (its
-// page_location among them), the address and the referrer. None may hold the fragment.
+// /verify loads no analytics tag, so no beacon is made. What a tag would read on this page: the
+// page's own dataLayer events, the address and the referrer. None may hold the fragment.
 async function tagLeaks(page: Page, needle: string) {
   return page.evaluate((n) => {
-    const w = window as unknown as { dataLayer?: ArrayLike<unknown>[] }
-    const config = [...(w.dataLayer ?? [])].map((e) => [...e]).find((e) => e[0] === 'config')
     const inputs = {
-      dataLayer: JSON.stringify([...(w.dataLayer ?? [])].map((e) => [...e])),
+      dataLayer: JSON.stringify((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? []),
       address: location.href,
       referrer: document.referrer,
     }
-    const leaks = Object.entries(inputs).filter(([, v]) => v.includes(n)).map(([k]) => k)
-    if (!config || String((config[2] as { page_location?: string })?.page_location ?? '#').includes('#')) leaks.push('config page_location')
-    return leaks
+    return Object.entries(inputs).filter(([, v]) => v.includes(n)).map(([k]) => k)
   }, needle)
 }
 
@@ -229,14 +224,12 @@ test('M8.1: a record past its freshness window reads VOID after the press', asyn
   await expect(page.locator('.vfy-verdict b')).toHaveText(expected.verdict)
 })
 
-test('M8.1: the arrival state passes axe, as /verify does at rest', async ({ page, browserName }) => {
-  // The suite runs Chromium; in the WebKit build used for manual checks axe-core stalls the page.
-  test.skip(browserName === 'webkit', 'axe-core stalls this page in WebKit under automation')
+test('M8.1: the arrival state passes axe, as /verify does at rest', async ({ page }) => {
   await (await referenceLink(page)).click()
   await page.waitForURL('**/verify')
   await firstScreen(page)
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  const results = await axe(page).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
 
 test('M8.1: after an edit, the bar puts the link record back and checks it', async ({ page }) => {
@@ -275,7 +268,7 @@ test('M8.1: /verify with no link shows no arrival bar and no example label', asy
 
 for (const [route, sign, download] of [
   ['/proving-ground', 'Sign synthetic floor evidence', 'Download signed floor evidence'],
-  ['/simulation', 'Sign this run → Sigil', 'Download the Sigil'],
+  ['/simulation', 'Sign this run → Origin Attestation', 'Download the Origin Attestation'],
   ['/operations', 'Sign synthetic shift evidence', 'Download signed shift evidence'],
 ] as const) {
   test(`M8.2: the Re-verify link on ${route} carries the signed record to /verify`, async ({ page }) => {

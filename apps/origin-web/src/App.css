@@ -1741,7 +1741,8 @@ body {
 }
 .field-input {
   background: var(--bg);
-  border: 1px solid var(--con-line);
+  /* Steel, not the line colour: a field's boundary needs 3:1 against its surround (Release 8, T2C1). */
+  border: 1px solid var(--steel, #59664f);
   border-radius: 8px;
   color: var(--text);
   font: inherit;
@@ -1750,8 +1751,11 @@ body {
   resize: vertical;
 }
 .field-input:focus {
-  outline: none;
   border-color: var(--accent);
+}
+.field-input:focus-visible {
+  outline: 3px solid var(--signal, #2b523b);
+  outline-offset: 2px;
 }
 select.field-input {
   cursor: pointer;
@@ -3608,11 +3612,12 @@ select.field-input {
   justify-content: center;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
-.smp-step-btn:hover:not(:disabled) {
+.smp-step-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--accent);
   color: var(--accent);
 }
-.smp-step-btn:disabled {
+.smp-step-btn:disabled,
+.smp-step-btn[aria-disabled="true"] {
   opacity: 0.32;
   cursor: not-allowed;
 }

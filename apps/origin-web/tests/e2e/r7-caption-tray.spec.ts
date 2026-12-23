@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Request } from '@playwright/test'
 
 // Release 7 — the recorded demos' captions in a tray under the player (R05, R16/N7)
 // The active cue of each recording's text track shows in a tint tray directly below the
@@ -128,7 +128,17 @@ test('r8: the tray holds its height and the page below it holds still while the 
       const held = new Promise<void>((resolve) => { release = resolve })
       await page.route('**/*.vtt', async (r) => { await held; await r.continue() })
       await page.setViewportSize({ width, height })
-      await page.goto(route, { waitUntil: 'load' })
+      // WebKit and Firefox hold the load event until a track arrives (the HTML standard lets a
+      // track delay its page's load), so 'load' never comes while the track is held. Wait for
+      // every other request instead. (Not document.fonts.ready: WebKit holds it for the load
+      // event too, and the site loads no web font.)
+      const pending = new Set<Request>()
+      const start = (r: Request) => { if (!r.url().endsWith('.vtt')) pending.add(r) }
+      const end = (r: Request) => { pending.delete(r) }
+      page.on('request', start).on('requestfinished', end).on('requestfailed', end)
+      await page.goto(route, { waitUntil: 'domcontentloaded' })
+      await expect.poll(() => pending.size, `${where}: every request but the track has finished`).toBe(0)
+      page.off('request', start).off('requestfinished', end).off('requestfailed', end)
       const video = page.locator(`video[poster*="${shot}-"]`)
       const tray = video.locator('xpath=ancestor::figure').locator('[data-caption-tray]')
       const cueCount = () => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length ?? 0)

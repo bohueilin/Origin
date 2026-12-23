@@ -12,7 +12,8 @@ export {} // ensure this file is treated as a module (required for `declare glob
 
 import './cinematic'
 import './captionTray'
-import { releaseStamp } from '../shared/gateStamp'
+import './a11y.css'
+import { releaseStamp, stampDate } from '../shared/gateStamp'
 
 type Gtag = (...args: unknown[]) => void
 declare global {
@@ -33,6 +34,9 @@ document.querySelectorAll<HTMLElement>('[data-year]').forEach((el) => {
   el.textContent = String(new Date().getFullYear())
 })
 
+/* ---------- /brief print button (bound here: no inline handler under the script policy) ---------- */
+document.querySelector('[data-print]')?.addEventListener('click', () => window.print())
+
 /* ---------- sticky header elevation ---------- */
 const header = document.querySelector<HTMLElement>('.site-header')
 if (header) {
@@ -45,12 +49,31 @@ if (header) {
 const burger = document.querySelector<HTMLButtonElement>('[data-nav-toggle]')
 const siteNav = document.getElementById('site-nav')
 if (burger && siteNav) {
+  // Only the first Tab after opening is sent into the menu; later Tabs go on to the page (no trap).
+  let enterOnTab = false
   const setNav = (open: boolean) => {
+    enterOnTab = open
     siteNav.classList.toggle('is-open', open)
     burger.setAttribute('aria-expanded', String(open))
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu')
   }
   burger.addEventListener('click', () => setNav(!siteNav.classList.contains('is-open')))
+  // The menu comes before the burger in the page, so Tab from the burger would leave it behind:
+  // the first Tab from the burger after opening goes to its first link.
+  burger.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.shiftKey || !enterOnTab) return
+    enterOnTab = false
+    const first = siteNav.querySelector<HTMLAnchorElement>('a')
+    if (!first) return
+    e.preventDefault()
+    first.focus()
+  })
+  // Firefox does not scroll a part-visible focused link into the capped menu; this does, in every
+  // engine (block 'nearest' moves nothing when the link and its ring are already in view).
+  siteNav.addEventListener('focusin', (e) => {
+    const link = e.target as HTMLElement
+    if (siteNav.classList.contains('is-open') && link.matches(':focus-visible')) link.scrollIntoView({ block: 'nearest' })
+  })
   siteNav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setNav(false)))
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && siteNav.classList.contains('is-open')) { setNav(false); burger.focus() }
@@ -108,10 +131,14 @@ if (typeof navigator.clipboard?.writeText === 'function') {
         if (status) status.textContent = ''
       }, 2000)
     }
-    const failed = 'Copy unavailable — select the address'
+    // A control that copies something other than the address names its own strings, as on
+    // /proof: data-copy-done is what the status says on success, data-copy-fail is shown and
+    // said on failure. Without them, the address wording.
+    const failed = btn.getAttribute('data-copy-fail') ?? 'Copy unavailable — select the address'
+    const done = btn.getAttribute('data-copy-done') ?? 'Address copied'
     // Started inside a promise, so a synchronous throw also reports the failure text.
     Promise.resolve().then(() => navigator.clipboard.writeText(btn.getAttribute('data-copy') ?? ''))
-      .then(() => report('Copied ✓', 'Address copied'), () => report(failed, failed))
+      .then(() => report('Copied ✓', done), () => report(failed, failed))
   })
 }
 
@@ -448,6 +475,17 @@ form?.addEventListener('submit', async (e) => {
   showOutcome(received)
 })
 
+// One-press booking (Release 8, M4.3): Book on another page goes to /?book and the dialog opens
+// on arrival. The marker carries no personal data and leaves the address at once, so a reload, or
+// a copy of the address after arrival, does not reopen the dialog. The address keeps no #offer
+// either: set while the page loads, a fragment makes Chromium take focus back from the dialog's
+// first field.
+if (dialog && new URLSearchParams(window.location.search).has('book')) {
+  history.replaceState(history.state, '', window.location.pathname)
+  const offerBook = document.querySelector<HTMLElement>('#offer [data-open-lead]')
+  if (offerBook) openLead(offerBook)
+}
+
 /* ---------- interactive 90-second demo (progressive enhancement) ---------- */
 document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
   const panels = Array.from(demo.querySelectorAll<HTMLElement>('[data-demo-panel]'))
@@ -507,8 +545,10 @@ document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
       d.tabIndex = on ? 0 : -1
     })
     if (cap) cap.textContent = `Stage ${step + 1} of ${N} · ${CAPS[step] ?? ''}`
-    prevBtn?.toggleAttribute('disabled', step === 0)
-    nextBtn?.toggleAttribute('disabled', step === N - 1)
+    // aria-disabled, not disabled, so focus stays on Prev or Next when it reaches an end
+    // (home.css gives .btn[aria-disabled] the same muted look as :disabled).
+    prevBtn?.setAttribute('aria-disabled', String(step === 0))
+    nextBtn?.setAttribute('aria-disabled', String(step === N - 1))
   }
   const go = (i: number) => { step = Math.max(0, Math.min(N - 1, i)); render() }
   // Release 7 (R11/N3): a stage changed by a click must not open with its tab strip and heading
@@ -550,8 +590,8 @@ document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
   }
 
   dots.forEach((d, i) => d.addEventListener('click', () => goByClick(i)))
-  prevBtn?.addEventListener('click', () => goByClick(step - 1))
-  nextBtn?.addEventListener('click', () => goByClick(step + 1))
+  prevBtn?.addEventListener('click', () => { if (step > 0) goByClick(step - 1) })
+  nextBtn?.addEventListener('click', () => { if (step < N - 1) goByClick(step + 1) })
   if (reduceMotion && playBtn) playBtn.style.display = 'none'
   else playBtn?.addEventListener('click', () => { const wasPlaying = !!timer; play(); if (!wasPlaying) track('demo_play') })
   render()
@@ -670,7 +710,7 @@ if (chainRoot && window.crypto?.subtle) {
           source?: string
           run_url?: string
         }
-        const when = (data.generated_at ?? '').slice(0, 10)
+        const when = stampDate(data.generated_at)
         const sha = /^[0-9a-f]{7,40}$/.test(data.commit ?? '') ? (data.commit ?? '').slice(0, 7) : ''
         // A release build (deploy-origin-web.yml) runs gates-all at the deployed commit
         // and stamps source/commit/run_url. Anything else is a local run.

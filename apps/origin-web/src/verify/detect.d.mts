@@ -47,7 +47,17 @@ export interface VerifyReport {
   scope: string
 }
 
+/** The published TR-A002 final_digest (also in public/proof/tr-a002-summary.json; a test keeps them equal). */
+export const TR_A002_FINAL_DIGEST: string
+/** The class of a trace's artifact name (Release 8); an unsupported name carries the line the report fails it with. */
+export function classifyTraceName(name: unknown): { class: 'absent' | 'unsupported' | 'reserved' | 'lookalike' | 'ordinary'; reason?: string }
 export const KIND_LABELS: Record<ArtifactKind, string>
+
+/** Thrown by verifyArtifact for a record it cannot check: a fixed sentence, plus the engine's own words when there are any. */
+export class NotVerifiable extends Error {
+  constructor(message: string, detail?: string | null)
+  detail: string | null
+}
 
 export function detectArtifact(value: unknown): ArtifactKind
 export function parseArtifact(text: string): { ok: true; value: unknown } | { ok: false; error: string }

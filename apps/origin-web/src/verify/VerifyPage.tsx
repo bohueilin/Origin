@@ -15,10 +15,12 @@
 // =============================================================================
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { ReactNode } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import '../shared/product-workspace.css'
 import { decodeArtifact } from '../shared/shareLink'
-import { KIND_LABELS, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
+import { CopyControl } from '../shared/CopyControl'
+import { RECHECK_BUILD, RECORD_FORMAT_URL, recheckCommand, recheckHint } from '../shared/recheck'
+import { KIND_LABELS, NotVerifiable, parseArtifact, detectArtifact, verifyArtifact, tamperArtifact } from './detect.mjs'
 import type { ArtifactKind, ReportLine, ReportResult, VerifyReport } from './detect.mjs'
 import { replayPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
 import type { PolicyEvaluation, PolicyEvaluationReplay, PolicyEvaluationSummary } from '@origin/verifier-core/policyEvaluation'
@@ -28,6 +30,9 @@ import { checkStamp, useCheckVisibility } from '../shared/checkFeedback'
 import { loadPublishedTrace } from '../shared/publishedTrace'
 import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
+import { MAX_VERIFY_BYTES, tooLargeMessage } from './siteRecordSize.mjs'
+import { FORMAT_NAMES, GROUP_TITLES, VERDICT_CODES, codeWords, groupReport, isDigestValue, lineLabel } from './reportGroups.mjs'
+import { FORMATS, VERDICTS } from '../../scripts/lib/verdictTerms.mjs'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
   { kind: 'reference', label: 'Synthetic sandbox reference check' },
@@ -42,47 +47,61 @@ const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
 
 const liveKeyExamples = new Set<ExampleKind>(['sigil', 'factory'])
 
-// An opened file is read in this tab only; a larger one is refused before it is read.
-const MAX_FILE_BYTES = 256 * 1024
-
-// Each format as the detection table names it, in its order, with its verdict codes in plain words.
-// The codes are the ones detect.mjs and @origin/verifier-core return; Action/Run and the inclusion proof have none.
-const FORMATS: Array<{ kind: ArtifactKind; name: string; unsigned?: true; what: string; codes: Array<[number, string]> }> = [
-  { kind: 'action_run_evidence', name: 'Action/Run Evidence', what: 'the signed record a reference check downloads. UNTRUSTED when intact, because Origin has not published a signing key; VALID would need one. VOID when a check or the replay of its stated result fails. No numeric code.', codes: [] },
-  { kind: 'sigil', name: 'Origin Attestation', what: 'a payload signed by the key inside it. VALID: intact and signed by that key, which does not say who holds the key. VOID: changed, wrongly signed or malformed.', codes: [[0, 'valid'], [1, 'payload tampered'], [2, 'signature invalid'], [3, 'wrong signer'], [4, 'malformed']] },
-  { kind: 'credential', name: 'Crucible credential', unsigned: true, what: 'the legacy configuration-bound reference check. VALID: its digests recompute, and anyone can make one. VOID: a field changed or a bound configuration drifted.', codes: [[0, 'valid'], [3, 'tamper'], [4, 'drift']] },
-  { kind: 'receipt', name: 'ScoreReceipt', unsigned: true, what: 'a sealed score record. VALID: the sealed digest matches, and anyone can make one. VOID: a field changed after sealing.', codes: [[0, 'self-consistent'], [3, 'tampered']] },
-  { kind: 'trace', name: 'Episode trace', unsigned: true, what: 'a hash-chained event log. VALID: the chain re-derives, and anyone can make one. VOID: a link breaks, or another check on the published TR-A002 trace fails (then with no code).', codes: [[0, 'intact'], [2, 'chain tamper']] },
-  { kind: 'inclusion', name: 'Merkle inclusion proof', what: "shows one receipt sits inside a batch root. VALID: it folds to this root; the root's signer is a separate check. VOID: it does not fold. No numeric code; the log reads included or not included.", codes: [] },
-]
-
-// A code read beside its format, as "Origin Attestation code 1: payload tampered".
-function codeWords(kind: ArtifactKind, code: number) {
-  const format = FORMATS.find((f) => f.kind === kind)
-  const word = format?.codes.find(([n]) => n === code)?.[1]
-  return `${format?.name ?? KIND_LABELS[kind]} code ${code}${word ? `: ${word}` : ''}`
-}
-
 // Joins short phrases so a line breaks only between them, never inside an id or a code.
 const unbroken = (parts: string[], separator = ', ') =>
   parts.map((part, i) => <Fragment key={i}>{i ? separator : ''}<span className="vfy-nowrap">{part}</span></Fragment>)
+
+// The two values a failed digest prints stay open beside it (groupReport), each value on its own
+// full-width line in the code face, so both fit the first phone screen.
 
 function Log({ lines, kind }: { lines: ReportLine[]; kind: ArtifactKind }) {
   if (lines.length === 0) return null
   return (
     <ul className="vfy-log">
-      {lines.map((l, i) => {
-        const code = l.label.match(/^code (\d+)$/)
-        return (
-          <li key={i}>
-            <Pill tone={l.tone} />
+      {lines.map((l, i) => (
+        <li key={i} className={isDigestValue(l) ? 'vfy-log__digest' : undefined}>
+          <Pill tone={l.tone} />
+          {isDigestValue(l) ? <><span><b>{l.label}</b> — </span><span className="vfy-log__hex">{l.text}</span></> : (
             <span>
-              <b>{code ? codeWords(kind, Number(code[1])) : l.label}</b> — {l.text}
+              <b>{lineLabel(kind, l.label)}</b> — {l.text}
             </span>
-          </li>
-        )
-      })}
+          )}
+        </li>
+      ))}
     </ul>
+  )
+}
+
+// Toggle a group and keep its summary where it was pressed. From 961 px the card is sticky, and
+// a card pinned at the bottom of its row moves its top when it grows or shrinks; scrolling by
+// the measured shift (before any paint) holds the summary and the verdict still. Elsewhere the
+// shift is 0 and nothing scrolls. After a shrink the card can sit at its sticky top, which does
+// not move until the row's bottom reaches it, so the first pass also scrolls through that gap;
+// pinned again, the next pass is exact. The target is rounded to a whole pixel here: WebKit
+// floors a fractional scroll position, so a sub-pixel scrollBy lost up to 1 px per press.
+function holdSummary(e: ReactMouseEvent<HTMLElement>) {
+  e.preventDefault()
+  const summary = e.currentTarget
+  const before = summary.getBoundingClientRect().top
+  const details = summary.parentElement as HTMLDetailsElement
+  details.open = !details.open
+  const card = details.closest('.vfy-result')!
+  for (let i = 0; i < 3; i++) {
+    const shift = summary.getBoundingClientRect().top - before
+    if (Math.abs(shift) <= 0.5) break
+    const gap = i === 0 && shift > 0 ? card.parentElement!.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom : 0
+    window.scrollTo({ top: Math.round(window.scrollY + shift + gap), behavior: 'instant' })
+  }
+}
+
+// A folded group of report lines with its count; nothing when the group is empty.
+function ReportGroup({ title, lines, kind }: { title: string; lines: ReportLine[]; kind: ArtifactKind }) {
+  if (lines.length === 0) return null
+  return (
+    <details className="workspace-details vfy-group">
+      <summary onClick={holdSummary}>{title} ({lines.length})</summary>
+      <Log lines={lines} kind={kind} />
+    </details>
   )
 }
 
@@ -130,24 +149,26 @@ function Scorecard({ result, score, verdict }: { result: ReportResult; score: Sc
   )
 }
 
-// Plain words for each verdict and each format's codes, shown without a click.
+// Plain words for each verdict and each format's codes, shown without a click; the words come from
+// scripts/lib/verdictTerms.mjs, which the terminal help, /docs and the format page also print.
 function VerdictGuide() {
   return (
     <section className="product-panel vfy-guide" aria-labelledby="vfy-guide-title">
       <h2 id="vfy-guide-title">How to read the verdict</h2>
       <p className="vfy-guide__intro">A code means something only beside its format: code 3 is a wrong signer on an Origin Attestation and a changed field on a ScoreReceipt.</p>
       <dl className="vfy-guide__verdicts">
-        <div><dt>VALID</dt><dd>Every check for this format passed. The artifact is intact; that says nothing about whether a policy or agent is right.</dd></div>
-        <div><dt>UNTRUSTED</dt><dd>Action/Run Evidence only: intact, but signed by a key Origin has not published.</dd></div>
-        <div><dt>VOID</dt><dd>A check failed, and the log names it. A VOID artifact establishes nothing.</dd></div>
+        {VERDICTS.map((v) => <div key={v.verdict}><dt>{v.verdict}</dt><dd>{v.meaning}</dd></div>)}
       </dl>
       <ul className="vfy-guide__formats">
-        {FORMATS.map((f) => (
-          <li key={f.kind}>
-            <b>{f.name}</b>{f.unsigned ? ' (unsigned)' : ''}: {f.what}
-            {f.codes.length ? <span className="vfy-guide__codes">Codes: {unbroken(f.codes.map(([n, word]) => `${n} ${word}`), ' · ')}</span> : null}
-          </li>
-        ))}
+        {FORMATS.map((f) => {
+          const codes = VERDICT_CODES[f.kind] ?? []
+          return (
+            <li key={f.kind}>
+              <b>{FORMAT_NAMES[f.kind]}</b>{f.unsigned ? ' (unsigned)' : ''}: {f.what}
+              {codes.length ? <span className="vfy-guide__codes">Codes: {unbroken(codes.map(([n, word]) => `${n} ${word}`), ' · ')}</span> : null}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
@@ -172,8 +193,8 @@ function ReportPreview() {
       <p className="vfy-preview__tag" id="vfy-preview-tag">Preview · labels only · nothing checked yet</p>
       <ol className="vfy-preview__list">
         <li><b>Verdict</b> {slots(['VALID', 'UNTRUSTED', 'VOID'])}with the format's name and any code</li>
-        <li><b>Stated result</b> {slots(['Matches', 'Misses', 'Over-grants'])}as a 1.1.0 record states them and as re-run in this tab</li>
         <li><b>Checks</b> a summary line, then each check marked {slots(['pass', 'void', 'note'])}</li>
+        <li><b>Stated result</b> {slots(['Matches', 'Misses', 'Over-grants'])}as a 1.1.0 record states them and as re-run in this tab</li>
         <li><b>What this establishes</b> and what it does not</li>
       </ol>
     </div>
@@ -294,6 +315,8 @@ export function VerifyPage() {
   const [thumbprint, setThumbprint] = useState('')
   const [report, setReport] = useState<(VerifyReport & { score: Score | null }) | null>(null)
   const [error, setError] = useState<string | null>(SHARED.error)
+  // The browser's own words for an unexpected verifier error, kept out of the result sentence.
+  const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [notes, setNotes] = useState<string[]>(SHARED.notes)
   const [tampered, setTampered] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -322,6 +345,7 @@ export function VerifyPage() {
     setFeedback(0)
     setReport(null)
     setError(null)
+    setErrorDetail(null)
     setNotes([])
   }
 
@@ -335,9 +359,11 @@ export function VerifyPage() {
     setNotes(nextNotes)
     setReport(null)
     setError(null)
+    setErrorDetail(null)
   }
 
   const loadExample = async (kind: ExampleKind) => {
+    if (busy) return // aria-disabled keeps focus on the button; a press while busy ends here
     invalidateReport()
     const revision = inputRevision.current
     setBusy(true)
@@ -369,6 +395,7 @@ export function VerifyPage() {
 
   // The published TR-A002 file, byte for byte. A failed load verifies nothing (NOT VERIFIABLE, never VALID).
   const loadPublished = async () => {
+    if (busy) return // aria-disabled keeps focus on the button; a press while busy ends here
     invalidateReport()
     const revision = inputRevision.current
     setBusy(true)
@@ -395,7 +422,7 @@ export function VerifyPage() {
     const revision = inputRevision.current
     const refuse = (message: string) => { setError(message); setFeedback(count => count + 1) }
     if (!/\.json$/i.test(file.name) && file.type !== 'application/json') return refuse(`${file.name} is not a .json file; open or paste JSON`)
-    if (file.size > MAX_FILE_BYTES) return refuse(`${file.name} is ${Math.ceil(file.size / 1024)} KB; the limit is 256 KB`)
+    if (file.size > MAX_VERIFY_BYTES) return refuse(tooLargeMessage(file.size))
     try {
       const opened = await file.text()
       if (revision !== inputRevision.current) return
@@ -448,7 +475,15 @@ export function VerifyPage() {
     }
     setArrivalPress(fromArrival)
     setChecked(null)
+    setErrorDetail(null)
     const revision = inputRevision.current
+    const bytes = new TextEncoder().encode(source).length
+    if (bytes > MAX_VERIFY_BYTES) {
+      setReport(null)
+      setError(tooLargeMessage(bytes))
+      setFeedback(count => count + 1)
+      return
+    }
     setBusy(true)
     try {
       const parsed = parseArtifact(source)
@@ -469,7 +504,9 @@ export function VerifyPage() {
     } catch (e) {
       if (revision === inputRevision.current) {
         setReport(null)
-        setError(e instanceof Error ? e.message : String(e))
+        // verifyArtifact throws NotVerifiable only: one fixed sentence, the same in every browser.
+        setError(e instanceof NotVerifiable ? e.message : 'This record could not be checked. Nothing was verified.')
+        setErrorDetail(e instanceof NotVerifiable ? e.detail : e instanceof Error ? e.message : String(e))
       }
     } finally {
       if (revision === inputRevision.current) setFeedback(count => count + 1)
@@ -492,7 +529,7 @@ export function VerifyPage() {
   }
 
   // The arrival bar restates nothing from the record: the verdict comes only from the press.
-  // "This record", not "Nothing": the analytics tag still makes its own requests on this page.
+  // "This record", not "Nothing": the page still makes its own requests.
   const arrival = SHARED.error
     ? <p>{SHARED.error}</p>
     : <>
@@ -500,6 +537,7 @@ export function VerifyPage() {
         <button type="button" className="btn btn--primary" onClick={() => void runVerify(SHARED.text, true)}>Verify this record</button>
       </>
 
+  const groups = groupReport(report ?? { lines: [] })
   const verdictTone = report ? (report.ok ? 'ok' : report.verdict === 'UNRECOGNIZED' || report.verdict === 'UNTRUSTED' ? 'info' : 'bad') : null
 
   return (
@@ -520,8 +558,10 @@ export function VerifyPage() {
         </div>
         <div className="vfy-examples">
           <span id="vfy-examples-label">Load a synthetic example:</span>
+          {/* While one loads: aria-disabled keeps focus on the pressed button, and aria-busy keeps the
+              resting look (a muted look for a few milliseconds flashes in Firefox and WebKit). */}
           {EXAMPLES.map((ex) => (
-            <button key={ex.kind} className="btn btn--ghost btn--sm" onClick={() => void loadExample(ex.kind)} disabled={busy}
+            <button key={ex.kind} className="btn btn--ghost btn--sm" onClick={() => void loadExample(ex.kind)} aria-disabled={busy || undefined} aria-busy={busy || undefined}
               aria-describedby="vfy-examples-label" aria-pressed={selectedExample === ex.kind}>
               {ex.label}
             </button>
@@ -529,7 +569,7 @@ export function VerifyPage() {
         </div>
         <div className="vfy-published">
           <span id="vfy-published-label">Published evidence:</span>
-          <button className="btn btn--ghost btn--sm" onClick={() => void loadPublished()} disabled={busy}
+          <button className="btn btn--ghost btn--sm" onClick={() => void loadPublished()} aria-disabled={busy || undefined} aria-busy={busy || undefined}
             aria-describedby="vfy-published-label" aria-pressed={selectedExample === 'tr-a002'}>
             Load the published TR-A002 trace
           </button>
@@ -605,9 +645,15 @@ export function VerifyPage() {
             <div ref={verdictRef} className="check-feedback">
               <div role="status" aria-live="polite" aria-label="Verification result">
                 {error ? (
-                  <div className="vfy-verdict vfy-verdict--bad">
+                  <div className="vfy-verdict vfy-verdict--info">
                     <b>NOT VERIFIABLE</b><span>{error}</span>
                   </div>
+                ) : null}
+                {error && errorDetail ? (
+                  <details className="workspace-details vfy-error-detail">
+                    <summary>The browser's message</summary>
+                    <code>{errorDetail}</code>
+                  </details>
                 ) : null}
                 {report && verdictTone ? (
                   <div className={`vfy-verdict vfy-verdict--${verdictTone}`}>
@@ -621,17 +667,38 @@ export function VerifyPage() {
             </div>
             {report ? (
               <>
-                {report.result && report.score ? <Scorecard result={report.result} score={report.score} verdict={report.verdict} />
-                  : report.result ? <StatedResult result={report.result} /> : null}
+                {report.result && !report.score ? <StatedResult result={report.result} /> : null}
                 <p className="section__lede" style={{ marginTop: 16 }}>{report.headline}</p>
-                <Log lines={report.lines} kind={report.kind} />
+                {/* Failed lines stay open (no empty list when none failed); the rest fold into two groups, all still in the DOM. */}
+                {groups.open.length ? <Log lines={groups.open} kind={report.kind} /> : null}
+                <ReportGroup title={GROUP_TITLES.checked} lines={groups.checked} kind={report.kind} />
+                <ReportGroup title={GROUP_TITLES.notes} lines={groups.notes} kind={report.kind} />
+                {/* The score table sits below the two groups, so on a phone both summaries end in the first screen. */}
+                {report.result && report.score ? <Scorecard result={report.result} score={report.score} verdict={report.verdict} /> : null}
                 <p className="vfy-note"><b>What this establishes:</b> {report.scope}</p>
+                {report.kind === 'action_run_evidence' ? (
+                  <>
+                    {/* The box holds the record as it was checked: an edit clears the report. */}
+                    <div className="vfy-actions">
+                      {/* "record", not "signed record": the checked input may be VOID. */}
+                      <CopyControl label="Copy the record" text={text} />
+                      {RECHECK_BUILD.cli ? <CopyControl label="Copy the re-check command" text={recheckCommand(RECHECK_BUILD.commit)} /> : null}
+                    </div>
+                    {RECHECK_BUILD.cli ? (
+                      <>
+                        <p className="vfy-note">{recheckHint('this record saved to a file')}</p>
+                        <p className="vfy-note docs-handoff">Re-check this record in a terminal: <a href="/docs#terminal">Evaluator guide</a></p>
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
               </>
             ) : null}
           </div>
         </div>
       </article>
       <VerdictGuide />
+      <p className="vfy-note"><a href={RECORD_FORMAT_URL}>Record format</a>: the fields, digests and check order of a reference-check record, on GitHub.</p>
       <details className="product-panel vfy-detection workspace-details">
         <summary>Which artifacts can I verify? See formats, checks, and verdict codes.</summary>
         <DetectionTable />

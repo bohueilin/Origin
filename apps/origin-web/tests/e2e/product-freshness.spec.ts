@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 async function referenceCheck(page: Page) {
   await page.goto('/reference-check')
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
 }
 

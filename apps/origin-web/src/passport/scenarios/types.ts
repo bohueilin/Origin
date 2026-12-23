@@ -68,6 +68,8 @@ export interface FinalizeContext {
 /** A branded, human-readable tool the agent was granted (for the run-view header). */
 export interface ScenarioTool {
   name: string
+  /** The kind of tool in plain words, e.g. "Calendar"; the home page's example chips show this, not the name. */
+  category: string
   /** Plain-English what-for, e.g. "check your free nights". */
   use: string
   /** True if using this tool needs your explicit approval (e.g. a payment). */

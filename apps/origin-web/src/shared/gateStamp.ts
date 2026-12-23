@@ -28,3 +28,9 @@ export function releaseStamp(sha: string, when: string, suites: SuiteResult[], a
     (passed ? 'release gates passed at build time.' : `at build time ${suiteCount(suites, allGreen)}.`)
   return { html, passed }
 }
+
+/** The YYYY-MM-DD date of `generated_at`, or '' when it is not one (the stamp goes into innerHTML). */
+export function stampDate(generatedAt: string | undefined): string {
+  const when = (generatedAt ?? '').slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(when) ? when : ''
+}

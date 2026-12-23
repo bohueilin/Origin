@@ -416,7 +416,6 @@ for (const [width, height] of [[375, 812], [1280, 800]] as const) test(`pass 2 p
 // a hovered button's 1 px lift, a transform, is not mistaken for a move.
 for (const [width, height] of [[375, 812], [1280, 800]] as const) test(`pass 2 phase 2: the walkthrough holds its height and its control bar through all five stages at ${width}`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
-  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width, height })
   await page.goto('/', { waitUntil: 'load' })

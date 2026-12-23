@@ -27,8 +27,9 @@ The proposed controlled execution path (proposed architecture, not deployed) spl
    and test workflows for reward-hack discovery, patching, and held-out evaluation.
 
 The proposed runtime gate/proxy and hosted verification API are design artifacts, not generally
-deployed public capabilities. Origin issues evidence; a customer's gate and risk owner retain
-release authority. The project is seeking design partners; no active customer pilot is claimed.
+deployed public capabilities. Origin's checks produce evidence; a customer's gate and named risk
+owner keep the release decision. The project is seeking design partners; no active customer
+pilot is claimed.
 
 ## Who the prototypes serve
 

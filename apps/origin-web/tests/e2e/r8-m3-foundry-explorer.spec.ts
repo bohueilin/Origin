@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Release 8, M3 — the single-cell check on /foundry's sample floor.
 //
@@ -173,6 +173,7 @@ test('M3: /foundry labels the check, keeps the synthetic label and opens with no
 })
 
 test('M3: for each of the 92 free cells the page shows what the oracle and the margin report return', async ({ page }) => {
+  // Slow: every one of the 92 cells is pressed and read; up to 28 s on a CI runner, 15 s here.
   test.setTimeout(180_000)
   const { result, free, map } = await modules()
   const base = result(null)
@@ -421,7 +422,6 @@ const layout = (page: Page) => page.evaluate(() => {
 
 for (const [width, height] of WIDTHS) test(`M3: at ${width} px nothing moves when the stepper or the check is used, every control is 44 x 44 and the page does not scroll sideways`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  test.setTimeout(90_000)
   const { kinds, free, result } = await modules()
   const base = result(null)
   await page.setViewportSize({ width, height })
@@ -576,7 +576,7 @@ test('M3: without JavaScript the page shows the drawing and no single-cell check
 test('M3: the figure and the panel pass axe at rest and with a cell blocked', async ({ page }) => {
   await open(page)
   const scan = async (what: string) => {
-    const results = await new AxeBuilder({ page }).include('.fdy-read').withTags(['wcag2a', 'wcag2aa']).analyze()
+    const results = await axe(page).include('.fdy-read').withTags(['wcag2a', 'wcag2aa']).analyze()
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), what).toEqual([])
   }
   await scan('at rest')

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { axe } from './axe'
 
 // Release 8, M2 — the one-click check on /verify and the preset matrix on /reference-check.
 //
@@ -71,7 +71,7 @@ const textSizes = (root: Locator) => root.evaluate((el) => {
   return sizes
 })
 async function expectNoSeriousViolations(page: Page, root: string, at: string) {
-  const results = await new AxeBuilder({ page }).include(root).withTags(['wcag2a', 'wcag2aa']).analyze()
+  const results = await axe(page).include(root).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.html}`), at).toEqual([])
 }
 
@@ -784,6 +784,19 @@ async function expectHeld(page: Page, how: 'click' | 'tap' | 'keys', at: string)
         const where = `${id} ${to}, ${how}, ${at}, anchoring ${anchoring ? 'on' : 'off'}`
         const button = card(page).locator(`tr[data-rcm-id="${id}"] .rcm-req`)
         await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        // Firefox moves an instant scroll that lands on a half pixel by 1 px a frame later. A click
+        // that sees that move makes Playwright scroll the page itself, so measure once it holds.
+        await button.evaluate((el) => new Promise<void>((held) => {
+          let [last, same] = [NaN, 0]
+          const frame = () => {
+            const top = el.getBoundingClientRect().top
+            same = top === last ? same + 1 : 0
+            last = top
+            if (same === 2) held()
+            else requestAnimationFrame(frame)
+          }
+          requestAnimationFrame(frame)
+        }))
         const top = () => button.evaluate((el) => el.getBoundingClientRect().top)
         const before = await top()
         if (how === 'tap') await button.tap()
@@ -803,7 +816,6 @@ async function expectHeld(page: Page, how: 'click' | 'tap' | 'keys', at: string)
 }
 for (const [width, height] of [[375, 812], [768, 1024], [1280, 800], [1919, 998]] as const) test(`release 8 M2: a request's button stays put when it is clicked or keyed at ${width} px, with and without scroll anchoring`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'the viewport is set explicitly')
-  test.slow()
   await page.setViewportSize({ width, height })
   await expectHeld(page, 'click', `${width} px`)
   await expectHeld(page, 'keys', `${width} px`)
@@ -849,13 +861,19 @@ test('release 8 M2: two IAM requests on one resource that the oracle answers dif
 
 test('release 8 M2: the matrix adds no status region and never touches the visitor\'s result', async ({ page }) => {
   await page.goto('/reference-check')
-  await expect(page.getByRole('status')).toHaveCount(0)
+  // T2C1: the tool's one result region is mounted empty from the first render, so its first
+  // result is announced; the matrix adds none and leaves it empty. Scoped to the tool: the
+  // recording's player has its own status line.
+  const status = page.getByLabel('Reference check', { exact: true }).getByRole('status')
+  await expect(status).toHaveCount(1)
+  await expect(status).toHaveText('')
   await expect(card(page).locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0)
   await card(page).getByRole('button', { name: /^sup-02/ }).click()
-  await expect(page.getByRole('status')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await expect(status).toHaveCount(1)
+  await expect(status).toHaveText('')
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveCount(1)
+  await expect(status).toHaveCount(1)
   await expect(page.locator('.rc-table')).toHaveCount(1)
   // With the result and the matrix both on the page it still does not scroll sideways.
   expect(await sideways(page)).toBeLessThanOrEqual(0)
@@ -870,7 +888,7 @@ test('release 8 M2: the matrix adds no status region and never touches the visit
   // Changing a control clears the result, as before, and leaves the matrix as it was.
   await page.getByLabel('Refuse to disclose personal data (PII)').uncheck()
   await expect(page.locator('.rc-verdict')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(status).toHaveText('')
   expect(await card(page).locator('tr.rcm-detail').evaluateAll((trs) => trs.map((tr) => tr.id))).toEqual(['rcm-detail-sup-02'])
   await expectMatrix(page, 'support')
 })
@@ -934,7 +952,7 @@ for (const [width, height] of WIDTHS) test(`release 8 M2: the matrix's request b
     }
   }
   // After a run, with the result table and an open request both on the page.
-  await page.getByRole('button', { name: 'Run the reference check', exact: true }).click()
+  await page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true }).click()
   await expect(page.locator('.rc-verdict')).toBeVisible()
   expect(await sideways(page), `after a run at ${width} px`).toBeLessThanOrEqual(0)
   expect(small(await controls(card(page))), `after a run at ${width} px`).toEqual([])

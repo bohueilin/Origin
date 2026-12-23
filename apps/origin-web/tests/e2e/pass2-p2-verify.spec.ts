@@ -58,7 +58,7 @@ test('pass 2 phase 2: the verdict guide names each format with its VALID, VOID a
   const guide = page.getByRole('region', { name: 'How to read the verdict' })
   await expect(guide).toBeVisible()
   await expect(guide).toContainText('A code means something only beside its format: code 3 is a wrong signer on an Origin Attestation and a changed field on a ScoreReceipt.')
-  await expect(guide.locator('.vfy-guide__verdicts dt')).toHaveText(['VALID', 'UNTRUSTED', 'VOID'])
+  await expect(guide.locator('.vfy-guide__verdicts dt')).toHaveText(['VALID', 'UNTRUSTED', 'VOID', 'NOT VERIFIABLE', 'UNRECOGNIZED'])
   await expect(guide.locator('.vfy-guide__verdicts dd').nth(1)).toHaveText('Action/Run Evidence only: intact, but signed by a key Origin has not published.')
 
   // One line per format, in the detection table's order and with its names.
@@ -114,11 +114,17 @@ test('pass 2 phase 2: a reproduced 1.1.0 result reads as a scorecard with the st
   await expect(card.locator('.vfy-score__rating')).toHaveText('Rating UNTRUSTED Intact, and signed by the key inside the record. Origin has not published a signing key, so anyone can make a record like this.')
   await expect(card).toContainText('Not tested: named agent or model behavior')
 
-  // The card stays above the headline and the log.
-  const tops = await page.locator('.vfy-result').evaluate((result) =>
-    ['.vfy-score', '.section__lede', '.vfy-log'].map((selector) => result.querySelector(selector)!.getBoundingClientRect().top))
-  expect(tops[0]).toBeLessThan(tops[1])
-  expect(tops[1]).toBeLessThan(tops[2])
+  // Since Release 8, C1 the card sits below the headline, the log and both groups.
+  const [lede, log, groupsEnd, score] = await page.locator('.vfy-result').evaluate((result) => [
+    result.querySelector('.section__lede')!.getBoundingClientRect().top,
+    result.querySelector(':is(.vfy-log, .vfy-group)')!.getBoundingClientRect().top,
+    Math.max(...[...result.querySelectorAll('.vfy-group')].map((g) => g.getBoundingClientRect().bottom)),
+    result.querySelector('.vfy-score')!.getBoundingClientRect().top,
+  ])
+  await expect(page.locator('.vfy-result .vfy-group')).toHaveCount(2)
+  expect(lede).toBeLessThan(log)
+  expect(log).toBeLessThan(groupsEnd)
+  expect(groupsEnd).toBeLessThanOrEqual(score)
   expect(await motion(card)).toEqual({ animations: 0, named: 0, smil: 0 })
 })
 

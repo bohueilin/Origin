@@ -55,3 +55,13 @@ export async function getMyRole(): Promise<RoleResult> {
 export function isStaff(r: Role): boolean {
   return r === 'admin' || r === 'super_admin'
 }
+
+/**
+ * Who may hold a session in the owner-only console, decided by the server's role answer, not
+ * by an address in client code: super_admin is admitted, any other answer is refused, and a
+ * failed lookup is neither (the account is not admitted and not signed out).
+ */
+export function sessionVerdict(r: RoleResult): 'live' | 'denied' | 'unconfirmed' {
+  if (!r.ok) return 'unconfirmed'
+  return r.role === 'super_admin' ? 'live' : 'denied'
+}

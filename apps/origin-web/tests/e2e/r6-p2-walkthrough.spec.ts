@@ -252,7 +252,6 @@ test('release 6 phase 2: the five-column stage strip starts where it fits, at 11
 
 for (const [width, height] of [[1919, 998], [1280, 720], [375, 812]] as const) test(`release 6 phase 2: at ${width} every stage fills one panel height, and the bar never moves`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
-  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width, height })
   await page.goto('/', { waitUntil: 'load' })

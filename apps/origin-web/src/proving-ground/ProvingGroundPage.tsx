@@ -5,7 +5,7 @@
 // type → terminal outcomes are sealed as synthetic signed evidence that
 // re-verifies on /verify. Placements are DESCRIPTIVE — they
 // drive the animation, never the verdict (the oracle scores geometry + policy).
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '../shared/product-workspace.css'
 import { ReflectAlign } from '../components/ReflectAlign'
 import { MultiRobotSim } from '../components/MultiRobotSim'
@@ -45,6 +45,10 @@ export function ProvingGroundPage() {
   const [signing, setSigning] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
+  const signRef = useRef<HTMLButtonElement | null>(null)
+  const downloadRef = useRef<HTMLButtonElement | null>(null)
+  // Set when signing ends with focus still on Sign; Download takes it once it has rendered.
+  const focusDownload = useRef(false)
   // The tick the shown view last reported (each view reports a tick it comes to show, by a
   // press, by playing or by a changed floor). Switching between 2D and 3D opens the other view
   // on it. With none reported, each view opens on its own default.
@@ -66,6 +70,11 @@ export function ProvingGroundPage() {
   // A signature is displayed only beside the exact evaluated input it seals,
   // including when the visitor edits the floor while Web Crypto is still busy.
   const sigil = signedEvidence?.inputDigest === inputDigest ? signedEvidence : null
+  useEffect(() => {
+    if (!sigil || !focusDownload.current) return
+    focusDownload.current = false
+    downloadRef.current?.focus()
+  }, [sigil])
   const uniformVerdict = episodes.every((e) => e.evaluation.verdict === episodes[0]?.evaluation.verdict)
 
   const approve = (f: FrozenWorkflow) => {
@@ -75,13 +84,18 @@ export function ProvingGroundPage() {
   }
 
   const signEvaluation = async () => {
+    // aria-disabled, not disabled, keeps focus on the button: a press that cannot sign ends here.
+    if (signing || (!frozen && !snapshot)) return
     setSigning(true)
     setSignError(null)
     try {
       const payload = { ...digestInput, receipt_digest: sha256(canonical(digestInput)) }
       const kp = await generateSigningKey()
       const s = await signSigil(payload, kp, { issuer: 'origin-proving-ground', kind: 'synthetic-floor-evaluation' })
-      setSigil({ thumb: await keyThumbprint(s.pubkey_jwk), obj: s, inputDigest })
+      const thumb = await keyThumbprint(s.pubkey_jwk)
+      // The button gives way to Download; focus follows only if it is still on the button.
+      focusDownload.current = document.activeElement === signRef.current
+      setSigil({ thumb, obj: s, inputDigest })
     } catch (e) {
       setSignError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -180,11 +194,11 @@ export function ProvingGroundPage() {
 
         <div className="pg-evidence">
           {!sigil
-            ? <button className="btn btn--primary btn--sm" onClick={signEvaluation} disabled={signing || (!frozen && !snapshot)} aria-busy={signing}>
+            ? <button ref={signRef} className="btn btn--primary btn--sm" onClick={signEvaluation} aria-disabled={signing || (!frozen && !snapshot) || undefined} aria-busy={signing}>
                 {signing ? 'Signing this floor…' : 'Sign synthetic floor evidence'}
               </button>
             : <>
-                <button className="btn btn--ghost btn--sm" onClick={download}>Download signed floor evidence</button>
+                <button ref={downloadRef} className="btn btn--ghost btn--sm" onClick={download}>Download signed floor evidence</button>
                 <a className="btn btn--ghost btn--sm" href={verifyHref(sigil.obj)}>Re-verify it on /verify →</a>
                 <span className="pg-thumb">signed · synthetic floor evidence · key {sigil.thumb.slice(0, 10)}…</span>
               </>}

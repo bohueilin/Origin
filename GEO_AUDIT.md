@@ -1,14 +1,16 @@
 # Origin GEO audit — iteration 1 baseline
 
+> **Historical baseline (July 2026); not binding.** Current decisions: [docs/design/2026-11-12-site-pass-decisions.md](docs/design/2026-11-12-site-pass-decisions.md). Notes marked *Since then* correct statements that are no longer true.
+
 Scope: checked-in public Origin Web source, inspected 2026-07-17. The repository is the source of truth; no live-site or external-index claims were made.
 
 ## Executive summary
 
-Origin's public source already provides a strong crawler-readable entity definition, honest prototype/private-pilot boundaries, and independently re-verifiable sandbox evidence. The highest-priority retrieval risk is that the implemented synthetic reference check and the broader runtime-enforcement architecture can be flattened into one maturity claim when content is retrieved out of context. The next 30 days should first make the existing verify journey deterministic and self-contained, then publish a source-backed mode comparison, and only then align protected metadata and crawler policy after explicit human authorization. No source supports claims of production deployment, customer adoption, certification, reviewer acceptance, indexing, ranking, or citation performance.
+Origin's public source already provides a strong crawler-readable entity definition, honest prototype/private-pilot boundaries, and independently re-verifiable sandbox evidence. *Since then: the home page states "No design partner, no pilot, no paying user — today."* The highest-priority retrieval risk is that the implemented synthetic reference check and the broader runtime-enforcement architecture can be flattened into one maturity claim when content is retrieved out of context. The next 30 days should first make the existing verify journey deterministic and self-contained, then publish a source-backed mode comparison, and only then align protected metadata and crawler policy after explicit human authorization. No source supports claims of production deployment, customer adoption, certification, reviewer acceptance, indexing, ranking, or citation performance.
 
 ## Baseline
 
-- Primary homepage: `/`, statically authored in `apps/origin-web/index.html`. Its title, description, one H1, buyer statement, prototype/private-pilot qualifier, canonical thesis, and JSON-LD are crawler-readable before JavaScript.
+- Primary homepage: `/`, statically authored in `apps/origin-web/index.html`. Its title, description, one H1, buyer statement, prototype/private-pilot qualifier, canonical thesis, and JSON-LD are crawler-readable before JavaScript. *Since then: the home page has no pilot qualifier; it states "No design partner, no pilot, no paying user — today."*
 - Primary product journey: `/` → `/reference-check` → download attestation → `/verify`. Route mapping and build inputs are in `apps/origin-web/vite.config.ts`; local route coverage is in `apps/origin-web/tests/e2e/smoke.spec.ts`.
 - Strongest proof: `/proof#tr-a002` links a 12-event machine-emitted sandbox trace at `/proof/tr-a002.json`; `apps/origin-web/scripts/verify-tr-a002.mjs` independently recomputes its SHA-256 chain. `/security` and `/verify` expose browser-side verifier demonstrations.
 - Crawl surfaces: `apps/origin-web/public/robots.txt` allows standards-compliant crawling and points to the sitemap; `public/sitemap.xml` covers the primary routes; `public/llms.txt` supplies an Origin-specific summary and evidence links. `llms.txt` is supplemental, not authoritative HTML.
@@ -27,7 +29,7 @@ Origin's public source already provides a strong crawler-readable entity definit
 
 Iteration 3 de-orphans the explainer from the product journey with a visible link in the modifiable React surface at `src/reference-check/ReferenceCheckPage.tsx`. The page also carries claim-minimal `TechArticle` JSON-LD whose headline, description, and URL match visible content and the canonical URL. `apps/origin-web/tests/e2e/smoke.spec.ts` parses the JSON-LD, enforces semantic invariants and unsupported-claim omissions, and checks that the source link is visible and resolves. The page is now included in the serious/critical WCAG A/AA e2e scan.
 
-All existing public HTML entries and `public/sitemap.xml` remain byte-preserved. After human authorization, add a visible `/reference-check-vs-runtime` link to one primary footer/navigation surface and add its canonical URL to the sitemap; until then the route is discoverable from `/reference-check` but absent from protected global navigation and sitemap coverage.
+All existing public HTML entries and `public/sitemap.xml` remain byte-preserved. After human authorization, add a visible `/reference-check-vs-runtime` link to one primary footer/navigation surface and add its canonical URL to the sitemap; until then the route is discoverable from `/reference-check` but absent from protected global navigation and sitemap coverage. *Since then: `/reference-check-vs-runtime` is in `public/sitemap.xml` and in the footer of 12 other pages.*
 
 ## Required gap summary
 
@@ -41,8 +43,8 @@ All existing public HTML entries and `public/sitemap.xml` remain byte-preserved.
 Repository guidance requires deploy-critical Origin Web HTML, metadata, `robots.txt`, and sitemap files to remain byte-for-byte unchanged. No such file was edited. A future human-authorized change should:
 
 1. Add visible “reference check vs runtime gate” copy matching JSON-LD descriptions on the homepage.
-2. Review the placeholder organization email explicitly identified in the homepage JSON-LD comment before publishing any replacement.
-3. Decide crawler policy separately for search/retrieval, user-triggered fetchers, and training crawlers; do not infer consent from the current `User-agent: *` rule.
+2. Review the placeholder organization email explicitly identified in the homepage JSON-LD comment before publishing any replacement. *Since then: that comment reads "Contact remains the founder's deliverable inbox."; there is no placeholder email.*
+3. Decide crawler policy separately for search/retrieval, user-triggered fetchers, and training crawlers; do not infer consent from the current `User-agent: *` rule. *Since then: crawler policy is the owner's decision; when it is made it is recorded in the current decision record, not here. This file does not describe it.*
 
 ## Next three slices
 

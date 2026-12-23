@@ -14,9 +14,9 @@ export const orderDinner: ScenarioSpec = {
   title: 'Treat the Team',
   tagline: 'The agent can never move your money freely — but it CAN make one capped, approved buy.',
   tools: [
-    { name: 'Context', use: 'who is shipping late tonight' },
-    { name: 'DoorDash', use: 'pick a $15 gift card' },
-    { name: 'Snaplii', use: 'broker the one-shot charge', approval: true, cap: 'snaplii.purchase', doneLabel: '✓ bought' },
+    { name: 'Context', category: 'Context', use: 'who is shipping late tonight' },
+    { name: 'DoorDash', category: 'Gift cards', use: 'pick a $15 gift card' },
+    { name: 'Snaplii', category: 'Payment broker', use: 'broker the one-shot charge', approval: true, cap: 'snaplii.purchase', doneLabel: '✓ bought' },
   ],
   prompt:
     'The team is grinding late on the demo. Buy them a $15 DoorDash gift card so they can order dinner — but I want to approve the actual charge.',

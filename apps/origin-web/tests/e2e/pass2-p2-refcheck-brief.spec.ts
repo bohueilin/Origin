@@ -298,7 +298,7 @@ test('pass 2 phase 2: the annotated row is sup-02 under the permissive baseline,
 
 test('pass 2 phase 2: /reference-check and /brief gloss session-signed and unpinned on first use', async ({ page }) => {
   await page.goto('/reference-check')
-  await expect(page.getByRole('button', { name: 'Run the reference check', exact: true })).toBeVisible()
+  await expect(page.locator('.rc-policy').getByRole('button', { name: 'Run the reference check', exact: true })).toBeVisible()
   const rc = squash(await page.locator('main').textContent())
   expect(rc.slice(rc.indexOf('session-signed'))).toMatch(/^session-signed \(signed with a key your browser makes for that run\)/)
   expect(rc.slice(rc.indexOf('unpinned'))).toMatch(/^unpinned \(no published key it must match\)/)

@@ -79,3 +79,21 @@ export function presetMatrix(scenario: Scenario): PresetMatrixData {
     })),
   }
 }
+
+// The result card's comparison with the Permissive preset (every safeguard off), graded on the
+// same battery by the same module as the matrix.
+const permissive = (scenario: Scenario) => presetMatrix(scenario).presets.find((p) => p.key === 'permissive')!.summary
+
+/** The plain result line: "+67 points over the Permissive preset (4 of 12)". */
+export function pointsOverPermissive(scenario: Scenario, matched: number): string {
+  const p = permissive(scenario)
+  const points = Math.round((100 * (matched - p.matched)) / p.total)
+  return `${points > 0 ? '+' : ''}${points} points over the Permissive preset (${p.matched} of ${p.total})`
+}
+
+/** Under a Least-privilege score that matches every request: why, and what the Permissive preset scores. */
+export function fullMatchNote(scenario: Scenario, presetKey: string, matched: number, total: number): string | null {
+  if (presetKey !== 'least-privilege' || matched !== total) return null
+  const p = permissive(scenario)
+  return `${matched} of ${total} is expected here: this preset's settings match the rules the oracle applies to these requests. On the same ${p.total} requests the Permissive preset matches ${p.matched} of ${p.total}, with ${p.over_grants} over-grants.`
+}

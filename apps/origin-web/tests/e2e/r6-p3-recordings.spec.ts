@@ -86,7 +86,7 @@ for (const [route, shot, claim] of RECORDINGS) {
     await expect(detail).toBeHidden()
     expect(squash(await detail.textContent()).startsWith(`Recorded ${DATE} on originphysicalai.com (${COMMIT}), using synthetic demo data.`)).toBe(true)
     await expect(detail).toContainText(claim)
-    await expect(details.locator('small')).toContainText(/^Duration \d:\d\d\. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it\. The run is one continuous take\. Each recording is pinned to the commit it was recorded at \(965215b\)\. Recording method and provenance\.$/)
+    await expect(details.locator('small')).toContainText(/^Duration \d+ s\. No audio\. A cursor dot and the corner label are overlaid; the captions show under the picture, not in it\. The run is one continuous take\. Each recording is pinned to the commit it was recorded at \(965215b\)\. Recording method and provenance\.$/)
     // Release 8 (W10): no claim about what later releases do.
     await expect(details.locator('small')).not.toContainText('do not alter')
     // Nothing of the provenance sits outside the bar and the disclosure.

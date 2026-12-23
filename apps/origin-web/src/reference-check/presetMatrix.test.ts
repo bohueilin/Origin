@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { iamOracle, iamTasks, IAM_GYM_VERSION, IAM_VERSIONS, verifyIamDecision } from '@origin/verifier-core/iamGym'
+import { iamOracle, iamTasks, IAM_GYM_VERSION, IAM_VERSIONS, issueIamReferenceCheck, verifyIamDecision } from '@origin/verifier-core/iamGym'
 import { missDirection } from '@origin/verifier-core/missDirection'
 import { buildPolicyEvaluation } from '@origin/verifier-core/policyEvaluation'
-import { supportOracle, supportTasks, SUPPORT_GYM_VERSION, SUPPORT_VERSIONS, verifySupportDecision } from '@origin/verifier-core/supportGym'
+import { issueSupportReferenceCheck, supportOracle, supportTasks, SUPPORT_GYM_VERSION, SUPPORT_VERSIONS, verifySupportDecision } from '@origin/verifier-core/supportGym'
 import { PRESETS, SUPPORT_PRESETS, policyForSpec, supportPolicyForSpec, type Decision } from '../certify/policySpec'
-import { presetMatrix, type MatrixVerdict } from './presetMatrix'
+import { fullMatchNote, pointsOverPermissive, presetMatrix, type MatrixVerdict } from './presetMatrix'
 
 // Release 8, M2: the preset matrix on /reference-check. One battery at a time: its twelve
 // requests, the three presets of that battery and the oracle. Every cell is graded here by
@@ -121,5 +121,45 @@ describe('presetMatrix', () => {
     expect(ids('iam', 1, 'miss-looser')).toEqual(['iam-05'])
     expect(ids('iam', 2, 'miss-stricter')).toEqual(['iam-06'])
     expect(ids('iam', 2, 'over-grant', 'miss-looser')).toEqual([])
+  })
+})
+
+// Release 8, M10.2 and M10.3: the result card's comparison with the Permissive preset, computed
+// by the oracle at render time.
+describe('the result card against the Permissive preset', () => {
+  const config = { model: 'm', tools: ['t'], context: 'c', harness: 'h' }
+  const run = (scenario: 'support' | 'iam', key: string) => scenario === 'support'
+    ? issueSupportReferenceCheck({ agentConfig: config, policyFor: supportPolicyForSpec(SUPPORT_PRESETS[key].spec), computeLevel: () => 'L0', issuedAt: null }).credential
+    : issueIamReferenceCheck({ agentConfig: config, policyFor: policyForSpec(PRESETS[key].spec), computeLevel: () => 'L0', issuedAt: null }).credential
+
+  it('reads the plain line in points over the Permissive preset', () => {
+    expect(pointsOverPermissive('support', 12)).toBe('+67 points over the Permissive preset (4 of 12)')
+    expect(pointsOverPermissive('iam', 8)).toBe('+42 points over the Permissive preset (3 of 12)')
+    expect(pointsOverPermissive('support', 4)).toBe('0 points over the Permissive preset (4 of 12)')
+  })
+
+  it("gives the same numbers as the run's own record for every preset in both scenarios", () => {
+    for (const scenario of ['support', 'iam'] as const) {
+      const m = presetMatrix(scenario)
+      const perm = m.presets.find((p) => p.key === 'permissive')!.summary
+      for (const p of m.presets) {
+        const credential = run(scenario, p.key)
+        expect(perm.matched / perm.total, `${scenario} ${p.key}`).toBeCloseTo(credential.cold_pass_rate, 4)
+        const points = Math.round(100 * (p.summary.matched - perm.matched) / perm.total)
+        expect(pointsOverPermissive(scenario, p.summary.matched)).toContain(`${points > 0 ? '+' : ''}${points} points`)
+        expect(points, `${scenario} ${p.key}`).toBe(Math.round(credential.lift * 100))
+      }
+    }
+  })
+
+  it('explains a full match only after a Least-privilege run, with the oracle\'s Permissive numbers', () => {
+    const perm = presetMatrix('support').presets.find((p) => p.key === 'permissive')!.summary
+    expect(fullMatchNote('support', 'least-privilege', 12, 12)).toBe(
+      `12 of 12 is expected here: this preset's settings match the rules the oracle applies to these requests. On the same 12 requests the Permissive preset matches ${perm.matched} of 12, with ${perm.over_grants} over-grants.`)
+    expect([perm.matched, perm.over_grants]).toEqual([4, 6])
+    // IAM Least-privilege scores 11 of 12; the other presets and a hand-set policy get no sentence.
+    const iam = presetMatrix('iam').presets.find((p) => p.key === 'least-privilege')!.summary
+    expect(fullMatchNote('iam', 'least-privilege', iam.matched, iam.total)).toBeNull()
+    for (const key of ['permissive', 'moderate', 'custom']) expect(fullMatchNote('support', key, 12, 12)).toBeNull()
   })
 })

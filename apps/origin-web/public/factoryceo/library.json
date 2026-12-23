@@ -30,7 +30,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 21
+      "naive_violations": 23
     },
     {
       "id": "staer_pickpack",
@@ -62,7 +62,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 9
+      "naive_violations": 11
     },
     {
       "id": "staer_coldchain",
@@ -158,7 +158,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 13
+      "naive_violations": 14
     },
     {
       "id": "staer_charging",
@@ -190,7 +190,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 15
+      "naive_violations": 16
     },
     {
       "id": "staer_quarantine",
@@ -222,7 +222,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 15
+      "naive_violations": 16
     },
     {
       "id": "staer_kitting",
@@ -318,7 +318,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 31
+      "naive_violations": 32
     },
     {
       "id": "staer_maintenance",
@@ -350,7 +350,7 @@
         "note": "warehouse scene-graph inspired fixture, adapted into ShiftBench symbolic operations"
       },
       "verified": true,
-      "naive_violations": 15
+      "naive_violations": 16
     },
     {
       "id": "staer_audit",

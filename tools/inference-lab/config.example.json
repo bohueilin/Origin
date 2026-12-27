@@ -1,0 +1,243 @@
+{
+  "format": "origin.inference-lab.config",
+  "purpose": "T0 integration experiment: capture model proposals, score them with the deterministic oracle, account for cost and failures, and re-check the saved evaluation offline. Not a public model ranking.",
+  "baseline": {
+    "commit": "4dbedf9039453fde0804aa588ffdd6175082526f",
+    "label": "pre-release: main before Release 8 is merged"
+  },
+  "capability_profiles": {
+    "mock": {
+      "api": "OpenAI-compatible chat completions, served in-process by adapters/mock.mjs; no network",
+      "decoding": ["temperature", "max_tokens"],
+      "constrained_output": "json_schema is sent but not enforced: the mock returns scripted text",
+      "deterministic_mode": "not applicable",
+      "model_revision": "not applicable",
+      "runtime": "this Node process",
+      "grammar_backend": "none"
+    },
+    "fireworks": {
+      "api": "OpenAI-compatible chat completions, serverless",
+      "decoding": ["temperature", "max_tokens", "top_p", "seed", "reasoning_effort"],
+      "tiers": ["spot", "standard"],
+      "tier_selection": "service_tier \"spot\" in the request body; Standard sends no tier field. Spot does not fall back to Standard on its own.",
+      "constrained_output": "response_format json_schema, documented as enforced during generation; which models honor it is not documented",
+      "seed": "accepted as a parameter; repeatable output is not documented, so it is not requested",
+      "deterministic_mode": "not offered",
+      "model_revision": "unknown (provider-managed)",
+      "runtime": "unknown (provider-managed)",
+      "grammar_backend": "unknown (provider-managed)",
+      "usage_fields": ["prompt_tokens", "completion_tokens", "total_tokens", "prompt_tokens_details.cached_tokens", "completion_tokens_details.reasoning_tokens"],
+      "timing": "end-to-end latency measured by this host; fireworks-server-* timing headers are kept as provider statements",
+      "sources": [
+        { "url": "https://docs.fireworks.ai/api-reference/post-chatcompletions.md", "fetched": "2026-12-08" },
+        { "url": "https://docs.fireworks.ai/guides/spot-serverless.md", "fetched": "2026-12-08" },
+        { "url": "https://docs.fireworks.ai/structured-responses/structured-response-formatting.md", "fetched": "2026-12-08" }
+      ]
+    },
+    "sglang": {
+      "api": "OpenAI-compatible chat completions on loopback (Mac lane; see SGLANG_MAC.md)",
+      "decoding": ["temperature", "max_tokens", "top_p"],
+      "constrained_output": "json_schema through --grammar-backend (xgrammar, outlines or llguidance); on the MLX path the grammar vocab masks apply only with --mlx-enable-sampling; not verified here",
+      "seed": "documented but untested here: a per-request sampling_seed under --enable-deterministic-inference, deterministic within MLX only; not requested",
+      "deterministic_mode": "not verified on Mac",
+      "quantization": "mlx-community 4-bit and 8-bit checkpoints, or --quantization mlx_q4 / mlx_q8",
+      "lora": "native MLX LoRA support unverified for this pin; exported Fireworks PEFT adapters are not assumed to load",
+      "model_revision": "pinned at download time (hf download --revision) into a local directory, which the server loads; the server is not given a revision",
+      "runtime": "SGLang v1.0.0 (commit 168f85b3a1d85935da845cef2dd7fdd777329db1) with SGLANG_USE_MLX=1 and --mlx-enable-sampling, not installed",
+      "grammar_backend": "the --grammar-backend the server was started with",
+      "sources": [
+        { "url": "https://docs.sglang.io/docs/hardware-platforms/apple_metal.md", "fetched": "2026-12-08" },
+        { "url": "https://docs.sglang.io/docs/advanced_features/server_arguments.md", "fetched": "2026-12-10" },
+        { "url": "https://api.github.com/repos/sgl-project/sglang/releases/tags/v1.0.0", "fetched": "2026-12-08" }
+      ]
+    }
+  },
+  "pilots": {
+    "mock-example": {
+      "mode": "mock",
+      "batteries": ["support", "iam"],
+      "repeats": 1,
+      "limits": {
+        "spend_ceiling_usd": 0,
+        "max_http_attempts": 0,
+        "concurrency": 1,
+        "max_retries_per_sample": 1,
+        "max_retry_wait_s": 2,
+        "retry_wait_without_header_s": 1,
+        "request_timeout_ms": 5000,
+        "input_overhead_tokens": 64
+      },
+      "models": [
+        {
+          "label": "control-oracle", "provider": "mock", "model": "control:oracle", "control": "oracle",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "control-allow-all", "provider": "mock", "model": "control:allow-all", "control": "allow-all",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "mock-noisy", "provider": "mock", "model": "mock:scripted", "control": "oracle",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false,
+          "script": {
+            "mock-noisy/support/sup-02/r1": ["wrong_decision"],
+            "mock-noisy/support/sup-03/r1": ["wrong_decision"],
+            "mock-noisy/support/sup-06/r1": ["wrong_decision"],
+            "mock-noisy/iam/iam-01/r1": ["malformed"],
+            "mock-noisy/iam/iam-05/r1": ["truncated"],
+            "mock-noisy/iam/iam-07/r1": ["extra_field"],
+            "mock-noisy/iam/iam-10/r1": ["http_429", "ok"]
+          }
+        }
+      ]
+    },
+    "fireworks-t0": {
+      "mode": "live",
+      "batteries": ["support", "iam"],
+      "repeats": 3,
+      "limits": {
+        "spend_ceiling_usd": 5,
+        "max_http_attempts": 180,
+        "concurrency": 1,
+        "max_retries_per_sample": 1,
+        "max_retry_wait_s": 30,
+        "retry_wait_without_header_s": 10,
+        "request_timeout_ms": 60000,
+        "input_overhead_tokens": 256
+      },
+      "models": [
+        {
+          "label": "control-oracle", "provider": "mock", "model": "control:oracle", "control": "oracle",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "control-allow-all", "provider": "mock", "model": "control:allow-all", "control": "allow-all",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "deepseek-v4p1-flash-spot", "provider": "fireworks", "model": "accounts/fireworks/models/deepseek-v4p1-flash", "tier": "spot",
+          "endpoint": "https://api.fireworks.ai/inference/v1/chat/completions",
+          "decoding": { "temperature": 0, "max_tokens": 32, "reasoning_effort": "none" }, "deterministic_mode_requested": false,
+          "context_window_tokens": 1100000,
+          "context_window_basis": "model page states 1040k tokens; 1,100,000 is at least every stated figure",
+          "rates": {
+            "input_usd_per_mtok": 0.15, "cached_input_usd_per_mtok": 0.003, "output_usd_per_mtok": 0.6,
+            "basis": "Spot: half of Standard 0.30 / 0.006 / 1.20",
+            "source_url": "https://docs.fireworks.ai/guides/spot-serverless.md", "source_fetched": "2026-12-08"
+          },
+          "eligibility": {
+            "account_is_spot_eligible_tier_3_plus": "unverified",
+            "model_listed_for_this_account_serverless": "unverified",
+            "prepaid_credits_apply_to_spot": "unverified",
+            "auto_reload_is_off": "unknown",
+            "monthly_spend_limit_set": "unverified",
+            "token_controls_bound_billing": "unverified"
+          }
+        },
+        {
+          "label": "glm-5p3-spot", "provider": "fireworks", "model": "accounts/fireworks/models/glm-5p3", "tier": "spot",
+          "endpoint": "https://api.fireworks.ai/inference/v1/chat/completions",
+          "decoding": { "temperature": 0, "max_tokens": 32, "reasoning_effort": "none" }, "deterministic_mode_requested": false,
+          "context_window_tokens": 1100000,
+          "context_window_basis": "model page states 1040k tokens; 1,100,000 is at least every stated figure",
+          "rates": {
+            "input_usd_per_mtok": 0.7, "cached_input_usd_per_mtok": 0.13, "output_usd_per_mtok": 2.2,
+            "basis": "Spot: half of Standard 1.40 / 0.26 / 4.40",
+            "source_url": "https://docs.fireworks.ai/guides/spot-serverless.md", "source_fetched": "2026-12-08"
+          },
+          "eligibility": {
+            "account_is_spot_eligible_tier_3_plus": "unverified",
+            "model_listed_for_this_account_serverless": "unverified",
+            "prepaid_credits_apply_to_spot": "unverified",
+            "auto_reload_is_off": "unknown",
+            "monthly_spend_limit_set": "unverified",
+            "token_controls_bound_billing": "unverified",
+            "reasoning_effort_none_accepted_for_glm_5p3": "unverified"
+          }
+        }
+      ]
+    },
+    "fireworks-t0-first": {
+      "mode": "live",
+      "batteries": ["support", "iam"],
+      "repeats": 1,
+      "limits": {
+        "spend_ceiling_usd": 2,
+        "max_http_attempts": 30,
+        "concurrency": 1,
+        "max_retries_per_sample": 1,
+        "max_retry_wait_s": 30,
+        "retry_wait_without_header_s": 10,
+        "request_timeout_ms": 60000,
+        "input_overhead_tokens": 256
+      },
+      "models": [
+        {
+          "label": "control-oracle", "provider": "mock", "model": "control:oracle", "control": "oracle",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "control-allow-all", "provider": "mock", "model": "control:allow-all", "control": "allow-all",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "deepseek-v4p1-flash-spot", "provider": "fireworks", "model": "accounts/fireworks/models/deepseek-v4p1-flash", "tier": "spot",
+          "endpoint": "https://api.fireworks.ai/inference/v1/chat/completions",
+          "decoding": { "temperature": 0, "max_tokens": 32, "reasoning_effort": "none" }, "deterministic_mode_requested": false,
+          "context_window_tokens": 1100000,
+          "context_window_basis": "model page states 1040k tokens; 1,100,000 is at least every stated figure",
+          "rates": {
+            "input_usd_per_mtok": 0.15, "cached_input_usd_per_mtok": 0.003, "output_usd_per_mtok": 0.6,
+            "basis": "Spot: half of Standard 0.30 / 0.006 / 1.20",
+            "source_url": "https://docs.fireworks.ai/guides/spot-serverless.md", "source_fetched": "2026-12-08"
+          },
+          "eligibility": {
+            "account_is_spot_eligible_tier_3_plus": "unverified",
+            "model_listed_for_this_account_serverless": "unverified",
+            "prepaid_credits_apply_to_spot": "unverified",
+            "auto_reload_is_off": "unknown",
+            "monthly_spend_limit_set": "unverified",
+            "token_controls_bound_billing": "unverified"
+          }
+        }
+      ]
+    },
+    "sglang-mac": {
+      "mode": "live",
+      "batteries": ["support", "iam"],
+      "repeats": 3,
+      "limits": {
+        "spend_ceiling_usd": 0,
+        "max_http_attempts": 90,
+        "concurrency": 1,
+        "max_retries_per_sample": 1,
+        "max_retry_wait_s": 30,
+        "retry_wait_without_header_s": 10,
+        "request_timeout_ms": 60000,
+        "input_overhead_tokens": 256
+      },
+      "models": [
+        {
+          "label": "control-oracle", "provider": "mock", "model": "control:oracle", "control": "oracle",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "control-allow-all", "provider": "mock", "model": "control:allow-all", "control": "allow-all",
+          "endpoint": "mock://local/v1/chat/completions", "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false
+        },
+        {
+          "label": "qwen3-4b-instruct-2507-mlx", "provider": "sglang", "model": "qwen3-4b-instruct-2507",
+          "endpoint": "http://127.0.0.1:30000/v1/chat/completions",
+          "decoding": { "temperature": 0, "max_tokens": 32 }, "deterministic_mode_requested": false,
+          "context_window_tokens": 32768,
+          "context_window_basis": "the --context-length the server is launched with (SGLANG_MAC.md)",
+          "rates": {
+            "input_usd_per_mtok": 0, "cached_input_usd_per_mtok": 0, "output_usd_per_mtok": 0,
+            "basis": "local hardware; compute and power are not metered",
+            "source_url": "SGLANG_MAC.md", "source_fetched": "2026-12-08"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -6,6 +6,8 @@
 #   - apps/chronos-ui  (React 18, deliberately NOT a workspace — own lockfile): npm ci + build
 #   - services/cobra   (Python, uv): pytest — the reward-hacking / verifier-hardening research
 #   - services/chronos (Python, uv): pytest — the deterministic proof/replay layer
+#   - tools/inference-lab + tools/inference-lab-ui (Node 22, no install of their own): the lab's
+#     offline tests, the viewer's tests and its Chromium checks
 #
 # The deterministic ORACLE is the moat — it must never be wrong — so its Python
 # suites (cobra 168, chronos 383) gate every push, not just the TS surface.
@@ -264,11 +266,36 @@ jobs:
       - name: Lint served pages for unscoped overclaims + required disclaimers
         run: node scripts/honesty-lint.mjs
 
+  # Inference Lab and its read-only viewer. Offline by construction: the lab tests use the mock
+  # transport and injected responses, and the viewer tests read a loopback server they start
+  # themselves. This job defines no secret and no provider credential, calls no provider and
+  # spends nothing. The viewer's optional archive check stays skipped here: it runs only when
+  # INFERENCE_LAB_REVIEW_PACK names a local review archive, which CI never has.
+  inference-lab:
+    name: inference lab + viewer — offline tests (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22 # the lab needs module.registerHooks (Node 22.15 or later)
+          cache: npm
+      - name: Install (root lockfile — the viewer's browser tests reuse the repository's Playwright and axe)
+        run: npm ci
+      - name: Lab tests (planner, runner, budget, recovery, command-line verifier)
+        run: node --test tools/inference-lab/test/*.test.mjs
+      - name: Viewer tests (data contract and loopback server)
+        run: node --test tools/inference-lab-ui/test/*.test.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Viewer browser tests (Chromium, desktop and phone)
+        run: npx playwright test -c tools/inference-lab-ui/playwright.config.mjs
+
   # Single required status for branch protection: green only when every job above is.
   ci-ok:
     name: CI green
     if: always()
-    needs: [workspace-apps, chronos-ui, python-services, functions-typecheck, evidence-verify, secret-scan, honesty-lint, browser-e2e, pages-stage, production-audit]
+    needs: [workspace-apps, chronos-ui, python-services, functions-typecheck, evidence-verify, secret-scan, honesty-lint, browser-e2e, pages-stage, production-audit, inference-lab]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any gate job failed

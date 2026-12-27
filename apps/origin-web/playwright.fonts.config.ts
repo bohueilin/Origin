@@ -28,7 +28,7 @@ if (font.key === 'dejavu') findDejaVuSans()
 const SPECS = [
   // the homepage: hero, five-stage walkthrough and its tab strip, recordings
   'r6-p2-hero', 'pass2-p2-home', 'r6-p2-walkthrough', 'r7-home-walkthrough', 'pass2-followup-home',
-  'pass2-recordings-home',
+  'pass2-recordings-home', 'investor-first-release',
   // the tool pages' heroes, /verify, /reference-check, /over-grant and /security
   'r6-p2-tool-heroes-a', 'r6-p2-tool-heroes-b', 'pass2-p2-verify', 'pass2-p2-refcheck-brief',
   'pass2-p2-overgrant-security', 'delegation-reflow',

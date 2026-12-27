@@ -179,7 +179,7 @@ test('@foundry-local consent gates the local-demo chooser without submitting', a
 
 test('/verify bundled reference check completes VALID → tampered → VOID → reset', async ({ page }) => {
   await page.goto('/verify')
-  const example = page.getByRole('button', { name: 'Synthetic sandbox reference check' })
+  const example = page.getByRole('button', { name: 'Legacy sandbox credential (unsigned)' })
   await expect(example).toHaveAttribute('aria-pressed', 'false')
   await example.click()
   await expect(example).toHaveAttribute('aria-pressed', 'true')
@@ -199,7 +199,7 @@ test('/verify bundled reference check completes VALID → tampered → VOID → 
 
 test('/verify clears selected-example state after a manual edit', async ({ page }) => {
   await page.goto('/verify')
-  const example = page.getByRole('button', { name: 'Synthetic sandbox reference check' })
+  const example = page.getByRole('button', { name: 'Legacy sandbox credential (unsigned)' })
   await example.click()
   await expect(example).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Artifact JSON').pressSequentially(' ')
@@ -327,9 +327,11 @@ test('reference-check versus runtime explainer is discoverable from home and sit
 })
 
 test('key routes are served (brief, trust, llms, legal)', async ({ page }) => {
-  for (const path of ['/brief.html', '/trust.html', '/llms.txt', '/legal/privacy-policy.html', '/legal/terms-of-service.html']) {
+  for (const path of ['/brief.html', '/specimen-report.html', '/trust.html', '/llms.txt', '/legal/privacy-policy.html', '/legal/terms-of-service.html']) {
     const res = await page.request.get(path)
     expect(res.status(), path).toBe(200)
+    // The dev server answers 200 for any path, so the new page also names itself.
+    if (path === '/specimen-report.html') expect(await res.text(), path).toContain('<link rel="canonical" href="https://originphysicalai.com/specimen-report"')
   }
 })
 
@@ -917,7 +919,7 @@ test('wave 3: home demo panel 3 counts over-grants on their own and names no tie
   await page.locator('#demo-tab-3').click()
   const panel = page.locator('#demo-panel-3')
   await expect(panel).toContainText('Over-grants are counted on their own; matches elsewhere do not offset them.')
-  await expect(panel.locator('.demo__readout')).toHaveText('oracle · FAR · FRR · over-grants EVALUATION RESULT')
+  await expect(panel.locator('.demo__readout')).toHaveText('oracle · misses · over-grants EVALUATION RESULT')
   await expect(panel).not.toContainText(/\bL0\b|catastrophic cap/)
 })
 
@@ -928,7 +930,7 @@ test('wave 3: home demo panel 3 counts over-grants on their own and names no tie
 
 test('wave 4a: home sub-heading, #problem comparison and the fold at 375x812', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.hero__lede')).toHaveText("See which of 12 fixed synthetic requests a selected agent policy allows, denies or escalates, graded by deterministic code against Origin's answer key, not a model. The record, signed by a key your browser makes for that run, states the result, and your reviewer can re-run the grading in their own browser.")
+  await expect(page.locator('.hero__lede')).toHaveText("See where an example policy disagrees with Origin's answer key on 12 fixed synthetic requests. Deterministic code grades it, not a model, and your reviewer can re-run the grading in their own browser.")
   await expect(page.locator('.cin-intro__links').getByRole('link', { name: 'What works today vs. proposed' })).toHaveAttribute('href', '/reference-check-vs-runtime')
   const problem = page.locator('#problem')
   await expect(problem.locator('.cin-small')).toBeVisible()

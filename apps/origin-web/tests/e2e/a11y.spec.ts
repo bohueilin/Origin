@@ -10,6 +10,7 @@ const PAGES: Array<[string, string]> = [
   ['console', '/app.html'],
   ['proof', '/proof.html'],
   ['brief', '/brief.html'],
+  ['specimen-report', '/specimen-report.html'],
   ['trust', '/trust.html'],
   ['security', '/security.html'],
   ['labs', '/labs.html'],

@@ -30,7 +30,7 @@ import { Pill } from './ReportPill'
 import { TamperInspector } from './TamperInspector'
 
 const EXAMPLES: Array<{ kind: ExampleKind; label: string }> = [
-  { kind: 'reference', label: 'Synthetic sandbox reference check' },
+  { kind: 'reference', label: 'Legacy sandbox credential (unsigned)' },
   { kind: 'action-run', label: 'Signed browser policy evaluation (untrusted)' },
   { kind: 'sigil', label: 'Origin Attestation' },
   { kind: 'credential', label: 'Credential' },

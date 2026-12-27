@@ -194,6 +194,8 @@
       .mk svg { width: 12px; height: 12px; align-self: center; }
       .mk circle { fill: currentColor; }
       .mk rect { fill: var(--paper); }
+      /* Safari and Firefox size these labels from the mark's own width, not from its flex basis, and broke them over two lines. */
+      .stagefig__key .mk, .hero-spec__verdict .mk, .rcx-anat__val .mk { flex: none; min-width: 14px; }
 
       /* Two presets on the same battery, and one row read in full. */
       .rcx { padding-block: 48px; border-top: 1px solid var(--line); }
@@ -241,7 +243,6 @@
       .rcx-anat__val b { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
       .rcx-anat__val code { font: 600 var(--fs-13)/1.4 var(--font-mono); color: var(--ink); }
       .rcx-anat__val code.rcx-anat__attr { font-weight: 400; color: var(--steel); }
-      .rcx-anat__val .mk { flex-basis: 14px; }
       .rcx-anat__note { position: relative; margin: 2px 0 0; padding: 0 0 0 30px; font-size: var(--fs-13); line-height: 1.5; color: var(--ink-soft); }
       .rcx-anat__n { position: absolute; left: 0; top: 0; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid var(--signal); border-radius: 50%; background: var(--paper); font: 700 var(--fs-12)/17px var(--font-mono); text-align: center; color: var(--signal-ink); }
       .rcx-key { margin: 22px 0 0; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line-2); border-radius: 12px; }

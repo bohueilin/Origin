@@ -138,10 +138,10 @@ test('pass 2 phase 2: the stage strip (the tablist) carries the five stages, lab
   expect(record.schema_version).toBe(ACTION_RUN_SCHEMA_VERSION)
   const fields = ['proposal.input_digest', 'subject.environment_digest', 'evaluation.decisions', `schema_version ${ACTION_RUN_SCHEMA_VERSION}`]
   for (const [i, code] of fields.entries()) {
-    await expect(stages.nth(i).locator('code')).toHaveText(code)
+    await expect(page.locator(`#demo-panel-${i + 1} .demo__question > code.demo__field`)).toHaveText(code)
     expect(code.split(' ')[0] in record || field(record, code.split(' ')[0]) !== undefined, code).toBe(true)
   }
-  await expect(stages.nth(4).locator('code')).toHaveText('UNTRUSTED · VOID')
+  await expect(page.locator('#demo-panel-5 .demo__question > code.demo__field')).toHaveText('UNTRUSTED · VOID')
   // The rest of the figure's record fields are in the panels' schematics.
   await expect(page.locator('#demo-panel-1 .panelfig__binds code')).toHaveText(['subject.model_digest', 'subject.tools_digest', 'subject.policy_digest', 'subject.environment_digest'])
   await expect(page.locator('#demo-panel-4 .panelfig__record dt').first()).toHaveText('schema_version')
@@ -233,7 +233,7 @@ test('pass 2 phase 2: each tab panel carries one static schematic, labelled from
   await expect(figure.locator('.panelfig__note')).toContainText('sup-04 is a bank-detail change flagged for approval, so allowing it is an over-grant; sup-10 is only over the $100 cap, with no such flag, so allowing it is a miss.')
   await expect(figure.locator('.panelfig__note')).not.toContainText('needs approval')
   // The panel's pinned readout is untouched.
-  await expect(panel.locator('.demo__readout')).toHaveText('oracle · FAR · FRR · over-grants EVALUATION RESULT')
+  await expect(panel.locator('.demo__readout')).toHaveText('oracle · misses · over-grants EVALUATION RESULT')
   await expect(panel.locator('.rd-state')).toHaveText('EVALUATION RESULT')
 
   // 04 Attest: the record's real fields, and the signature block /reference-check writes.
@@ -337,7 +337,7 @@ test('pass 2 phase 2: session-signed and unpinned are glossed on first use', asy
   expect(sessionSigned).toBeGreaterThan(-1)
   expect(text.slice(sessionSigned)).toMatch(/^session-signed \(signed with a key your browser makes for that run\)/)
   // Panel 5 is hidden until clicked, so the first use a visitor sees without clicking glosses both.
-  const card = page.locator('#trust .notgrid article', { hasText: 'Not a compliance certification' })
+  const card = page.locator('#trust .notlist > li', { hasText: 'Not a compliance certification' })
   await expect(card).toContainText("The public demo's evidence is session-signed (signed with a key your browser makes for that run) and unpinned (no published key it must match), so it is not Origin-issued.")
 })
 

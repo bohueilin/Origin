@@ -432,7 +432,7 @@
               <dt>Would add</dt><dd>That the events came from a real external workflow. A hash chain cannot show that: it re-derives just as well over scripted events.</dd>
               <dt>Why not held</dt><dd>No design partner has run a workflow with Origin, so there are no events to chain. This page describes no checks for TR-A003 until it exists.</dd>
             </dl>
-            <div class="rung__foot"><span class="rung__id">Forthcoming</span></div>
+            <div class="rung__foot"><span class="rung__id">No trace yet</span></div>
           </article>
         </div>
       </section>
@@ -477,7 +477,7 @@
               <li><b>Not a performance claim</b>: no throughput, latency, reliability, or any measured metric.</li>
               <li><b>No reviewer-acceptance claim</b>, it is review-ready decision-support, not reviewer-accepted or certified.</li>
               <li><b>TR-A001 is authored (illustrative), not a machine-emitted run</b>, the scenario, timestamps, and digest are written to the schema, not recorded from a live agent.</li>
-              <li>TR-A001 is authored, not machine-emitted. The machine-emitted trace of a scripted scenario is <a href="#tr-a002" style="text-decoration:underline">TR-A002</a>, now available; the first external design-partner trace is TR-A003, forthcoming when earned.</li>
+              <li>TR-A001 is authored, not machine-emitted. The machine-emitted trace of a scripted scenario is <a href="#tr-a002" style="text-decoration:underline">TR-A002</a>, now available; the first external design-partner trace is TR-A003, not earned yet.</li>
             </ul>
           </div>
         </div>
@@ -509,7 +509,11 @@
           and <b>not</b> a performance claim. Nothing executed and no money moved: the sandbox execution
           is a scripted event, not a call to a sandbox. The file's own label says the refund
           “executes in a sandbox only”; the file is kept byte for byte, so read that phrase as part of
-          the scripted scenario.</span></p>
+          the scripted scenario. The summary file you can download is also kept byte for byte. Both files
+          give their type as <code>machine_<wbr>emitted_<wbr>sandbox_<wbr>trace</code>. The summary's
+          “shows” line lists “human approval” and “sandbox execution”. The approval and the sandbox
+          these words name are part of the scripted scenario. No person approved anything and no
+          sandbox ran.</span></p>
         </div>
 
         <div class="tr2-digest">
@@ -523,7 +527,7 @@
           <div><dt>Agent</dt><dd class="mono">payments-ops-agent</dd></div>
           <div><dt>Policy</dt><dd class="mono">refund-cap-v0.3</dd></div>
           <div><dt>Approver / risk owner</dt><dd class="mono">payments-on-call</dd></div>
-          <div><dt>Sandbox</dt><dd><b>true</b> · no live money</dd></div>
+          <div><dt>Sandbox field in the file</dt><dd><b>true</b> · scripted, no sandbox ran</dd></div>
         </dl>
 
         <p class="proof__sub" style="margin-top:22px"><b>The 12 events, in order.</b></p>

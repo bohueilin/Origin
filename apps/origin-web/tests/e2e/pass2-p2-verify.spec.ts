@@ -152,7 +152,7 @@ test('pass 2 phase 2: each numeric code on /verify sits beside its format name',
   await expect(named(page)).toHaveText('Origin Attestation code 1: payload tampered')
   await expect(verdict(page)).not.toContainText('Sigil')
 
-  await loadExample(page, 'Synthetic sandbox reference check', 'SYNTHETIC SANDBOX')
+  await loadExample(page, 'Legacy sandbox credential (unsigned)', 'SYNTHETIC SANDBOX')
   await page.getByLabel('Tamper one field (see it void)').check()
   await verify(page)
   await expect(verdict(page)).toContainText('Crucible credential code 3: tamper')

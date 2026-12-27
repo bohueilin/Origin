@@ -154,6 +154,64 @@
       .gate-receipt__limit { margin: 12px 0 0; font-size: var(--fs-13); line-height: 1.5; color: var(--steel); }
       @media print { .gate-receipt { break-inside: avoid; margin-top: 18px; } }
 
+      /* Second design release: one Labs measurement, a static section after the scoreboard. A row
+         is headed by its arm in plain words, not the column heads' small capitals. The results
+         stand second and the caption is held in view, so a phone 375 px wide shows both without a
+         scroll. A result such as "64 of 71 (90.1%)" stays on one line on screen; on paper, where
+         the table is held to the sheet, it may wrap. The file links restate .trust-readnext a. */
+      .trust-page .measure-table caption { caption-side: top; padding: 0 18px 10px; text-align: left; font-size: var(--fs-14); font-weight: 600; color: var(--ink); }
+      .trust-page .measure-table tbody th { font-size: var(--fs-14); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
+      .trust-page .measure-table td { font-variant-numeric: tabular-nums; }
+      .trust-page .measure-table td:nth-child(2) { font-weight: 600; color: var(--ink); white-space: nowrap; }
+      .trust-page #measure-title { text-wrap: balance; }
+      .trust-page .measure-p { margin: 18px 0 0; max-inline-size: 75ch; font-size: var(--fs-14); line-height: 1.65; color: var(--ink-soft); }
+      .trust-page :is(#how-we-measure, .gates-key) .nowrap { white-space: nowrap; }
+      /* No animated jumps until the scoreboard is drawn. With them, Chromium answers a reload near the end of the page by going to the section in the address, and Safari can stop past it. */
+      html:has(.gates-static) { scroll-behavior: auto; }
+      .trust-page #how-we-measure .editorial-note { margin-top: 18px; }
+      .trust-page #how-we-measure .editorial-note p { max-inline-size: 75ch; }
+      .trust-page .measure-bars { margin: 10px 0 0; padding-left: 18px; max-inline-size: 75ch; font-size: var(--fs-14); line-height: 1.65; color: var(--ink-soft); }
+      .trust-page .measure-bars li + li { margin-top: 4px; }
+      .trust-page .measure-bars b { font-weight: 600; color: var(--ink); }
+      .trust-page #measure-decision code { font: var(--fs-13)/1.65 var(--font-mono); }
+      .trust-page .measure-files { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 14px 0 0; padding: 0; list-style: none; }
+      .trust-page .measure-file { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-14); font-weight: 600; color: var(--signal-ink); text-decoration: underline; text-underline-offset: 2px; }
+      @media (max-width: 760px) { .trust-page .measure-table tbody th { min-width: 11rem; } }
+      @media (max-width: 760px) { .trust-page .measure-table caption { position: sticky; left: 0; box-sizing: border-box; max-width: calc(100vw - 48px); } }
+      /* On a phone the last columns sit past the edge: a shade marks each side that has more to scroll to. */
+      @media screen and (max-width: 760px) {
+        .trust-page .editorial-table-wrap {
+          background:
+            linear-gradient(to right, var(--paper) 50%, transparent) 0 0 / 36px 100% no-repeat local,
+            linear-gradient(to left, var(--paper) 50%, transparent) 100% 0 / 36px 100% no-repeat local,
+            linear-gradient(to right, rgba(32, 46, 37, .14), transparent) 0 0 / 14px 100% no-repeat scroll,
+            linear-gradient(to left, rgba(32, 46, 37, .14), transparent) 100% 0 / 14px 100% no-repeat scroll;
+        }
+      }
+      @media print { .trust-page .measure-table td:nth-child(2) { white-space: normal; } }
+      /* On paper the number columns share one width; at phone width "Unparsed" fits only without its capitals and letter spacing. */
+      @media print { .trust-page .measure-table thead th { letter-spacing: 0; text-transform: none; } }
+
+      /* Second design release: a key to the scoreboard's suite names, under its caption, and one
+         line in the data table that says what Foundry is. Both are static, so they read the same
+         without JavaScript. The key is as wide as the scoreboard; 75ch keeps a line readable.
+         13rem fits the short labels; where label and text sit side by side, the label of the two
+         packages takes two lines. */
+      .trust-page .gates-key { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+      /* On screen the box reaches 64 px down, over the empty foot of its section. A browser then holds a reader who stands there by the key, which the rows move, not by the section, whose top stays. */
+      @media screen { .trust-page .gates-key { margin-bottom: -64px; padding-bottom: 64px; } }
+      .trust-page .gates-key__title { margin: 0 0 10px; font-size: var(--fs-14); font-weight: 600; color: var(--ink); }
+      .trust-page .gates-key__list { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 6px 20px; margin: 0; font-size: var(--fs-14); line-height: 1.65; }
+      .trust-page .gates-key__list dt { color: var(--ink); }
+      /* A name stays whole. Only one too long for its column breaks: large text on a small phone. */
+      .trust-page .gates-key__list dt code { display: inline-block; max-width: 100%; font: var(--fs-13)/1.65 var(--font-mono); overflow-wrap: anywhere; }
+      .trust-page .gates-key__list dd { margin: 0; max-inline-size: 75ch; color: var(--ink-soft); }
+      .trust-page .data-gloss { display: block; margin-top: 4px; font-size: var(--fs-13); font-weight: 400; line-height: 1.5; color: var(--ink-soft); }
+      @media (max-width: 760px) {
+        .trust-page .gates-key__list { grid-template-columns: 1fr; gap: 0; }
+        .trust-page .gates-key__list dd { margin-bottom: 10px; }
+      }
+
       /* Pass 2 Phase 3: print. The shared editorial stylesheet already prints this page in black on white
          with the header, footer and buttons hidden; these rules finish it. Print only, so the
          screen layout and the scoreboard renderer are unchanged. That stylesheet loads after
@@ -182,6 +240,8 @@
          draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
       @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
       @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* Without JavaScript the menu stays open, and a sticky header that tall would cover the place a link stops at. */
+      @media screen and (max-width: 960px) { html:not(.nav-ready) .site-header { position: static; } }
     </style>
     <link rel="stylesheet" href="/editorial.css?v=e89c1932" />
   </head>
@@ -252,6 +312,20 @@
         <div class="editorial-heading"><p class="kicker">02 / Verification</p><div><h2 id="gated-title">The checks have a record, too.</h2><p>The deterministic oracle is the sole label and reward authority. <code>make gates-all</code> runs the public repository's build, tests, evidence checks, and honesty checks. Inspect the <a href="https://github.com/bohueilin/Origin/blob/main/.github/workflows/ci.yml">CI definition</a> or reproduce the checks locally.</p></div></div>
         <div id="gates-scoreboard" class="mono-note"><p class="gates-static">The gate summary shipped with this release is at <a href="/trust/gates-summary.json">/trust/gates-summary.json</a>; the full per-suite table renders here with JavaScript. Reproduce locally with <code>make gates-all</code>.</p></div>
         <p class="editorial-caption">A timestamped snapshot is evidence of that run, not a live assurance. Numbers in this scoreboard are reproducible under this verifier on the public repository. Private research metrics published elsewhere have separate provenance.</p>
+        <div class="gates-key">
+          <p class="gates-key__title">What the suite names mean</p>
+          <dl class="gates-key__list">
+            <dt><code>ts:</code></dt><dd>A TypeScript build or test suite.</dd>
+            <dt><code>py:</code></dt><dd>A Python test suite.</dd>
+            <dt><code>ev:</code></dt><dd>An evidence check: a script re-runs a verification, such as the <span class="nowrap">TR-A002</span> hash chain.</dd>
+            <dt><code>origin-web</code></dt><dd>This website.</dd>
+            <dt><code>janus</code></dt><dd>Prototypes of a credential broker for agents and of a console that traces agent runs.</dd>
+            <dt><code>cobra</code>, <code>chronos</code></dt><dd>Python research tools that look for ways to cheat a verifier, patch it and measure again.</dd>
+            <dt><code>chronos-ui</code></dt><dd>The user interface for the Chronos tools.</dd>
+            <dt><code>@origin/evidence</code>, <code>@origin/verifier-core</code></dt><dd>Shared packages for evidence records and their verification.</dd>
+            <dt><code>honesty-lint</code></dt><dd>Checks on this site's own wording: banned claims, required limit statements and launch contracts, plus the recording contract.</dd>
+          </dl>
+        </div>
       </div></section>
             <script type="module">
         import { releaseStamp, suiteCount } from '/src/shared/gateStamp.ts'
@@ -321,6 +395,12 @@
             : (data.all_green
                 ? `${when} · <b style="color:var(--verify)">ALL GATES GREEN</b> · ${data.suites.length} suites — local run of <code>make gates-all</code>${commit ? ' at ' + commit : ''}. CI runs its own checks on pushes to main.`
                 : `${when} · <b style="color:#b3261e">gates failing in this local run</b> · ${data.suites.length} suites — local run of <code>make gates-all</code>${commit ? ' at ' + commit : ''}. CI runs its own checks on pushes to main.`)
+          // The rows push every section below them down, so the section in the address is sought again
+          // if its start is then below the top of the window. After a reload or a return the browser
+          // puts the reader back, so then only if the window stood at the section before the rows.
+          const section = document.getElementById(location.hash.slice(1))
+          const returned = /reload|back_forward/.test(performance.getEntriesByType('navigation')[0]?.type)
+          const atSection = Math.abs(section?.getBoundingClientRect().top - 84) < 2 // 84 px: the page's scroll-padding
           document.getElementById('gates-scoreboard').innerHTML =
             `<div style="margin-bottom:10px">${bannerLine}</div>`
             + `<table style="border-collapse:collapse;font-size:13px;line-height:1.7">`
@@ -334,16 +414,45 @@
               : `local run${commit ? ' at <code>' + commit + '</code>' : ''}, ${when}${stale ? ', stale' : ''}`
             receipt.innerHTML = `<b>${suiteCount(data.suites, data.all_green)}</b> · ${stamp} · <a href="/trust/gates-summary.json">summary JSON</a>`
           }
+          if ((!returned || atSection) && section?.getBoundingClientRect().top > 0) section.scrollIntoView()
         } catch {
           /* keep the static reproduce note */
         }
       </script>
+      <section class="editorial-section" id="how-we-measure" aria-labelledby="measure-title"><div class="shell">
+        <div class="editorial-heading"><p class="kicker">Origin Labs measurement</p><div><h2 id="measure-title">How one Labs result was measured.</h2><p>This is a Labs experiment, separate from the agent reference check. Origin Labs tested two changes to the Foundry perceiver, the step that reads a floor image into a grid. The first printed grid-reference numbers on the plan and explained them in the legend sent to the model. The second also added a counting prompt. The run is dated <span class="nowrap">2026-08-01</span>. It used 24 synthetic floors, each drawn in three styles, so each arm (one test condition) read 72 plans with the model <span class="nowrap">gemma-4-31b</span> (through Cerebras, temperature 0.1). A deterministic scorer graded every parsed plan against the generated floor. An anchor is the start, item or drop cell.</p></div></div>
+        <div class="editorial-table-wrap" tabindex="0" role="region" aria-label="Measurement table, horizontally scrollable"><table class="editorial-table measure-table" aria-describedby="measure-denominators">
+          <caption>Labs experiment: exact anchor placement on synthetic plans</caption>
+          <thead><tr><th scope="col">Arm</th><th scope="col">All three anchors exact</th><th scope="col">Plans</th><th scope="col">Scored</th><th scope="col">Unparsed</th></tr></thead>
+          <tbody>
+            <tr data-measure-arm="A0"><th scope="row">A0 · no grid references</th><td>4 of 72 (5.6%)</td><td>72</td><td>72</td><td>0</td></tr>
+            <tr data-measure-arm="A1"><th scope="row">A1 · grid references</th><td>64 of 71 (90.1%)</td><td>72</td><td>71</td><td>1</td></tr>
+            <tr data-measure-arm="A2"><th scope="row">A2 · grid references and a counting prompt</th><td>67 of 71 (94.4%)</td><td>72</td><td>71</td><td>1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="measure-p" id="measure-quote">The figure for grid references and their legend, without the counting prompt, is A1's 64 of 71. The step from A1 to A2 is not statistically significant (5 wins, 2 losses and 64 ties in 71 pairs; sign test <span class="nowrap">p = 0.45</span>).</p>
+        <aside class="editorial-note"><p id="measure-retention"><b>Only the totals remain.</b> The per-plan results behind these figures no longer exist. The output folder was never committed, and its last copy was overwritten on <span class="nowrap">2026-08-04</span>. The totals, paired comparisons and verdict counts are attested only: they cannot be recomputed from retained data. That the thresholds below were set before the run is also the result file's own statement. The synthetic plans can be regenerated from the recorded seed, and the test can be run again against a live model. A re-run can check the result statistically. It cannot reproduce it bit for bit. The numbers hold under this scorer on this dataset; no broader claim is made.</p></aside>
+        <p class="measure-p" id="measure-denominators">Each fraction in the table is the number of scored plans with all three anchors in the exact cells, out of all scored plans in that arm. One parse in arm A1 and one in arm A2 were voided by Foundry's deterministic gate, counted as unparsed and left out. A repeat of the baseline (arm A0R) agreed with A0 on all 72 plans about whether all three anchors were exact. Some of its cell-level scores differed; their overall means each moved by less than 0.01. The three styles of one floor are not independent, so the number of independent cases is nearer 24 than 72, and the p value is not exact.</p>
+        <p class="measure-p" id="measure-bars-lead">The result file states that four thresholds were written into the approved plan before any arm ran. For arm A2, each threshold and the measured value:</p>
+        <ul class="measure-bars">
+          <li><b>All three anchors exact.</b> Threshold: 50% of scored plans. A2 measured 67 of 71 (94.4%).</li>
+          <li><b>Dimensions match.</b> Threshold: 80% of scored plans. A2 measured 71 of 71 (100%).</li>
+          <li><b>Obstacle cells, mean F1 score.</b> Threshold: 0.70. A2 measured 0.94 over the 67 plans where obstacle cells appear.</li>
+          <li><b>Hazard cells, mean F1 score.</b> Threshold: 0.60. A2 measured 0.91 over the 63 plans where hazard cells appear.</li>
+        </ul>
+        <p class="measure-p" id="measure-decision">F1 is a 0-to-1 score of how well the marked cells match. The mean is taken over the scored plans where that kind of cell appears in the floor or in the parse. The file records this rule: no fine-tuning if arm A2 meets all four thresholds. The recorded decision: fine-tuning was judged unnecessary for this task at these thresholds. The file's code for it is <code>NO_GO_<wbr>FINE_<wbr>TUNE_<wbr>UNNECESSARY</code>.</p>
+        <ul class="measure-files" role="list" aria-label="Published files for this measurement">
+          <li><a class="measure-file" href="/trust/perceiver-gridrefs-ab-2026-08-01.json">Result file</a></li>
+          <li><a class="measure-file" href="/trust/perceiver-gridrefs-ab-2026-08-01-provenance.json">Provenance and corrections</a></li>
+          <li><a class="measure-file" href="/trust/perceiver-2026-08-04-rederivability.json">Note on what can be recomputed</a></li>
+        </ul>
+      </div></section>
       <section class="editorial-section" id="data" aria-labelledby="data-title"><div class="shell">
         <div class="editorial-heading"><p class="kicker">03 / Data &amp; retention</p><div><h2 id="data-title">Different workflows. Different data boundaries.</h2><p>The public reference check, a contact request, and an authorized pilot are different activities. Their data handling should not be conflated.</p></div></div>
         <div class="editorial-table-wrap" tabindex="0" role="region" aria-label="Data handling table, horizontally scrollable"><table class="editorial-table"><thead><tr><th scope="col">Workflow</th><th scope="col">Data boundary</th><th scope="col">Retention posture</th></tr></thead><tbody>
           <tr><td>Synthetic reference check</td><td>Browser-local policy evaluation and downloadable demo artifacts. No production action is attempted.</td><td>Public evaluation does not require submitting customer traces or credentials.</td></tr>
           <tr><td>Contact request</td><td>Information you choose to provide when requesting a review. There are no customer accounts; the console is owner-only.</td><td>Contact deletion can be requested. Account and service handling are described in the <a href="/legal/privacy-policy.html">privacy policy</a>.</td></tr>
-          <tr><td>Foundry image processing</td><td>The public site offers a local sample. An enabled local/backend demo requires affirmative consent before an image is sent to Cerebras.</td><td>The Origin handler does not intentionally persist the image; provider terms and retention apply. See the <a href="/legal/privacy-policy.html">processing disclosure</a>.</td></tr>
+          <tr><td>Foundry image processing<span class="data-gloss">Origin Labs demo: reads a floor image into a grid.</span></td><td>The public site offers a local sample. An enabled local/backend demo requires affirmative consent before an image is sent to Cerebras.</td><td>The Origin handler does not intentionally persist the image; provider terms and retention apply. See the <a href="/legal/privacy-policy.html">processing disclosure</a>.</td></tr>
           <tr><td>Separately authorized pilot</td><td>Evidence, permissions, redaction, and data-use scope must be agreed before customer material is used.</td><td>Retention, deletion, and deployment-specific controls are not finalized; settle them in the pilot agreement and DPA.</td></tr>
         </tbody></table></div>
       </div></section>

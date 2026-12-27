@@ -56,7 +56,7 @@ test('home presents one implemented product and one primary path', async ({ page
 })
 
 test('primary navigation is consistent across public product and Labs routes', async ({ page }) => {
-  for (const route of ['/', '/reference-check', '/verify', '/trust', '/security', '/labs', '/simulation', '/operations', '/proving-ground', '/over-grant', '/brief', '/proof', '/reference-check-vs-runtime', '/app']) {
+  for (const route of ['/', '/reference-check', '/verify', '/trust', '/security', '/labs', '/simulation', '/operations', '/proving-ground', '/over-grant', '/brief', '/specimen-report', '/proof', '/reference-check-vs-runtime', '/app']) {
     await page.goto(route)
     await openPrimaryNav(page)
     const nav = page.getByRole('navigation', { name: 'Primary' })
@@ -268,7 +268,7 @@ test('the trust section states what Origin is not and who builds it', async ({ p
   await page.goto('/')
   const trust = page.locator('#trust')
   await expect(trust.getByRole('heading', { name: 'What Origin is not.' })).toBeVisible()
-  await expect(trust.locator('.notgrid article')).toHaveCount(5)
+  await expect(trust.locator('.notlist > li')).toHaveCount(5)
   await expect(trust.getByText('No design partner, no pilot, no paying user', { exact: false })).toBeVisible()
   await expect(trust.getByRole('heading', { name: 'Who builds Origin.' })).toBeVisible()
   await expect(trust.getByText('Bo-Huei Lin, founder.', { exact: true })).toBeVisible()

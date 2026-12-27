@@ -489,7 +489,7 @@ function ReferenceCheckPanel() {
           </span>
           <span className="sec-note" style={{ marginTop: 0 }}>
             pass {Math.round(result.credential.pass_rate * 100)}% · cold {Math.round(result.credential.cold_pass_rate * 100)}% · lift +
-            {Math.round(result.credential.lift * 100)}% · config {short(result.credential.config_digest)}
+            {Math.round(result.credential.lift * 100)} percentage points · config {short(result.credential.config_digest)}
           </span>
         </div>
       ) : null}

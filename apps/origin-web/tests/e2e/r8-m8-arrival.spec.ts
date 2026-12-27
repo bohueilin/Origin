@@ -256,7 +256,7 @@ test('M8.1: after an edit, the bar puts the link record back and checks it', asy
 
 test('M8.1: Enter on Verify keeps keyboard focus on it', async ({ page }) => {
   await page.goto('/verify')
-  await page.getByRole('button', { name: 'Synthetic sandbox reference check', exact: true }).click()
+  await page.getByRole('button', { name: 'Legacy sandbox credential (unsigned)', exact: true }).click()
   await expect(page.getByLabel('Artifact JSON', { exact: true })).not.toHaveValue('')
   const verify = page.getByRole('button', { name: 'Verify', exact: true })
   await verify.focus()

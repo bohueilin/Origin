@@ -50,7 +50,7 @@ const max = maxIdx >= 0 ? Number(args[maxIdx + 1]) : null;
 /** Every HTML file vite is configured to build — the only real entry points. */
 function htmlEntries() {
   const cfg = readFileSync(join(WEB, 'vite.config.ts'), 'utf8');
-  const block = cfg.slice(cfg.indexOf('input:'), cfg.indexOf('}', cfg.indexOf('input:')));
+  const block = cfg.slice(cfg.indexOf('input:'), cfg.indexOf('}', cfg.indexOf('input:'))).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''); // a commented-out page is not built
   return [...block.matchAll(/resolve\(__dirname,\s*'([^']+\.html)'\)/g)].map((m) => m[1]);
 }
 
@@ -123,7 +123,12 @@ function extraRoots() {
 // ── crawl from the HTML entries ──
 const roots = [];
 const missingMounts = [];
-for (const html of htmlEntries()) {
+const entries = htmlEntries();
+// The dev server serves a page that is not in the build, so no browser test notices one left out.
+for (const html of readdirSync(WEB).filter((name) => name.endsWith('.html') && !entries.includes(name))) {
+  missingMounts.push(`${html}: on disk but missing from the build input in vite.config.ts`);
+}
+for (const html of entries) {
   const p = join(WEB, html);
   if (!existsSync(p)) { missingMounts.push(`${html}: declared in vite.config.ts but missing on disk`); continue; }
   const tags = [...readFileSync(p, 'utf8').matchAll(/<script[^>]+type="module"[^>]+src="([^"]+)"/g)].map((m) => m[1]);
@@ -168,8 +173,8 @@ if (asJson) {
 // mount. (A page with no module at all is fine: several pages are deliberately
 // static marketing. Those are reported above, not failed, so that turning one into
 // a static page stays a visible, reviewable diff.)
-if (missingMounts.some((m) => m.includes('does not resolve') || m.includes('missing on disk'))) {
-  console.error('\nreachability: FAIL — a built page references a module that does not resolve.');
+if (missingMounts.some((m) => m.includes('does not resolve') || m.includes('but missing'))) {
+  console.error('\nreachability: FAIL — a page is missing from the build or from disk, or references a module that does not resolve.');
   process.exit(1);
 }
 if (max !== null && orphans.length > max) {

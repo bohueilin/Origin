@@ -13,7 +13,7 @@ import postcss from 'postcss'
 const base = process.env.BASE_URL || 'http://localhost:5290'
 if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw new Error('Use a local server')
 const out = resolve(process.env.OUT_DIR || '/tmp/origin-site-evaluation')
-const routes = (process.env.ROUTES || '/,/app,/proof,/trust,/verify,/over-grant,/security,/reference-check,/labs,/simulation,/operations,/proving-ground,/reference-check-vs-runtime,/brief,/passport,/foundry,/soc,/clip,/capture,/auth,/admin,/404.html,/rsi/rsi_dashboard.html,/legal/privacy-policy.html,/legal/terms-of-service.html').split(',')
+const routes = (process.env.ROUTES || '/,/app,/proof,/trust,/verify,/over-grant,/security,/reference-check,/labs,/simulation,/operations,/proving-ground,/reference-check-vs-runtime,/brief,/specimen-report,/passport,/foundry,/soc,/clip,/capture,/auth,/admin,/404.html,/rsi/rsi_dashboard.html,/legal/privacy-policy.html,/legal/terms-of-service.html').split(',')
 const widths = (process.env.WIDTHS || '1440,375,320').split(',').map(Number)
 const height = width => width === 1440 ? 900 : width === 375 ? 812 : 640
 const slug = route => route === '/' ? 'home' : route.slice(1).replaceAll('/', '-').replaceAll('.html', '')

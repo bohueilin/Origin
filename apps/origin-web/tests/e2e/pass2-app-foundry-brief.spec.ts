@@ -165,7 +165,7 @@ test('pass 2: /llms.txt puts the four-beat maxim on the implemented flow and sta
 test('pass 2: /brief states the offer terms, the confidentiality line and the TR-A002 landing line', async ({ page }) => {
   await page.goto('/brief')
   const main = page.locator('main')
-  await expect(page.locator('.brief__top p')).toContainText('September 2026 (revised November 2026) · Working prototype. Seeking design partners.')
+  await expect(page.locator('.brief__top p')).toContainText('September 2026 (revised December 2026) · Working prototype. Seeking design partners.')
   await expect(main).toContainText('45-minute review session · no charge · reply within 2 working days. Not a guarantee of approval.')
   await expect(main).toContainText('you receive a short written report')
   await expect(main).toContainText('Send nothing confidential: no data agreement is in place yet.')

@@ -90,7 +90,7 @@ test('security signature experiment passes axe after signing and tampering', asy
 
 test('verify passes axe on a VOID result', async ({ page }) => {
   await page.goto('/verify')
-  await press(page, page.getByRole('button', { name: 'Synthetic sandbox reference check' }))
+  await press(page, page.getByRole('button', { name: 'Legacy sandbox credential (unsigned)' }))
   await page.getByLabel('Tamper one field (see it void)').check()
   await press(page, page.getByRole('button', { name: 'Verify', exact: true }))
   await expect(page.getByRole('status').filter({ hasText: 'VOID' })).toContainText('code 3')

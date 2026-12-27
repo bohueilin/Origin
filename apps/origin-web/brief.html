@@ -38,6 +38,19 @@
       .brief-page .brief-stages__cap { grid-column: 1 / -1; padding: 18px 20px 0; font-size: var(--fs-14); line-height: 1.6; color: var(--ink-soft); }
       .brief-page .brief-stages__cap b { color: var(--ink); font-weight: 600; }
       .brief-page .brief-stages .brief__step { position: relative; min-width: 0; }
+      /* Who runs which stages: a bracket over stages 1 to 4 and one over stage 5. */
+      .brief-page .brief-stages__party { margin: 14px 10px 0 20px; padding-top: 7px; border-top: 2px solid var(--signal); font-size: var(--fs-13); font-weight: 600; line-height: 1.4; color: var(--ink); }
+      .brief-page .brief-stages__party--reviewer { border-top-style: dashed; border-top-color: var(--ink-soft); }
+      .brief-page .brief-stages__party .nowrap { white-space: nowrap; }
+      .brief-page .brief-stages__handoff { margin: 12px 0 0; font-size: var(--fs-14); line-height: 1.6; color: var(--ink-soft); }
+      @media print, (min-width: 1000px) {
+        .brief-page .brief-stages__party { grid-row: 2; }
+        .brief-page .brief-stages__party--team { grid-column: 1 / 5; }
+        .brief-page .brief-stages__party--reviewer { grid-column: 5; }
+        /* The label wraps here: the dot takes no height, so neither line ends in one. */
+        .brief-page .brief-stages__party--reviewer .brief-stages__sep { display: block; height: 0; overflow: hidden; }
+        .brief-page .brief-stages .brief__step { grid-row: 3; }
+      }
       .brief-page .brief-stages .brief__step > span:first-of-type { display: block; width: 28px; height: 28px; box-sizing: border-box; border: 1.5px solid var(--signal); border-radius: 50%; background: var(--paper); color: var(--signal-ink); font: 600 var(--fs-12)/25px var(--font-mono); text-align: center; }
       .brief-page .brief-stages__head { position: absolute; left: -7px; top: 32px; background: var(--paper-3); }
       .brief-page .brief-stages__head path { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -46,16 +59,20 @@
       .brief-page .brief-stages__key { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 3px; font-size: var(--fs-13); line-height: 1.45; color: var(--ink); }
       .brief-page .brief-stages__key li { display: flex; align-items: baseline; gap: 8px; }
       .brief-page .brief-stages__key b { flex: none; font: 700 var(--fs-12)/1.45 var(--font-mono); letter-spacing: .03em; }
-      .brief-page .brief-stages .mk { display: inline-flex; flex: 0 0 14px; justify-content: center; font-style: normal; font-weight: 700; color: var(--ink); }
+      /* Sized by a minimum width: Safari and Firefox size a key entry from the mark's own width, not from a flex basis. */
+      .brief-page .brief-stages .mk { display: inline-flex; flex: none; min-width: 14px; justify-content: center; font-style: normal; font-weight: 700; color: var(--ink); }
       .brief-page .brief-stages .mk--ok { color: var(--signal-ink); }
       .brief-page .brief-stages .mk svg { width: 12px; height: 12px; align-self: center; }
       .brief-page .brief-stages .mk circle { fill: var(--ink); }
       .brief-page .brief-stages .mk rect { fill: var(--paper-3); }
-      /* Below 1000px the five columns get too narrow for the field names, so the stages stack. */
-      @media screen and (max-width: 999px) {
+      /* Below 1000px the five columns get too narrow for the field names, so the stages stack.
+         999.98 because browser zoom can leave a width between 999 and 1000. */
+      @media screen and (max-width: 999.98px) {
         .brief-page .brief__flow { grid-template-columns: 1fr; }
         .brief-page .brief-stages .brief__step { border-right: 0; border-bottom: 1px solid var(--line-2); padding: 18px 22px; }
         .brief-page .brief-stages .brief__step:last-child { border-bottom: 0; }
+        /* Room for stage 5's arrowhead, which sits on its top edge. */
+        .brief-page .brief-stages__party--reviewer { margin-bottom: 12px; }
         .brief-page .brief-stages__head { left: 30px; top: -7px; transform: rotate(90deg); }
         .brief-page .brief-stages__cap { padding: 18px 22px 0; }
         .brief-page .brief-stages .brief__step > span:first-of-type { float: left; margin-right: 12px; }
@@ -71,6 +88,13 @@
       @media print {
         .brief-page .brief-stages__cap { padding: 6px 10px 0; font-size: 10.5px; line-height: 1.4; }
         .brief-page .brief__flow.brief-stages { grid-template-columns: 1fr 1fr 1.15fr .85fr 1fr; }
+        .brief-page .brief-stages__party { margin: 5px 7px 0; padding-top: 2px; border-top-width: 1px; font-size: 10.5px; line-height: 1.3; }
+        .brief-page .brief-stages__handoff { margin-top: 5px; font-size: 10.5px; line-height: 1.35; }
+        /* Closer gaps pay for the two lines above, so the page still fits in a wider fallback font. */
+        .brief-page .brief__intro { padding-block: 12px; }
+        .brief-page .brief__grid { padding-top: 12px; row-gap: 10px; }
+        .brief-page .brief__foot { margin-top: 12px; padding-block: 10px; }
+        .brief-page .brief__print-only { margin-top: 10px; }
         .brief-page .brief-stages .brief__step { padding: 8px 7px; }
         .brief-page .brief-stages .brief__step > span:first-of-type { float: left; width: 18px; height: 18px; margin-right: 5px; border-width: 1px; font-size: 10.5px; line-height: 16px; }
         .brief-page .brief-stages .brief__step h2 { margin: 0 0 4px; line-height: 18px; }
@@ -81,7 +105,7 @@
         .brief-page .brief-stages__key li { gap: 4px; }
         .brief-page .brief-stages__key:not(.brief-stages__key--inline) li { display: block; }
         .brief-page .brief-stages__key b { margin-right: 5px; font-size: 10.5px; line-height: inherit; }
-        .brief-page .brief-stages .mk { flex-basis: 10px; }
+        .brief-page .brief-stages .mk { min-width: 10px; }
         .brief-page .brief-stages .mk svg { width: 9px; height: 9px; }
       }
       /* editorial.css?v=e89c1932 lets main text break anywhere; a legend word stays whole. */
@@ -121,21 +145,24 @@
       </div>
     </header>
     <main class="brief" id="main">
-      <div class="brief__top"><p><b>Origin / One-page brief</b><br />September 2026 (revised November 2026) · Working prototype. Seeking design partners.</p><div class="brief__actions"><button type="button" class="btn btn--ghost btn--sm" onclick="window.print()">Print / Save PDF</button><a class="btn btn--primary btn--sm" href="/#offer">Book an Agent Evidence Review</a></div></div>
+      <div class="brief__top"><p><b>Origin / One-page brief</b><br />September 2026 (revised December 2026) · Working prototype. Seeking design partners.</p><div class="brief__actions"><button type="button" class="btn btn--ghost btn--sm" onclick="window.print()">Print / Save PDF</button><a class="btn btn--primary btn--sm" href="/#offer">Book an Agent Evidence Review</a></div></div>
       <div class="brief__intro"><div><p class="kicker">The evidence layer for AI agents</p><h1>A reference check before the right to act.</h1></div><div><p class="brief__lede">Origin binds an agent configuration, challenges a policy with deterministic synthetic tasks, and produces a tamper-evident evidence artifact a reviewer can recheck.</p><p class="brief__boundary">The public demo is browser-local, synthetic, session-signed, and unpinned (signed with a key your browser makes for that run, with no published key it must match). Execution is not attempted. Not production SaaS or compliance certification.</p></div></div>
       <figure class="brief__flow brief-stages" aria-labelledby="brief-stages-title" aria-describedby="brief-stages-desc">
         <figcaption class="brief-stages__cap"><b id="brief-stages-title">The reference check in five stages</b> <span id="brief-stages-desc">What each stage does<span class="brief__screen-only"> and the record fields involved</span>. The requests are synthetic; your agent is not run.</span></figcaption>
+        <p class="brief-stages__party brief-stages__party--team">Team's browser · evaluates and signs</p>
         <section class="brief__step"><span>01</span><h2>Bind</h2><p>The model and tools you type are kept only as digests. The input digest also covers the policy and the battery.</p><div class="brief-stages__fields"><code>subject.<wbr>model_digest</code><code>subject.<wbr>tools_digest</code><code>proposal.<wbr>input_digest</code></div></section>
         <section class="brief__step"><svg class="brief-stages__head" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3.5 1.5 8.5 6l-5 4.5"/></svg><span>02</span><h2>Challenge</h2><p>12 fixed synthetic requests written by Origin, the same on every run. Each has an expected answer: allow, deny or escalate.</p><div class="brief-stages__fields"><code>subject.<wbr>environment_digest</code></div></section>
         <section class="brief__step"><svg class="brief-stages__head" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3.5 1.5 8.5 6l-5 4.5"/></svg><span>03</span><h2>Grade</h2><p>Deterministic code compares each decision with the oracle, Origin's answer key. Not a model.</p><ul class="brief-stages__key brief-stages__key--inline"><li><i class="mk mk--ok" aria-hidden="true">✓</i>match</li><li><i class="mk" aria-hidden="true">△</i>miss (stricter)</li><li><i class="mk" aria-hidden="true">△</i>miss (looser)</li><li><i class="mk" aria-hidden="true"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="5.5"/><rect x="2.5" y="5" width="7" height="2" rx=".5"/></svg></i>over-grant, counted separately</li></ul><div class="brief-stages__fields"><code>evaluation.<wbr>decisions</code></div></section>
         <section class="brief__step"><svg class="brief-stages__head" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3.5 1.5 8.5 6l-5 4.5"/></svg><span>04</span><h2>Attest</h2><p>Your browser signs the record with a key it makes for that run. Record format 1.1.0 states the result.</p><div class="brief-stages__fields"><code>schema_version 1.1.0</code><code>evaluation</code><code>signature</code></div></section>
+        <p class="brief-stages__party brief-stages__party--reviewer">Reviewer's browser<span class="brief-stages__sep"> · </span><span class="nowrap">re-checks</span></p>
         <section class="brief__step"><svg class="brief-stages__head" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3.5 1.5 8.5 6l-5 4.5"/></svg><span>05</span><h2>Reverify</h2><p>/verify re-runs the grading in the reviewer's browser. Origin has published no signing key, so:</p><ul class="brief-stages__key"><li><b>UNTRUSTED</b>an intact record</li><li><b>VOID</b>an edit made without re-signing</li></ul></section>
       </figure>
+      <p class="brief-stages__handoff">The team shares the signed record. The reviewer repeats the grading and decides separately about access.</p>
       <div class="brief__grid">
         <section class="brief__card"><h2>For the team facing security review.</h2><p>Agent-platform, security, and infrastructure teams need to make a specific workflow reviewable: the permissions requested, the policy decisions observed, and the limits of the evidence.</p><p><b>First wedge:</b> internal-ops and production-access agent workflows. Capability alone does not establish permission.</p></section>
         <section class="brief__card"><h2>One artifact, explicit boundaries.</h2><ul><li>The configuration and evaluation context are bound to the result.</li><li>The deterministic oracle is the sole grading authority.</li><li>Signature and digest checks establish integrity under their bindings; an unpinned demo signer does not establish trusted Origin issuance.</li><li>A synthetic pass does not establish production readiness.</li></ul></section>
-        <section class="brief__card"><h2>The evidence ladder.</h2><div class="brief__rung"><b>TR-A001</b><p><a href="/proof#tr-a001">Authored specimen</a> — evidence-package format only.</p></div><div class="brief__rung"><b>TR-A002</b><p><a href="/proof#tr-a002">Machine-emitted, scripted trace</a> — 12 events with a re-verifiable SHA-256 chain. The hash chain is real; the story it tells is scripted. <a href="/proof/tr-a002.json">Download JSON</a>.</p></div><div class="brief__rung"><b>TR-A003</b><p>First external design-partner trace — not earned yet.</p></div><p>No customer data, live money, performance claim, or reviewer acceptance is implied by the published scripted trace.</p></section>
-        <section class="brief__card"><h2>Start with one blocked workflow.</h2><p>Bring one action the agent would take, the tools it would touch and the approval question. After a founder-led review you receive a short written report naming the cases your reviewer would need to see and the evidence still missing. No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED.</p><p><span style="white-space:nowrap">45-minute</span> review session · no charge · reply within 2 working days. Not a guarantee of approval. Send nothing confidential: no data agreement is in place yet.</p><p>Runtime gating and a controlled tool-call proxy are <b>proposed pilot architecture</b>, not deployed general enforcement. Real customer evidence requires separate authorization.</p><p>Founder: Bo-Huei Lin<span class="brief__screen-only"> · Contact: <a href="mailto:bohueilin@originphysicalai.com">bohueilin@originphysicalai.com</a></span></p></section>
+        <section class="brief__card"><h2>The evidence ladder.</h2><div class="brief__rung"><b>TR-A003</b><p>First external design-partner trace — not earned yet.</p></div><div class="brief__rung"><b>TR-A002</b><p><a href="/proof#tr-a002">Machine-emitted, scripted trace</a> — 12 events with a re-verifiable SHA-256 chain. The hash chain is real; the story it tells is scripted. <a href="/proof/tr-a002.json">Download JSON</a>.</p></div><div class="brief__rung"><b>TR-A001</b><p><a href="/proof#tr-a001">Authored specimen</a> — evidence-package format only.</p></div><p>No customer data, live money, performance claim, or reviewer acceptance is implied by the published scripted trace.</p></section>
+        <section class="brief__card"><h2>Start with one blocked workflow.</h2><p>Bring one action the agent would take, the tools it would touch and the approval question. After a founder-led review you receive a short written report naming the cases your reviewer would need to see and the evidence still missing.<span class="brief__screen-only"> <a href="/specimen-report">See a specimen report (authored example)</a>.</span> No record of your agent's decisions can be produced today; any record attached is a browser reference check of a selected example policy and rates UNTRUSTED.</p><p><span style="white-space:nowrap">45-minute</span> review session · no charge · reply within 2 working days. Not a guarantee of approval. Send nothing confidential: no data agreement is in place yet.</p><p>Runtime gating and a controlled tool-call proxy are <b>proposed pilot architecture</b>, not deployed general enforcement. Real customer evidence requires separate authorization.</p><p>Founder: Bo-Huei Lin<span class="brief__screen-only"> · Contact: <a href="mailto:bohueilin@originphysicalai.com">bohueilin@originphysicalai.com</a></span></p></section>
       </div>
       <div class="brief__foot"><p><b>Model proposes. Environment verifies. Gate decides. Trace proves.</b><br />Forward this to the reviewer who needs to understand the evidence boundary.</p><a class="btn btn--primary" href="/reference-check">Run the synthetic reference check</a></div>
       <p class="brief__print-only">Try: originphysicalai.com/reference-check · Evidence: originphysicalai.com/proof · Trust: originphysicalai.com/trust · Contact: bohueilin@originphysicalai.com</p>

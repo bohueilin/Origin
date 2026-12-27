@@ -189,8 +189,8 @@
         }
       }
       @media print { .trust-page .measure-table td:nth-child(2) { white-space: normal; } }
-      /* On paper the number columns share one width; at phone width "Unparsed" fits only without its letter spacing. */
-      @media print { .trust-page .measure-table thead th { letter-spacing: 0; } }
+      /* On paper the number columns share one width; at phone width "Unparsed" fits only without its capitals and letter spacing. */
+      @media print { .trust-page .measure-table thead th { letter-spacing: 0; text-transform: none; } }
 
       /* Second design release: a key to the scoreboard's suite names, under its caption, and one
          line in the data table that says what Foundry is. Both are static, so they read the same

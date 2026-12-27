@@ -370,9 +370,9 @@
         "file": "/factoryceo/floorplans/floorplan-0.png"
       },
       "job_source": {
-        "dataset": "Mostly RAFS warehouse order streams (https://github.com/xor-lab/rafs-datasets), mixed with SOAR and with example picks in ARMBench's format",
-        "url": "https://github.com/200815147/SOAR",
-        "license": "research code/dataset; verify upstream terms before redistribution"
+        "dataset": "Mostly RAFS warehouse order streams, mixed with example picks in ARMBench's format",
+        "url": "https://github.com/xor-lab/rafs-datasets",
+        "license": "research dataset; verify upstream terms before redistribution"
       },
       "scenario": "Cycle-count audit tasks must visit shelf zones without interrupting rush replenishment or outbound pick lanes.",
       "provenance": {

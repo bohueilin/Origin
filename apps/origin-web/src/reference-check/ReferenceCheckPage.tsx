@@ -302,7 +302,7 @@ export function ReferenceCheckPage() {
           <div className={`rc-verdict ${verdictClass}`} role="status" aria-live="polite">
             <b>{result.rows.filter((r) => r.passed).length} of {result.rows.length}</b>
             <span>synthetic decisions match the oracle</span>
-            <span className="rc-verdict__meta">unbounded baseline {Math.round(result.coldPassRate * 100)}% · lift +{Math.round(result.lift * 100)}% · input_digest {short(result.inputDigest)} · synthetic battery only; grants no autonomy or deployment permission</span>
+            <span className="rc-verdict__meta">unbounded baseline {Math.round(result.coldPassRate * 100)}% · lift +{Math.round(result.lift * 100)} percentage points · input_digest {short(result.inputDigest)} · synthetic battery only; grants no autonomy or deployment permission</span>
           </div>
           {checked && <p className="rc-checked">Checked {checked.time} · {checked.elapsedMs} ms</p>}
           </div>

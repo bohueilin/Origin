@@ -69,7 +69,7 @@ function siteUrlRewrite(): Plugin {
 // `${origin}/app` 404s locally and the `insforge_code` is never exchanged — i.e. "Continue
 // with Google" appears to do nothing in local dev.
 function devCleanUrls(): Plugin {
-  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html' }
+  const map: Record<string, string> = { '/app': '/app.html', '/capture': '/capture.html', '/auth': '/auth.html', '/admin': '/admin.html', '/passport': '/passport.html', '/foundry': '/foundry.html', '/soc': '/soc.html', '/clip': '/clip.html', '/brief': '/brief.html', '/specimen-report': '/specimen-report.html', '/proof': '/proof.html', '/trust': '/trust.html', '/security': '/security.html', '/over-grant': '/over-grant.html', '/verify': '/verify.html', '/reference-check': '/reference-check.html', '/reference-check-vs-runtime': '/reference-check-vs-runtime.html', '/simulation': '/simulation.html', '/operations': '/operations.html', '/labs': '/labs.html', '/proving-ground': '/proving-ground.html' }
   return {
     name: 'dev-clean-urls',
     configureServer(server) {
@@ -80,6 +80,18 @@ function devCleanUrls(): Plugin {
         if (map[path]) req.url = map[path] + (qi === -1 ? '' : url.slice(qi))
         next()
       })
+    },
+  }
+}
+
+// The browser tests run on the dev server, which serves any page on disk. So the build itself
+// checks that it wrote every one of them.
+function everyPageIsBuilt(): Plugin {
+  return {
+    name: 'every-page-is-built',
+    writeBundle(_options, bundle) {
+      const missing = readdirSync(__dirname).filter((name) => name.endsWith('.html') && !bundle[name])
+      if (missing.length) this.error(`on disk but not in the build: ${missing.join(', ')}`)
     },
   }
 }
@@ -96,7 +108,7 @@ export default defineConfig(() => {
     process.env.VITE_BACKEND_ORIGIN || process.env.BACKEND_ORIGIN || 'http://localhost:8787'
 
   return {
-    plugins: [react(), devCleanUrls(), evidenceDiagrams(), delegationDiagram(), siteUrlRewrite()],
+    plugins: [react(), devCleanUrls(), evidenceDiagrams(), delegationDiagram(), siteUrlRewrite(), everyPageIsBuilt()],
     build: {
       // Entries: marketing home (index.html), evidence console (app.html), capture preview (capture.html), auth (auth.html), admin portal (admin.html).
       rollupOptions: {
@@ -111,6 +123,7 @@ export default defineConfig(() => {
           soc: resolve(__dirname, 'soc.html'),
           clip: resolve(__dirname, 'clip.html'),
           brief: resolve(__dirname, 'brief.html'),
+          specimenReport: resolve(__dirname, 'specimen-report.html'),
           proof: resolve(__dirname, 'proof.html'),
           trust: resolve(__dirname, 'trust.html'),
           security: resolve(__dirname, 'security.html'),

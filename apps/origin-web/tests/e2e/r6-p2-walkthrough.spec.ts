@@ -109,8 +109,8 @@ test('release 6 phase 2: the stage tablist is the one stage strip, labelled from
     expect(await named(), `stage ${i + 1}`).toEqual({ strip: [...STAGES], outside: [name] })
   }
 
-  // Each tab: number, name (its accessible name), a one-line note and the field, both read as its
-  // description. The panels are labelled by the stage name.
+  // Each tab: number, name (its accessible name) and a one-line note. Its description is the note and
+  // the record field, which is in the panel beside its question. The panels are labelled by the stage name.
   const { supportTasks } = await import('@origin/verifier-core/supportGym')
   const { ACTION_RUN_SCHEMA_VERSION } = await import('@origin/evidence/action-run-evidence')
   const notes = [
@@ -126,7 +126,8 @@ test('release 6 phase 2: the stage tablist is the one stage strip, labelled from
     await expect(tab.locator(':scope > span')).toHaveText(String(i + 1))
     await expect(tab.locator(':scope > b')).toHaveText(name)
     await expect(tab.locator(':scope > small')).toHaveText(notes[i])
-    await expect(tab.locator(':scope > code')).toHaveText(fields[i])
+    await expect(tab.locator('code')).toHaveCount(0)
+    await expect(page.locator(`#demo-panel-${i + 1} .demo__question > code.demo__field`)).toHaveText(fields[i])
     await expect(tab).toHaveAccessibleName(name)
     await expect(tab).toHaveAccessibleDescription(`${notes[i]} ${fields[i]}`)
     await expect(tab.locator(':scope > i')).toHaveAttribute('aria-hidden', 'true')
@@ -192,33 +193,20 @@ test('release 7: stages 1 to 4 follow the battery\'s second looser miss, sup-10,
 
 test('release 6 phase 2: the five-column stage strip starts where it fits, at 1100 px (release 7)', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'viewports are set explicitly')
-  // Each tab's boxes: the tab's content box, its name, its connector, and each word of its field
-  // code (split at spaces and at the <wbr> after the dot) with the lines it is drawn on.
+  // Each tab's boxes: the tab's content box, its name and its connector.
   const strip = () => page.locator('[data-demo] [role="tab"]').evaluateAll((tabs) => tabs.map((tab) => {
     const s = getComputedStyle(tab)
     const t = tab.getBoundingClientRect()
     const name = tab.querySelector(':scope > b')!.getBoundingClientRect()
     const connector = tab.querySelector(':scope > i')!.getBoundingClientRect()
-    const code = tab.querySelector(':scope > code')!
-    const words: { word: string, lines: number }[] = []
-    for (const node of code.childNodes) {
-      if (node.nodeType !== Node.TEXT_NODE) continue
-      const text = node.textContent!
-      for (const match of text.matchAll(/\S+/g)) {
-        const range = document.createRange()
-        range.setStart(node, match.index!)
-        range.setEnd(node, match.index! + match[0].length)
-        words.push({ word: match[0], lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size })
-      }
-    }
     return {
       x: t.x, y: t.y, contentRight: t.right - parseFloat(s.paddingRight),
       nameRight: name.right, connector: { left: connector.left, right: connector.right, width: connector.width },
-      codeShown: getComputedStyle(code).display !== 'none', words, spills: tab.scrollWidth > tab.clientWidth,
+      spills: tab.scrollWidth > tab.clientWidth,
     }
   }))
 
-  // Below 1100 px the strip is a list: the tabs stack, without connectors or field codes.
+  // Below 1100 px the strip is a list: the tabs stack, without connectors, and no field shows.
   await page.setViewportSize({ width: 1099, height: 900 })
   await page.goto('/')
   await expect(page.locator('[data-demo]')).toHaveClass(/is-enhanced/)
@@ -226,10 +214,10 @@ test('release 6 phase 2: the five-column stage strip starts where it fits, at 11
   expect(list.map((tab) => tab.x)).toEqual(Array(5).fill(list[0].x))
   for (const [i, tab] of list.entries()) {
     if (i) expect(tab.y, `tab ${i + 1} under tab ${i}`).toBeGreaterThan(list[i - 1].y)
-    expect(tab.codeShown, `tab ${i + 1}`).toBe(false)
     expect(tab.connector.width, `tab ${i + 1}`).toBe(0)
   }
-  // From 1100 px: one row of five; no field breaks inside an identifier, and every connector
+  await expect(page.locator('#demo .demo__field:visible')).toHaveCount(0)
+  // From 1100 px: one row of five, and every connector
   // keeps a line before its 7 px arrowhead (Challenge, the longest name, leaves the least).
   for (const [width, height] of [[1100, 900], [1280, 720], [1919, 998]]) {
     await page.setViewportSize({ width, height })
@@ -239,8 +227,6 @@ test('release 6 phase 2: the five-column stage strip starts where it fits, at 11
     expect(row.map((tab) => tab.y), `${width}px`).toEqual(Array(5).fill(row[0].y))
     for (const [i, tab] of row.entries()) {
       const at = `tab ${i + 1} at ${width}px`
-      expect(tab.codeShown, at).toBe(true)
-      for (const { word, lines } of tab.words) expect(lines, `${at}: "${word}" on one line`).toBe(1)
       expect(tab.spills, at).toBe(false)
       if (i === 4) continue // the last connector is hidden: no stage follows Reverify
       expect(tab.connector.width, at).toBeGreaterThanOrEqual(12)
@@ -248,6 +234,12 @@ test('release 6 phase 2: the five-column stage strip starts where it fits, at 11
       expect(tab.connector.right, at).toBeLessThanOrEqual(tab.contentRight + 0.5)
     }
   }
+  // Browser zoom gives widths between whole pixels, and so does a frame at 200%: 1099.5 px here. Fields
+  // and connectors still go together. (WebKit takes this frame for 2199 px, where both show.)
+  await page.setContent('<iframe src="/" style="zoom: 2; width: 1099.5px"></iframe>')
+  const parts = page.frameLocator('iframe').locator('.demo__field, .demo__dot > i')
+  await expect(parts).toHaveCount(10)
+  expect(new Set(await parts.evaluateAll((els) => els.map((el) => getComputedStyle(el).display))).size).toBe(1)
 })
 
 for (const [width, height] of [[1919, 998], [1280, 720], [375, 812]] as const) test(`release 6 phase 2: at ${width} every stage fills one panel height, and the bar never moves`, async ({ page }, testInfo) => {

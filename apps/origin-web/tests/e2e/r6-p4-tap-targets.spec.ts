@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 // Release 6 Phase 4 follow-up — Gate 7: tap targets on a phone
 // At 375 × 812 (and, from Release 7, at 360 × 800 and 430 × 932) every visible interactive
-// target on the sixteen public routes is at least 44 × 44 CSS px, and no route scrolls sideways. Boxed controls (buttons, tabs, chips,
+// target on the seventeen public routes is at least 44 × 44 CSS px, and no route scrolls sideways. Boxed controls (buttons, tabs, chips,
 // selects, fields, disclosures) take a real 44 px minimum below 761px. A link inside running
 // text grows its box with vertical padding, which an inline box adds without moving any
 // line, and any sideways padding is cancelled by an equal negative margin. A control wrapped
@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 // A link inside a closed disclosure is measured too: it is not on screen until the disclosure
 // opens, but the browser reports the box it opens with (the same box, measured closed and open).
 
-const ROUTES = ['/', '/trust', '/labs', '/brief', '/verify', '/over-grant', '/security', '/reference-check', '/reference-check-vs-runtime', '/simulation', '/operations', '/proving-ground', '/proof', '/app', '/capture', '/foundry']
+const ROUTES = ['/', '/trust', '/labs', '/brief', '/specimen-report', '/verify', '/over-grant', '/security', '/reference-check', '/reference-check-vs-runtime', '/simulation', '/operations', '/proving-ground', '/proof', '/app', '/capture', '/foundry']
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', (route) => {
@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 // Release 7 (R15): the same sweep runs at 360 × 800 and 430 × 932 as well as 375 × 812, so the
 // "none at 360, 375 and 430 px" claim is a rendered result of this spec, not a commit message.
 // Release 8 (R15): the sideways-scroll check runs at all seven widths the record names, 360,
-// 375, 430, 768, 960, 1280 and 1919 px: 16 routes × 7 widths = 112 route-widths. The 44 × 44
+// 375, 430, 768, 960, 1280 and 1919 px: 17 routes × 7 widths = 119 route-widths. The 44 × 44
 // rule is a touch rule (Gate 7, below 761 px), so the tap sweep runs at the three phone widths.
 const PHONES = [[360, 800], [375, 812], [430, 932]] as const
 const WIDTHS = [...PHONES, [768, 1024], [960, 800], [1280, 800], [1919, 998]] as const

@@ -460,9 +460,9 @@ document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
   const CAPS = [
     'Declared inputs are bound into a single input digest.',
     'A deterministic battery exercises allow, deny, and escalate.',
-    'The fixed oracle scores false accepts, false rejects, and catastrophic failures.',
+    'The fixed oracle counts matches, misses and over-grants.',
     'The browser signs a synthetic envelope over the local policy evaluation.',
-    'Offline it verifies UNTRUSTED; an edit made without re-signing returns VOID.',
+    'Offline it verifies UNTRUSTED; a decision edited without re-signing is VOID.',
   ]
   demo.classList.add('is-enhanced')
   const N = panels.length

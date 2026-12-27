@@ -12,8 +12,8 @@
 //   A0  refs off, legend    → the baseline
 //   A0R identical to A0     → the NOISE FLOOR: any claimed improvement must
 //                             exceed what re-running the same config produces
-//   A1  refs on,  legend    → the render effect alone (printed grid numbers)
-//   A2  refs on,  counting  → render + read-not-count prompt procedure
+//   A1  refs on,  legend    → printed grid numbers, and a legend that explains them
+//   A2  refs on,  counting  → the same + read-not-count prompt procedure
 //
 // Offline mode writes bench-out/ (gitignored): PNGs per (floor, style, refs),
 // labels.jsonl with exact ground truth, and a provenance manifest. Live mode

@@ -42,7 +42,7 @@ test('returning to a scenario restores the policy represented by its selected pr
 
 async function verifiedExample(page: Page) {
   await page.goto('/verify')
-  await page.getByRole('button', { name: 'Synthetic sandbox reference check', exact: true }).click()
+  await page.getByRole('button', { name: 'Legacy sandbox credential (unsigned)', exact: true }).click()
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(page.getByRole('status').locator('.vfy-verdict b')).toHaveText(/^VALID$/)
 }

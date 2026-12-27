@@ -198,10 +198,17 @@
       .og-meter__used { fill: var(--ink); }
       .og-meter__gap { fill: var(--paper-2); stroke: var(--signal); stroke-width: 2px; }
       .og-meter__src { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-13); line-height: 1.6; color: var(--steel); }
+      /* "Explore the analyzer" points at the analyzer's root, an id that exists without JavaScript;
+         the margin stops it below the one-row header. Without JavaScript the root holds one
+         sentence, styled like the editorial pages' note. */
+      #overgrant-root { scroll-margin-top: 24px; }
+      .product-route .og-nojs { max-inline-size: 75ch; margin: 0 0 24px; padding: 15px 22px; border-left: 2px solid var(--signal); background: var(--paper-3); font-size: var(--fs-14); line-height: 1.65; color: var(--ink-soft); }
       /* The header brand holds its name's height, so a paint made before the name is parsed
          draws the brand where it ends up. The shared stylesheet is not edited: the legal pages load it. */
       @media screen { .site-header .brand { min-height: 48px; } .site-header .brand__name { line-height: 1; } }
       @media screen and (max-width: 680px) { .site-header .brand { min-height: 44px; } }
+      /* Without JavaScript the menu stays open, and a sticky header that tall would cover the place a link stops at. */
+      @media screen and (max-width: 960px) { html:not(.nav-ready) .site-header { position: static; } }
     </style>
   </head>
 
@@ -241,7 +248,7 @@
           <h1 id="og-title">See the gap between access and use.</h1>
           <p class="section__lede">Inspect standing permissions, exercised authority, and what a compromised identity could reach. Then widen a delegation edge and watch the result change.</p>
           <p class="product-hero__scope">Where the <a href="/reference-check">reference check</a> asks what a selected policy would allow, this analyzer measures how much authority a seeded synthetic agent fleet holds versus what it exercised; it evaluates no policy and signs nothing. Every fleet and event on this page is synthetic and seeded. These numbers describe the demonstration, not a customer deployment. Definitions and denominators accompany the published benchmark.</p>
-          <div class="product-hero__links"><a href="https://github.com/bohueilin/Origin/blob/main/docs/OVER-GRANT-METRICS.md">Metric definitions ↗</a><a href="/trust/over-grant-bench.json">Published synthetic benchmark ↗</a><a href="#og-table-title">Explore the analyzer ↓</a></div>
+          <div class="product-hero__links"><a href="https://github.com/bohueilin/Origin/blob/main/docs/OVER-GRANT-METRICS.md">Metric definitions ↗</a><a href="/trust/over-grant-bench.json">Published synthetic benchmark ↗</a><a href="#overgrant-root">Explore the analyzer ↓</a></div>
           <!-- Release 6 Phase 2: the hero specimen. Numbers from the recorded run's clean fleet,
                generateCorpus({ seed: 20260818, roots: 400, depth: 4, violationRate: 0 }) scored by
                analyzeOverGrant (packages/verifier-core/overGrant.mjs): gur.scopesGranted 8,675,
@@ -358,6 +365,7 @@
           </div>
       </div></section>
       <div id="overgrant-root">
+          <noscript><div class="shell"><p class="og-nojs">The interactive analyzer needs JavaScript. The recorded figures above need none.</p></div></noscript>
           <div class="skel" aria-hidden="true">
             <div class="skel__card"><span class="skel__bar skel__bar--kick"></span><span class="skel__bar skel__bar--head"></span><span class="skel__bar"></span><span class="skel__bar skel__bar--short"></span></div>
             <div class="skel__card"><span class="skel__bar skel__bar--kick"></span><span class="skel__bar skel__bar--head"></span><span class="skel__bar"></span><span class="skel__bar skel__bar--short"></span></div>

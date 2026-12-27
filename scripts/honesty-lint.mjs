@@ -777,6 +777,42 @@ const LAUNCH_CONTRACTS = [
       [/Gemma\s+proposes[.,]\s+Origin\s+verifies/i, 'the RSI lab line presented as the site maxim'],
     ],
   })),
+  // Second design release (2026-12-22)
+  // The specimen report is an authored example: both of its labels and its limit sentences
+  // must stay. The Labs measurement on /trust and the Foundry strip must keep saying that only
+  // totals remain. \s+ in the Foundry pattern because JSX line breaks read as spaces, and in
+  // the header-label pattern because the label is built from spans and each tag reads as a
+  // space. New objects only.
+  {
+    file: 'apps/origin-web/specimen-report.html',
+    require: [
+      [/Authored example\s+·\s+fictional workflow\s+·\s+no customer data/, 'the specimen report\'s header label'],
+      [/Authored example\. Not a customer report\./, 'the specimen report\'s footer label'],
+      [/No customer participated\./, 'the statement that no customer took part'],
+      [/No record is attached\./, 'the statement that the example carries no record'],
+      [/No record of your agent's decisions can be produced today/, 'the limit that no record of the reader\'s agent can be produced'],
+      [/Send nothing confidential: no data agreement is in place yet\./, 'the warning to send nothing confidential'],
+      [/contacts no agent and issues no refund/, 'the no-contact, no-execution boundary of the browser check'],
+      [/This report is not a guarantee of approval\./, 'the approval disclaimer'],
+    ],
+    forbid: [
+      [/attached record/i, 'the draft said a record is attached; this example attaches none'],
+    ],
+  },
+  {
+    file: 'apps/origin-web/trust.html',
+    require: [
+      [/attested only: they cannot be recomputed from retained data/, 'the notice that only the totals of the Labs measurement remain'],
+      [/The result file states that four thresholds were written into the approved plan before any arm ran/, 'the result file\'s own statement that the thresholds were set before the run'],
+      [/separate from the agent reference check/, 'the Labs scope of the measurement'],
+    ],
+  },
+  {
+    file: 'apps/origin-web/src/foundry/ui/FoundryApp.tsx',
+    require: [
+      [/attested\s+only\s+and\s+cannot\s+be\s+recomputed\s+from\s+retained\s+data/, 'the attested-only notice beside the Foundry percentages'],
+    ],
+  },
 ]
 
 for (const contract of LAUNCH_CONTRACTS) {

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Pass 2 Phase 3 — motion routes. The dev server answers an unknown path such as /404 with the
 // home page, so the custom not-found page is reached at /404.html, as in a11y.spec.ts.
-const ROUTES = ['/', '/verify', '/reference-check', '/over-grant', '/security', '/proving-ground', '/operations', '/simulation', '/proof', '/reference-check-vs-runtime', '/trust', '/labs', '/brief', '/404.html']
+const ROUTES = ['/', '/verify', '/reference-check', '/over-grant', '/security', '/proving-ground', '/operations', '/simulation', '/proof', '/reference-check-vs-runtime', '/trust', '/labs', '/brief', '/specimen-report', '/404.html']
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => {
@@ -293,8 +293,8 @@ test('reduced motion leaves static text still and disables the Passport kill-ico
 test('offscreen explanatory cards are never hidden behind scroll reveal', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  await expect(page.locator('.notgrid .card')).toHaveCount(5)
-  const hidden = await page.locator('.card, .checklist > li, .routecard').evaluateAll(elements => elements.filter(el => getComputedStyle(el).opacity !== '1').map(el => el.textContent?.trim().slice(0, 50)))
+  await expect(page.locator('#trust .notlist > li')).toHaveCount(5)
+  const hidden = await page.locator('.card, .checklist > li, .routecard, .notlist > li').evaluateAll(elements => elements.filter(el => getComputedStyle(el).opacity !== '1').map(el => el.textContent?.trim().slice(0, 50)))
   expect(hidden).toEqual([])
 })
 

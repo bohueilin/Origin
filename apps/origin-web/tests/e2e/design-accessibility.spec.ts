@@ -20,7 +20,7 @@ function contrast(a: string, b: string) {
 test('Foundry benchmark sources have usable touch targets', async ({ page }) => {
   await page.goto('/foundry')
   const links = page.locator('.fdy-benchstrip a')
-  await expect(links).toHaveCount(5)
+  await expect(links).toHaveCount(7)
   for (const link of await links.all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 })
 

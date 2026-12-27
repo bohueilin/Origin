@@ -95,7 +95,7 @@ function GateCard({ gate, evidence }: { gate: ParseGateResult; evidence?: ParseF
 }
 
 /** The measured Perceiver result — the CORRECTED attribution (arm A1: grid
- *  references alone), never the conflated 94.4% headline the provenance
+ *  references + legend), never the conflated 94.4% headline the provenance
  *  companion retracts. Numbers are read from the published artifact at render
  *  time, not hardcoded, so this strip cannot drift from what /trust serves. */
 function PerceiverResultStrip() {
@@ -120,10 +120,12 @@ function PerceiverResultStrip() {
   return (
     <div className="fdy-benchstrip">
       <span>
-        Perceiver, measured: printing grid-reference numbers on the plan took exact anchor placement from{' '}
+        Perceiver, measured: with grid-reference numbers printed on the plan and explained in the legend sent to the
+        model, exact anchor placement rose from{' '}
         {Math.round(a0.anchorAccuracy * 1000) / 10}% to {Math.round(a1.anchorAccuracy * 1000) / 10}% ({a1.scored} of {a1.n}{' '}
-        parses scored; one was voided by the gate). Pre-registered paired A/B on synthetic rendered plans — numbers hold
-        under our deterministic scorer on that dataset only.
+        parses scored; one was voided by the gate). Paired A/B on synthetic rendered plans — numbers hold under our
+        deterministic scorer on that dataset only. Only the totals remain: the per-plan results no longer
+        exist, so these figures are attested only and cannot be recomputed from retained data.
       </span>
       <a href="/trust/perceiver-gridrefs-ab-2026-08-01.json" target="_blank" rel="noreferrer">
         full A/B report
@@ -134,6 +136,10 @@ function PerceiverResultStrip() {
       <a href="/trust/perceiver-baseline-2026-08-01.json" target="_blank" rel="noreferrer">
         baseline
       </a>
+      <a href="/trust/perceiver-2026-08-04-rederivability.json" target="_blank" rel="noreferrer">
+        what can be recomputed
+      </a>
+      <a href="/trust#how-we-measure">how this was measured</a>
     </div>
   )
 }

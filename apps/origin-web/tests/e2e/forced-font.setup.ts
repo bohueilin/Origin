@@ -10,11 +10,11 @@ import { APP_ROOT, MIN_GLYPH_SHARE, RULE_STYLE_ID, forcedFontFromEnv, forcedFont
 // font that is not installed does not fail a layout test; the browser falls back to another
 // sans-serif and every spec measures that instead. So before any spec runs, this step asks the
 // browser which font drew each glyph (CDP `CSS.getPlatformFontsForNode`) and requires more than
-// 97% of them to be in the forced font, on the seven pages the check is mostly about. Both
+// 97% of them to be in the forced font, on the nine pages the check is mostly about. Both
 // spec projects depend on it: if it fails, no spec runs.
 
 const font = forcedFontFromEnv()
-const ROUTES = ['/', '/proof', '/trust', '/reference-check', '/verify', '/foundry', '/proving-ground']
+const ROUTES = ['/', '/proof', '/trust', '/reference-check', '/verify', '/foundry', '/proving-ground', '/brief', '/specimen-report']
 
 /** Only this machine answers, as in the specs. */
 const localOnly = (target: Page) => target.route('**/*', (route) => {
